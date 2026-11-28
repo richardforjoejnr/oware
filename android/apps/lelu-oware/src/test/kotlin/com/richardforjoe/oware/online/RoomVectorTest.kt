@@ -1,9 +1,12 @@
-package com.richardforjoe.matchkit.oware
+package com.richardforjoe.oware.online
 
 import com.richardforjoe.matchkit.Envelope
 import com.richardforjoe.matchkit.RoomMessage
-import com.richardforjoe.matchkit.Vectors
 import com.richardforjoe.matchkit.encoded
+import com.richardforjoe.oware.game.online.OwareTable
+import com.richardforjoe.oware.game.online.OwareTableCoder
+import com.richardforjoe.oware.game.online.TableIntent
+import com.richardforjoe.oware.game.online.TableIntentCoder
 import com.richardforjoe.oware.engine.OwareIntent
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.Player
@@ -17,12 +20,12 @@ import kotlinx.serialization.json.Json
 
 /**
  * What two phones playing Oware send each other, as it is on the wire: every example in
- * `shared/vectors/room-v2` is read with the kit's room types and the Kotlin engine's `OwareMatch`,
+ * `shared/vectors/room-v2` is read with the kit's room types and the app's own `OwareTable`,
  * and written back the same. The iOS app does the same with the same files
  * (`apps/lelu-oware/OwareTests/RoomVectorTests.swift`), so a test failing here means the two apps
  * could not play each other: fix the Kotlin, never the example.
  */
-class OwareRoomVectorTest {
+class RoomVectorTest {
     private val files = Vectors.files("room-v2")
 
     private fun envelope(example: Vectors.Example): Envelope<RoomMessage<OwareTable, TableIntent>> =

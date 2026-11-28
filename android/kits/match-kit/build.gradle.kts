@@ -29,8 +29,6 @@ dependencies {
     testImplementation(libs.coroutines.test)
     // A WebSocket server on this machine, to try the real socket without a relay.
     testImplementation(libs.okhttp.mockwebserver)
-    // The Oware match and intents, to prove shared/vectors/room-v2/oware is read with the kit's types.
-    testImplementation(project(":engines:oware-engine"))
 }
 
 tasks.test {

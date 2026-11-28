@@ -16,6 +16,17 @@ import com.richardforjoe.oware.engine.MoveResult
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.Player
 import com.richardforjoe.oware.engine.RuleSet
+import com.richardforjoe.matchkit.Refusal
+import com.richardforjoe.matchkit.RoomEvent
+import com.richardforjoe.oware.engine.OwareIntent
+import com.richardforjoe.oware.game.online.MatchLink
+import com.richardforjoe.oware.game.online.OnlineSave
+import com.richardforjoe.oware.game.online.OnlineSaves
+import com.richardforjoe.oware.game.online.OwareTable
+import com.richardforjoe.oware.game.online.RemoteGame
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.random.Random
 
 /** A game as it is saved: the match, who is playing whom, and the seed for the computer's slips. */
@@ -74,7 +85,13 @@ class GameSession(
     val saved: SavedGame get() = SavedGame(match, mode, aiSeed)
 
     /** True when a person on this phone is to move. */
-    val humanToMove: Boolean get() = !state.isOver && state.sideToMove != mode.aiSide
+    val humanToMove: Boolean
+        get() {
+            // Two phones: not before both are ready, not while the other phone is reconnecting (the
+            // move could be lost), and not while the board has moves still to show.
+            if (mode is GameMode.Remote && (!isStarted || isReconnecting || isBehind)) return false
+            return !state.isOver && state.sideToMove != mode.otherSide
+        }
 
     /** True when it is the computer's turn. */
     val computerToMove: Boolean get() = !state.isOver && state.sideToMove == mode.aiSide
@@ -82,12 +99,13 @@ class GameSession(
     /** Against the computer, there is something to take back once you have moved. */
     val canUndo: Boolean
         get() = when (val ai = mode.aiSide) {
-            null -> match.houses.isNotEmpty()
+            // No undo on two phones.
+            null -> mode !is GameMode.Remote && match.houses.isNotEmpty()
             else -> match.houses.isNotEmpty() && positions().dropLast(1).any { it.sideToMove != ai }
         }
 
-    /** Hints are offered when it is your move. */
-    val canHint: Boolean get() = humanToMove && !isThinking
+    /** Hints are offered when it is your move. Never on two phones. */
+    val canHint: Boolean get() = humanToMove && !isThinking && mode !is GameMode.Remote
 
     val canChangeDifficulty: Boolean get() = mode is GameMode.VersusAI
 
@@ -99,9 +117,16 @@ class GameSession(
         get() {
             state.outcome?.let { return describe(it, mode) }
             if (isThinking) return "Thinking…"
-            return when (mode) {
+            return when (val mode = mode) {
                 GameMode.PassAndPlay -> "${state.sideToMove.label} to move"
                 is GameMode.VersusAI, is GameMode.JourneyMatch -> if (humanToMove) "Your move" else "…"
+                is GameMode.Remote -> when {
+                    isOutOfStep -> "Update Lelu Oware on both phones"
+                    !isStarted -> "Waiting for the other player…"
+                    humanToMove -> "Your turn"
+                    state.sideToMove == mode.game.mySide -> "…"
+                    else -> "${mode.game.opponentName}'s turn"
+                }
             }
         }
 
@@ -117,6 +142,7 @@ class GameSession(
     fun play(house: Int): MoveResult? {
         if (house !in 0 until GameState.HOUSE_COUNT || state.isOver) return null
         if (!humanToMove) return null
+        if (mode is GameMode.Remote) return playRemote(house)
         return apply(house, explain = true)
     }
 
@@ -178,6 +204,8 @@ class GameSession(
 
     /** A new game with the same rules. In Pass & Play the other player starts, as in a rematch. */
     fun playAgain() {
+        // On two phones another game is a rematch, which both players ask for.
+        if (mode is GameMode.Remote) return
         val starter = if (mode == GameMode.PassAndPlay) match.starter.opponent else match.starter
         match = OwareMatch(rules = match.rules, starter = starter, game = match.game + 1)
         aiSeed = Random.nextLong().toULong()
@@ -191,6 +219,7 @@ class GameSession(
 
     /** Start another game in `mode` with the same rules (the next Journey opponent, say). You open. */
     fun newGame(mode: GameMode) {
+        leaveRemote()
         this.mode = mode
         match = OwareMatch(rules = match.rules, game = 1)
         aiSeed = Random.nextLong().toULong()
@@ -226,6 +255,475 @@ class GameSession(
         if (state == forState && humanToMove) hintHouse = move.absoluteIndex
     }
 
+    // region Two phones (the twin of "Two phones" in the iOS GameSession)
+
+    /** The other phone, in a `Remote` game. */
+    var link: MatchLink? by mutableStateOf(null)
+        private set
+
+    /** Nothing heard from the other phone for a while. */
+    var isReconnecting: Boolean by mutableStateOf(false)
+        private set
+
+    /** The other phone has been gone long enough to ask: the player may finish against the computer. */
+    var offersComputer: Boolean by mutableStateOf(false)
+        private set
+
+    /** The other phone has left or been lost: no rematch. */
+    var opponentGone: Boolean by mutableStateOf(false)
+        private set
+
+    /** The other player left on purpose (not a lost connection). */
+    var opponentLeft: Boolean by mutableStateOf(false)
+        private set
+
+    /** Both phones hold the same opening and are ready; until then nobody moves. */
+    var isStarted: Boolean by mutableStateOf(false)
+        private set
+
+    /** The phones replayed the opening differently (different versions of the game). */
+    var isOutOfStep: Boolean by mutableStateOf(false)
+        private set
+
+    /** Who has asked for another game after this one. */
+    var rematchAsked: Set<Player> by mutableStateOf(emptySet())
+        private set
+
+    /** Who said not now to the last request, and whose request lapsed unanswered. */
+    var rematchDeclinedBy: Player? by mutableStateOf(null)
+        private set
+    var rematchLapsedFor: Player? by mutableStateOf(null)
+        private set
+
+    /**
+     * Online: the game is kept here after every snapshot, so it survives the app closing
+     * (docs/ONLINE_PLAY.md §5). Null in tests that do not ask for it.
+     */
+    var onlineSaves: OnlineSaves? = null
+
+    /** Online: the game is no longer there to go back to (it expired, or was closed). */
+    var gameEnded: Boolean by mutableStateOf(false)
+        private set
+
+    /** The speed both phones sow at (the slower of the two); null when this phone plays alone. */
+    var sharedPace: Double? by mutableStateOf(null)
+        private set
+
+    /** The joining phone: why the creator's phone said no. */
+    var refusal: Refusal? by mutableStateOf(null)
+        private set
+
+    /** The latest match from the phone in charge. The board shows `match`, and catches up with this. */
+    private var latestMatch: OwareMatch? by mutableStateOf(null)
+
+    /** The joining phone: the match with this phone's own move, sown here before the phone in charge has answered. */
+    private var aheadMatch: OwareMatch? = null
+
+    /** The joining phone: the match as the phone in charge last sent it. */
+    private var hostMatch: OwareMatch? = null
+    private var unanswered: Job? = null
+
+    /**
+     * The joining phone: the link broke while a move sown here was unanswered. If the phone in
+     * charge turns out not to have it, it is sent again.
+     */
+    private var askAgain = false
+
+    /** The joining phone: how long a move sown here waits for its answer before it is taken back. */
+    var unansweredMoveWaitMs: Long = 8_000
+
+    /**
+     * A screen is showing this game and sows one move at a time: it calls [showNext] when the
+     * board has caught up. Without a screen (tests, the app on Home) every move is taken at once.
+     */
+    var boardKeepsPace: Boolean = false
+        set(value) {
+            field = value
+            if (!value) sync()
+        }
+
+    val remoteGame: RemoteGame? get() = mode.remoteGame
+
+    /**
+     * The row nearest the player: on two phones whoever joined plays North, so their board is
+     * turned round (`BoardView(bottomSide = …)`). The colours stay: gold made the game, red joined.
+     */
+    val bottomSide: Player get() = remoteGame?.mySide ?: Player.South
+
+    /** A short name for whoever is on the other phone. */
+    val opponentName: String get() = remoteGame?.opponentName ?: ""
+
+    /** The phone in charge has sent moves the board has not shown yet. */
+    val isBehind: Boolean get() = mode is GameMode.Remote && latestMatch.let { it != null && it != match }
+
+    /** The game on two phones is over and this phone has not yet asked for another. */
+    val canAskRematch: Boolean
+        get() {
+            val game = remoteGame ?: return false
+            if (link == null || !state.isOver) return false
+            return !opponentGone && !isReconnecting && game.mySide !in rematchAsked
+        }
+
+    /** The other player has asked for another game and is still there: Rematch or Not now. */
+    val canAnswerRematch: Boolean get() = canAskRematch && remoteGame?.mySide?.opponent in rematchAsked
+
+    /** "Kofi wants a rematch", while there is a request to answer. */
+    val rematchRequest: String? get() = if (canAnswerRematch) "$opponentName wants a rematch" else null
+
+    /** What became of this phone's last request for a rematch, for the player who made it. */
+    val rematchNote: String?
+        get() {
+            val game = remoteGame ?: return null
+            if (!state.isOver || rematchAsked.isNotEmpty()) return null
+            return rematchNote(rematchDeclinedBy, rematchLapsedFor, game.mySide, opponentName)
+        }
+
+    /** Online, after a long silence: the other player's seat is kept, so waiting on is a choice. */
+    val keepsSeatWhileWaiting: Boolean get() = link?.room?.timing?.keepsSeats ?: false
+
+    /** Asked what to do about the silence, Keep waiting is one of the answers. */
+    val canKeepWaiting: Boolean get() = offersComputer && keepsSeatWhileWaiting && !opponentLeft && !gameEnded
+
+    /** A game on two phones that a player may resign. */
+    val canEndGame: Boolean get() = mode is GameMode.Remote && isStarted && !state.isOver
+
+    /** You resign: the other player wins, on both phones. */
+    fun resign() {
+        val link = link ?: return
+        if (!canEndGame) return
+        link.scope.launch { link.send(OwareIntent.Resign) }
+    }
+
+    /**
+     * A house tapped in a game on two phones. The phone in charge decides. On that phone that is
+     * at once. On the joining phone the answer takes a moment, so the move is sown here now and
+     * the snapshot confirms it; the engine on this phone has already found it legal.
+     */
+    private fun playRemote(house: Int): MoveResult? {
+        val link = link ?: return null
+        val result = try {
+            state.applying(Move(state.sideToMove, house))
+        } catch (refused: MoveException) {
+            message = explain(refused.error, house)
+            return null
+        }
+        // The turn the move is for, so a copy that arrives late is not played as another move.
+        val ply = (latestMatch ?: link.table?.match)?.houses?.size
+        var sown: MoveResult? = null
+        if (!link.isHost && aheadMatch == null && match == latestMatch) {
+            val ahead = match.copy(houses = match.houses + house)
+            aheadMatch = ahead
+            latestMatch = ahead
+            sync()
+            waitForAnswer(ahead)
+            sown = result
+        }
+        link.scope.launch { link.send(OwareIntent.Play(house, ply)) }
+        return sown
+    }
+
+    /**
+     * Shows the game on the other end of `link`: the phone in charge decides every move, and
+     * its snapshots are played on this board like the computer's moves.
+     */
+    fun startRemote(link: MatchLink, via: RemoteGame.Via = RemoteGame.Via.Online) {
+        leaveRemote()
+        this.link = link
+        mode = GameMode.Remote(RemoteGame(link.mySide ?: if (link.isHost) Player.South else Player.North, link.opponentName ?: "", via))
+        settleAhead()
+        val table = link.table
+        table?.match?.let { match = it }
+        latestMatch = match
+        hostMatch = match
+        state = runCatching { match.state() }.getOrDefault(state)
+        lastResult = null
+        message = null
+        hintHouse = null
+        isThinking = false
+        // Back in a saved game, the other phone has not been heard from yet.
+        val theirSeat = if (link.room.mySeat == 0) 1 else 0
+        isReconnecting = link.room.seats[theirSeat]?.isReconnecting ?: false
+        offersComputer = false
+        opponentGone = false
+        opponentLeft = false
+        gameEnded = false
+        takeTable(table)
+        refusal = null
+        link.onEvent = ::handle
+        // The snapshot that started the game came before this session had the link.
+        keepOnlineGame()
+    }
+
+    private fun takeTable(table: OwareTable?) {
+        isStarted = table?.isStarted ?: false
+        isOutOfStep = table?.isOutOfStep ?: false
+        rematchAsked = table?.rematchAsked ?: emptySet()
+        rematchDeclinedBy = table?.rematchDeclinedBy
+        rematchLapsedFor = table?.rematchLapsedFor
+        sharedPace = table?.sharedPace
+    }
+
+    /**
+     * A game on two phones is under way and the other player is there: not one to walk out of
+     * unasked. Reconnecting, gone, finished or not yet started, there is nobody to interrupt.
+     */
+    val isPlayingWithSomeone: Boolean get() = link != null && isStarted && !state.isOver && !isReconnecting && !opponentGone
+
+    /** Asks for another game once this one is over; it starts when both have asked. */
+    fun requestRematch() {
+        val link = link ?: return
+        if (mode !is GameMode.Remote || !state.isOver) return
+        link.scope.launch { link.send(OwareIntent.Rematch) }
+    }
+
+    /** Not now, to the other player's request for another game. They are told, and may ask again. */
+    fun declineRematch() {
+        val link = link ?: return
+        if (!canAnswerRematch) return
+        link.scope.launch { link.declineRematch() }
+    }
+
+    /**
+     * Online, asked what to do after a long silence: keep waiting. The seat is the other
+     * player's still, and the question comes again if they stay away.
+     */
+    fun keepWaiting() {
+        if (!canKeepWaiting) return
+        offersComputer = false
+        opponentGone = false
+        isReconnecting = true
+    }
+
+    /**
+     * Online: the game cannot be gone back to (the relay no longer has it). Nothing to wait for:
+     * the player may carry on against the computer, or leave.
+     */
+    fun onlineGameEnded() {
+        if (link == null || remoteGame?.via != RemoteGame.Via.Online) return
+        onlineSaves?.clear()
+        gameEnded = true
+        isReconnecting = false
+        opponentGone = true
+        offersComputer = !state.isOver
+    }
+
+    /** Online: keeps the game as it now stands, or removes it once there is nothing to come back to. */
+    private fun keepOnlineGame() {
+        val saves = onlineSaves ?: return
+        val link = link ?: return
+        val game = remoteGame ?: return
+        val table = link.table ?: return
+        if (game.via != RemoteGame.Via.Online) return
+        val isOver = runCatching { table.match.state().isOver }.getOrDefault(true)
+        if (!table.isStarted || isOver) {
+            // Finished (a rematch is saved when it starts). Before the start there is nothing yet.
+            if (table.isStarted || table.isOutOfStep) saves.clear()
+            return
+        }
+        val relay = link.relaySeat?.invoke() ?: return
+        val room = link.room.save ?: return
+        saves.save(OnlineSave(relay, room, table, game.opponentName))
+    }
+
+    /** The other phone has gone: carry on from this position against the computer, as an ordinary game. */
+    fun finishAgainstComputer(difficulty: Difficulty = Difficulty.Player) {
+        val game = remoteGame ?: return
+        if (!offersComputer) return
+        if (game.via == RemoteGame.Via.Online) onlineSaves?.clear()
+        link?.stop()
+        link = null
+        settleAhead()
+        latestMatch = null
+        hostMatch = null
+        mode = GameMode.VersusAI(difficulty, humanPlays = game.mySide)
+        sharedPace = null
+        offersComputer = false
+        isReconnecting = false
+        isStarted = false
+        rematchAsked = emptySet()
+        aiSeed = Random.nextLong().toULong()
+        lastResult = null
+        message = null
+        onChange(saved)
+    }
+
+    /** Leaves the game on two phones, saying goodbye to the other phone. */
+    fun leaveNearbyGame() {
+        if (link == null) return
+        offersComputer = false
+        isReconnecting = false
+        isStarted = false
+        leaveRemote()
+    }
+
+    private fun leaveRemote() {
+        sharedPace = null
+        settleAhead()
+        latestMatch = null
+        hostMatch = null
+        val link = link ?: return
+        // Leaving an online game for good: it is not kept for later.
+        if (remoteGame?.via == RemoteGame.Via.Online) onlineSaves?.clear()
+        this.link = null
+        link.onEvent = null
+        link.scope.launch { link.leave() }
+    }
+
+    private fun handle(event: RoomEvent<OwareTable>) {
+        val link = link ?: return
+        if (mode !is GameMode.Remote) return
+        val mySeat = link.room.mySeat
+        when (event) {
+            is RoomEvent.Seated -> {
+                link.mySide?.let { mode = GameMode.Remote(RemoteGame(it, link.opponentName ?: "", remoteGame?.via ?: RemoteGame.Via.Online)) }
+                keepOnlineGame()
+            }
+            is RoomEvent.Snapshot -> {
+                takeTable(event.match)
+                take(event.match.match)
+                sync()
+                keepOnlineGame()
+            }
+            is RoomEvent.Reconnecting -> {
+                if (event.seat != mySeat) isReconnecting = true
+                if (aheadMatch != null) askAgain = true
+            }
+            is RoomEvent.Back -> {
+                if (event.seat != mySeat) {
+                    isReconnecting = false
+                    // Online the seat was kept through a long silence: the game is on again.
+                    if (!opponentLeft && !gameEnded) {
+                        opponentGone = false
+                        offersComputer = false
+                    }
+                }
+                // Back with the phone in charge, whose match may be just as it was: no snapshot follows then.
+                sendAgainIfLost()
+                keepOnlineGame()
+            }
+            is RoomEvent.SeatLost -> {
+                if (event.seat == mySeat) return
+                isReconnecting = false
+                opponentGone = true
+                offersComputer = !state.isOver
+            }
+            is RoomEvent.Left -> {
+                if (event.seat == mySeat) return
+                isReconnecting = false
+                opponentGone = true
+                opponentLeft = true
+                offersComputer = !state.isOver
+                // Nobody to carry on with.
+                if (remoteGame?.via == RemoteGame.Via.Online) onlineSaves?.clear()
+            }
+            is RoomEvent.Refused -> refusal = event.refusal
+            is RoomEvent.JoinRequest -> {
+                // Once the game is under way nobody new is let in, including a player who left and
+                // came back to the old invitation. They are told, not left waiting.
+                if (isStarted) link.scope.launch { link.room.turnAway(event.peer) }
+            }
+        }
+    }
+
+    /**
+     * The match from the phone in charge becomes the one to show, unless this phone is a move
+     * ahead of it: then that copy is the game before the move, on its way to being answered.
+     */
+    private fun take(match: OwareMatch) {
+        hostMatch = match
+        val ahead = aheadMatch
+        if (ahead != null) {
+            val sameGame = match.matchID == ahead.matchID && match.resignedBy == null
+            if (sameGame && match.houses.size < ahead.houses.size && ahead.houses.subList(0, match.houses.size) == match.houses) {
+                sendAgainIfLost()
+                return
+            }
+            settleAhead()
+        }
+        latestMatch = match
+    }
+
+    /**
+     * The phone in charge is back and still has the game before this phone's move: the move was
+     * lost with the connection. Send it again; the board already shows it. If it had the move
+     * after all, the second asking is for a turn already played (`ply`) and is refused.
+     */
+    private fun sendAgainIfLost() {
+        val link = link ?: return
+        val ahead = aheadMatch ?: return
+        val host = hostMatch ?: return
+        val house = ahead.houses.lastOrNull() ?: return
+        if (!askAgain || host.matchID != ahead.matchID || host.houses.size != ahead.houses.size - 1) return
+        askAgain = false
+        waitForAnswer(ahead)
+        link.scope.launch { link.send(OwareIntent.Play(house, ahead.houses.size - 1)) }
+    }
+
+    private fun settleAhead() {
+        aheadMatch = null
+        askAgain = false
+        unanswered?.cancel()
+        unanswered = null
+    }
+
+    /** The move sown here was never answered (it was lost on the way): back to the game as the phone in charge has it. */
+    private fun waitForAnswer(ahead: OwareMatch) {
+        unanswered?.cancel()
+        val wait = unansweredMoveWaitMs
+        unanswered = link?.scope?.launch {
+            delay(wait)
+            if (aheadMatch != ahead) return@launch
+            aheadMatch = null
+            unanswered = null
+            latestMatch = hostMatch ?: return@launch
+            sync()
+        }
+    }
+
+    /** Without a screen keeping pace, the board takes everything the phone in charge has sent. */
+    private fun sync() {
+        if (boardKeepsPace) return
+        while (showNext()) {
+            // One step at a time until the board is up to date.
+        }
+    }
+
+    /**
+     * Shows the next thing the phone in charge sent: one more move of the same game, sown as it
+     * was played, or the match as it stands (a resignation, a rematch, catching up after
+     * rejoining). False when the board is up to date.
+     */
+    fun showNext(): Boolean {
+        if (mode !is GameMode.Remote) return false
+        val target = latestMatch ?: return false
+        if (target == match) return false
+        val shown = match.houses.size
+        val further = target.matchID == match.matchID && !state.isOver && target.houses.size > shown && target.houses.subList(0, shown) == match.houses
+        if (further) {
+            val house = target.houses[shown]
+            val result = try {
+                state.applying(Move(state.sideToMove, house))
+            } catch (_: MoveException) {
+                null
+            }
+            if (result != null) {
+                match = if (shown + 1 == target.houses.size && target.resignedBy == null) target else match.copy(houses = match.houses + house)
+                state = result.state
+                lastResult = result
+                message = null
+                return true
+            }
+        }
+        state = runCatching { target.state() }.getOrDefault(state)
+        match = target
+        lastResult = null
+        message = null
+        hintHouse = null
+        return true
+    }
+
+    // endregion
+
     /** The position before each move: index 0 is the opening, index n the position after n moves. */
     private fun positions(): List<GameState> {
         var position = GameState.initial(rules = match.rules, sideToMove = match.starter)
@@ -247,11 +745,19 @@ class GameSession(
     }
 
     companion object {
+        /** What the player who asked for a rematch is told when it did not happen. */
+        fun rematchNote(declinedBy: Player?, lapsedFor: Player?, mySide: Player, opponentName: String): String? = when {
+            declinedBy == mySide.opponent -> "$opponentName said not now"
+            lapsedFor == mySide -> "$opponentName did not answer. You can ask again."
+            else -> null
+        }
+
         fun describe(outcome: GameOutcome, mode: GameMode = GameMode.PassAndPlay): String = when (outcome) {
             is GameOutcome.Win -> {
                 val who = when (mode) {
                     GameMode.PassAndPlay -> "${outcome.player.label} wins"
                     is GameMode.VersusAI, is GameMode.JourneyMatch -> if (outcome.player == mode.humanSide) "You win" else "You lose"
+                    is GameMode.Remote -> if (outcome.player == mode.game.mySide) "You win" else "You lose"
                 }
                 who + reasonSuffix(outcome.reason)
             }

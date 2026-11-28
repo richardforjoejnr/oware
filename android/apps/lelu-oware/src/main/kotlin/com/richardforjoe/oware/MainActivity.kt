@@ -42,6 +42,17 @@ import com.richardforjoe.oware.ui.GameScreen
 import com.richardforjoe.oware.ui.HomeScreen
 import com.richardforjoe.oware.ui.SettingsScreen
 import com.richardforjoe.oware.ui.SplashScreen
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import com.richardforjoe.oware.game.online.DemoPlayer
+import com.richardforjoe.oware.game.online.OnlineApp
+import com.richardforjoe.oware.game.online.OnlineConfig
+import com.richardforjoe.oware.game.online.OnlineHealth
+import com.richardforjoe.oware.ui.ConfirmCard
+import com.richardforjoe.oware.ui.OnlineScreen
+import com.richardforjoe.oware.ui.RejoinCard
+import com.richardforjoe.oware.ui.invitationIntent
+import kotlinx.coroutines.launch
 
 /**
  * Options a test passes when it starts the app, the same names as on iOS: `fastAnimations`
@@ -62,9 +73,32 @@ class LaunchOptions(intent: Intent?) {
     val variant: RuleSet.Variant? = extras?.getString("rules")?.lowercase()?.let {
         if (it.startsWith("nam")) RuleSet.Variant.NamNam else if (it == "abapa") RuleSet.Variant.Abapa else null
     }
+
+    // Online play, in debug builds only (as on iOS): no other app can point a released build at
+    // another relay. `relayURL`: the relay to use (`ws://10.0.2.2:8787`). `onlineDemo`: play Ama
+    // through a relay inside the app. `demoResignAfter`, `demoDropAfter`: what Ama then does.
+    private fun number(name: String): Int? = extras?.let { @Suppress("DEPRECATION") it.get(name) }?.toString()?.toIntOrNull()
+    val relayURL: String? = if (BuildConfig.DEBUG) extras?.getString("relayURL") else null
+    val onlineDemo: Boolean = BuildConfig.DEBUG && flag("onlineDemo")
+    val demoScript = DemoPlayer.Script(resignAfter = number("demoResignAfter"), dropAfter = number("demoDropAfter"))
 }
 
 class MainActivity : ComponentActivity() {
+    /** An invitation link that arrives while the app is open (`onNewIntent`). */
+    private var openLink: ((String) -> Unit)? = null
+    private var online: OnlineApp? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.dataString?.let { openLink?.invoke(it) }
+    }
+
+    /** Is online play there? Asked as the app opens and each time it comes to the front. */
+    override fun onResume() {
+        super.onResume()
+        online?.let { it.scope.launch { it.health.check() } }
+    }
+
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         // The wood runs under the system bars; their icons are light, for a dark screen.
@@ -78,7 +112,18 @@ class MainActivity : ComponentActivity() {
             store.reset()
             progressStore.reset()
             AppSettings(filesDir).reset()
+            OnlineApp.reset(filesDir)
         }
+        // Play online: made once for the app, so a game goes on when Android makes this screen again.
+        val online = OnlineApp.shared {
+            OnlineApp(
+                filesDir, OnlineConfig.relayURL(options.relayURL, BuildConfig.RELAY_URL), options.onlineDemo, options.demoScript,
+                quiet = options.fastAnimations && options.relayURL == null, onChange = store::save,
+            )
+        }
+        this.online = online
+        // An invitation link that opened the app (not again when the phone is turned).
+        val firstLink = if (savedInstanceState == null) intent?.dataString else null
         val settings = AppSettings(filesDir, testMode = options.fastAnimations, variantOverride = options.variant)
         val progress = JourneyProgress(progressStore)
         val library = PuzzleLibrary(progressStore, PuzzleLibrary.assets(assets)).also { it.variant = settings.variant }
@@ -102,8 +147,40 @@ class MainActivity : ComponentActivity() {
             var riddleId by rememberSaveable { mutableStateOf<String?>(null) }
             // The game is saved after every move, so after the phone is turned, or the app is
             // closed and opened, it is read back as it was.
-            var session by remember { mutableStateOf(store.load()?.let { GameSession(it, store::save, ::finished) }) }
+            var session by remember {
+                // A game on two phones still going on is the game to show.
+                mutableStateOf(online.session.takeIf { it.link != null } ?: store.load()?.let { GameSession(it, store::save, ::finished) })
+            }
             val version = "Test build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+
+            // An invitation whose game would take this phone out of one with someone who is there.
+            var invitationToConfirm by remember { mutableStateOf<String?>(null) }
+
+            /** Straight to Ready to play in the game the link is for, as on iOS (`RootView.openInvitation`). */
+            fun openInvitation(link: String, leaving: Boolean = false) {
+                // The game saved on this phone: the same as Rejoin on Home, where it says how it goes.
+                if (online.play.rejoins(link)) {
+                    online.play.rejoin(settings.effectiveSpeed)
+                    screen = "home"
+                    return
+                }
+                // In a game with someone who is there: ask before walking out of it.
+                if (!leaving && online.play.interrupts(link)) {
+                    invitationToConfirm = link
+                    return
+                }
+                if (online.play.open(link, online.name.mine, settings.effectiveSpeed, leaving)) screen = "online"
+            }
+            DisposableEffect(Unit) {
+                openLink = { openInvitation(it) }
+                // Both ready, or back in a saved game: the board.
+                online.play.lobby.onStart = {
+                    session = online.session
+                    screen = "game"
+                }
+                onDispose { openLink = null }
+            }
+            LaunchedEffect(Unit) { firstLink?.let { openInvitation(it) } }
 
             fun start(mode: GameMode) {
                 session = GameSession(SavedGame(OwareMatch(rules = settings.rules), mode, Random.nextLong().toULong()), store::save, ::finished)
@@ -117,10 +194,20 @@ class MainActivity : ComponentActivity() {
                 val riddle = riddleId?.let { id -> library.puzzles.firstOrNull { it.id == id } }
                 when {
                     screen == "game" && current != null -> GameScreen(
-                        current, settings, onHome = { screen = "home" },
+                        current, settings,
+                        onHome = {
+                            // A game on two phones is over once it is left: back to the game kept before it.
+                            if (current.mode is GameMode.Remote) session = store.load()?.let { GameSession(it, store::save, ::finished) }
+                            screen = "home"
+                        },
                         nextJourneyMatch = ::nextJourneyMatch, onJourney = { screen = "journey" },
                     )
                     screen == "splash" -> SplashScreen(calm = animationsRemoved) { if (screen == "splash") screen = "home" }
+                    screen == "online" -> OnlineScreen(
+                        online.play, settings, online.name,
+                        onShare = { startActivity(invitationIntent(it)) },
+                        onBack = { screen = "home" },
+                    )
                     screen == "settings" -> SettingsScreen(
                         settings, animationsRemoved, version,
                         onLink = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
@@ -147,7 +234,7 @@ class MainActivity : ComponentActivity() {
                     else -> HomeScreen(
                         variant = settings.variant,
                         difficulty = settings.difficulty,
-                        continueTitle = current?.takeIf { !it.state.isOver }?.mode?.title,
+                        continueTitle = current?.takeIf { !it.state.isOver && it.mode.isResumable }?.mode?.title,
                         versionLine = version,
                         onContinue = { screen = "game" },
                         onPlayComputer = { start(GameMode.VersusAI(settings.difficulty)) },
@@ -159,7 +246,29 @@ class MainActivity : ComponentActivity() {
                         onPuzzles = { screen = "puzzles" },
                         onLearn = { screen = "lesson" },
                         onHeritage = { screen = "heritage" },
+                        onOnline = {
+                            fun open() {
+                                online.play.lobby.prepare()
+                                screen = "online"
+                            }
+                            // Greyed out: the tap asks the relay again, and opens if it is there now.
+                            if (!online.health.isDown) open() else online.scope.launch { if (online.health.check(force = true) == OnlineHealth.State.Up) open() }
+                        },
+                        onlineNote = online.health.note,
+                        rejoinCard = { RejoinCard(online.play, settings.effectiveSpeed) },
                         onDifficulty = settings::chooseDifficulty,
+                    )
+                }
+                invitationToConfirm?.let { link ->
+                    ConfirmCard(
+                        "Leave the game?",
+                        "${online.session.opponentName} will see that you have left. This game can't be picked up again later.",
+                        confirm = "Leave and join", cancel = "Keep playing",
+                        onConfirm = {
+                            invitationToConfirm = null
+                            openInvitation(link, leaving = true)
+                        },
+                        onCancel = { invitationToConfirm = null },
                     )
                 }
             }

@@ -28,6 +28,8 @@ class GameStore(private val folder: File) {
      */
     fun save(game: SavedGame) {
         val mode = game.mode
+        // A game on two phones is not kept here: `OnlineSaves` keeps it, with its seat.
+        if (mode is GameMode.Remote) return
         val text = buildJsonObject {
             put("mode", buildJsonObject {
                 when (mode) {
@@ -43,6 +45,7 @@ class GameStore(private val folder: File) {
                         put("chapter", mode.chapter)
                         put("opponent", mode.opponent)
                     }
+                    is GameMode.Remote -> Unit
                 }
             })
             put("aiSeed", game.aiSeed.toString())

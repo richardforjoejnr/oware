@@ -32,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
@@ -136,6 +137,12 @@ fun HomeScreen(
     onPuzzles: () -> Unit = {},
     onLearn: () -> Unit = {},
     onHeritage: () -> Unit = {},
+    /** Play online, first under More; null leaves it out. */
+    onOnline: (() -> Unit)? = null,
+    /** Under Play online while it cannot be used ("resting just now · tap to check again"). */
+    onlineNote: String? = null,
+    /** An online game from before the app was closed: the Rejoin card (`RejoinCard`). */
+    rejoinCard: @Composable () -> Unit = {},
     onDifficulty: (Difficulty) -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
@@ -172,6 +179,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(12.dp))
 
+            rejoinCard()
             if (continueTitle != null) {
                 WoodPlank("Continue", continueTitle, TestTags.CONTINUE, prominent = true, icon = R.drawable.wood_play, onClick = onContinue)
                 WoodPlank("New game", "against ${difficulty.displayName}", TestTags.PLAY_AI, icon = R.drawable.wood_plus, onClick = onPlayComputer)
@@ -198,8 +206,16 @@ fun HomeScreen(
             WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, icon = R.drawable.wood_knot, onClick = onPuzzles)
             WoodPlank("Learn", "the five-minute lesson", TestTags.LEARN, icon = R.drawable.wood_book, onClick = onLearn)
 
-            WoodPlank("More", if (more) "show less" else "two players, the rules, settings", TestTags.MORE, icon = R.drawable.wood_more) { more = !more }
+            val moreLine = if (onOnline != null) "online, two players, rules" else "two players, the rules, settings"
+            WoodPlank("More", if (more) "show less" else moreLine, TestTags.MORE, icon = R.drawable.wood_more) { more = !more }
             if (more) {
+                if (onOnline != null) {
+                    // Greyed out while the relay is down or resting; a tap asks again.
+                    WoodPlank(
+                        "Play online", onlineNote ?: "a friend, anywhere", TestTags.Online.OPEN,
+                        Modifier.alpha(if (onlineNote != null) 0.55f else 1f), icon = R.drawable.wood_people, onClick = onOnline,
+                    )
+                }
                 WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, icon = R.drawable.wood_people, onClick = onPassPlay)
                 WoodPlank("Rules & heritage", "how it is played", TestTags.HERITAGE, icon = R.drawable.wood_info, onClick = onHeritage)
                 WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, icon = R.drawable.wood_gear, onClick = onSettings)

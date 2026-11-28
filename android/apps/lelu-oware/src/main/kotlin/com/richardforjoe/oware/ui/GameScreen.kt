@@ -117,10 +117,25 @@ fun GameScreen(
     nextJourneyMatch: (GameMode.JourneyMatch) -> GameMode.JourneyMatch? = { null },
     onJourney: () -> Unit = onHome,
 ) {
-    val fastAnimations = settings.instantMoves
+    // On two phones both sow at the slower phone's speed, so the boards stay together.
     // A faster setting shortens every pause; Normal is the iOS board's own pace.
-    val speed = settings.effectiveSpeed
-    BackHandler(onBack = onHome)
+    val speed = session.sharedPace ?: settings.effectiveSpeed
+    val fastAnimations = speed >= AppSettings.AnimationSpeed.Instant.rawValue
+    // Leaving a game on two phones says goodbye to the other phone, so it is asked first.
+    val confirmLeave = remember { mutableStateOf(false) }
+    val confirmResign = remember { mutableStateOf(false) }
+    val leaveGame = {
+        session.leaveNearbyGame()
+        onHome()
+    }
+    val goHome: () -> Unit = {
+        if (session.remoteGame != null && !session.state.isOver) {
+            confirmLeave.value = true
+        } else {
+            leaveGame()
+        }
+    }
+    BackHandler(onBack = goHome)
 
     val feedback = rememberMoveFeedback(settings)
     // What the board shows: the position, or the steps of the move just played, one at a time.
@@ -145,6 +160,7 @@ fun GameScreen(
         shown = session.state
         busy = false
     }
+    if (session.remoteGame != null) RemoteBoardPace(session, shown, busy)
 
     // The computer's turn: once the board has caught up with the position, it thinks off the
     // main thread, never for less than a moment, and plays.
@@ -170,12 +186,17 @@ fun GameScreen(
         GameMode.PassAndPlay -> "Player B" to "Player A"
         is GameMode.VersusAI -> if (mode.humanPlays == Player.South) mode.title to "You" else "You" to mode.title
         is GameMode.JourneyMatch -> mode.title to "You"
+        // Whoever made the game is gold (south) on both phones; the plates say You on this phone's side.
+        is GameMode.Remote -> if (mode.game.mySide == Player.South) mode.game.opponentName to "You" else "You" to mode.game.opponentName
     }
 
     Box(Modifier.fillMaxSize().background(Theme.woodDark)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
+            // The far strip is the other player's, the near one yours: turned round when you play North on two phones.
+            val near = session.bottomSide
+            val far = near.opponent
             PlayerStrip(
-                Player.North, northName, toMove = !state.isOver && state.sideToMove == Player.North,
+                far, if (far == Player.North) northName else southName, toMove = !state.isOver && state.sideToMove == far,
                 // Against the computer the opponent's strip opens the levels, as on iOS.
                 modifier = if (session.canChangeDifficulty) {
                     Modifier
@@ -186,7 +207,7 @@ fun GameScreen(
                     Modifier.testTag(TestTags.MODE_TITLE)
                 },
             ) {
-                Chip("Home", TestTags.HOME, "Home", onClick = onHome)
+                Chip("Home", TestTags.HOME, "Home", onClick = goHome)
             }
             if (levels && mode is GameMode.VersusAI) {
                 LevelRow(mode.difficulty, TestTags::gameLevel, Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 12.dp)) {
@@ -201,10 +222,13 @@ fun GameScreen(
                     GameMode.PassAndPlay -> listOf("Player A", "Player B")
                     is GameMode.VersusAI -> if (mode.humanPlays == Player.South) listOf("You", "Computer") else listOf("Computer", "You")
                     is GameMode.JourneyMatch -> listOf("You", mode.journeyOpponent?.name ?: "Them")
+                    is GameMode.Remote -> if (mode.game.mySide == Player.South) listOf("You", mode.game.opponentName) else listOf(mode.game.opponentName, "You")
                 },
+                // On your own phone your row is the near one, whichever side you play.
+                bottomSide = session.bottomSide,
                 countsHouses = state.rules.variant == RuleSet.Variant.NamNam,
             )
-            PlayerStrip(Player.South, southName, toMove = !state.isOver && state.sideToMove == Player.South) {
+            PlayerStrip(near, if (near == Player.South) southName else northName, toMove = !state.isOver && state.sideToMove == near) {
                 Column(horizontalAlignment = Alignment.End) {
                     BasicText(
                         session.turnText,
@@ -214,8 +238,12 @@ fun GameScreen(
                     val note = session.message ?: roundNote(session)
                     if (note != null) BasicText(note, Modifier.testTag(TestTags.HINT), style = Theme.caption())
                 }
+                // On two phones there is no hint and no undo: Resign instead.
+                if (mode is GameMode.Remote) {
+                    Chip("Resign", TestTags.Online.END_GAME, "End game", enabled = session.canEndGame && !busy) { confirmResign.value = true }
+                }
                 // Nyansapo, the wisdom knot: what the strong engine would play, lit for a moment.
-                Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy, glyph = Adinkra.Nyansapo) {
+                if (mode !is GameMode.Remote) Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy, glyph = Adinkra.Nyansapo) {
                     val position = session.state
                     val thinking = session.hintThinking()
                     if (thinking != null) {
@@ -228,9 +256,10 @@ fun GameScreen(
                     }
                 }
                 // Sankofa, go back and fetch it: take the move back.
-                Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy, glyph = Adinkra.Sankofa) { session.undo() }
+                if (mode !is GameMode.Remote) Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy, glyph = Adinkra.Sankofa) { session.undo() }
             }
         }
+        if (mode is GameMode.Remote) RemoteGameLayer(session, confirmLeave, confirmResign, onLeave = leaveGame)
 
         val title = session.gameOverTitle
         if (title != null && !busy) {
@@ -262,6 +291,8 @@ fun GameScreen(
                         }
                         WoodPlank("Play again", mode.title, TestTags.PLAY_AGAIN, prominent = stars == 0) { session.playAgain() }
                         WoodPlank("Journey", "the map", "btn-journey-overlay", onClick = onJourney)
+                    } else if (mode is GameMode.Remote) {
+                        RematchCard(session, onHome = leaveGame)
                     } else {
                         WoodPlank(
                             "Play again", if (mode is GameMode.VersusAI) "against ${mode.difficulty.displayName}" else "the other player starts",

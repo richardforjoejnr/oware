@@ -9,6 +9,11 @@ plugins {
 // the one before. Without it the build is signed with this machine's debug key instead.
 val friendsKeystore: String? = System.getenv("FRIENDS_KEYSTORE")
 
+// The relay for online play (the AWS repo's apps/lelu-play). These are its two stages' own
+// addresses, the same as RELAY_URL_DEV and RELAY_URL_PROD in apps/lelu-oware/project.yml.
+val relayDev = "wss://2z7y92ovwc.execute-api.us-east-1.amazonaws.com/dev"
+val relayProd = "wss://rcxi7c6ru9.execute-api.us-east-1.amazonaws.com/prod"
+
 android {
     namespace = "com.richardforjoe.oware"
     compileSdk {
@@ -22,6 +27,8 @@ android {
         // CI numbers each build; a later build always has a higher number, so it installs over an earlier one.
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = "0.1.0"
+        buildConfigField("String", "RELAY_URL_DEV", "\"$relayDev\"")
+        buildConfigField("String", "RELAY_URL_PROD", "\"$relayProd\"")
     }
 
     signingConfigs {
@@ -36,7 +43,13 @@ android {
     }
 
     buildTypes {
+        // A debug build plays through the relay's dev stage; the release build (the one friends
+        // install) through prod. As on iOS: builds from Xcode use dev, TestFlight and the App Store prod.
+        debug {
+            buildConfigField("String", "RELAY_URL", "\"$relayDev\"")
+        }
         release {
+            buildConfigField("String", "RELAY_URL", "\"$relayProd\"")
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("friends") ?: signingConfigs.getByName("debug")
         }
@@ -64,6 +77,8 @@ android {
 
 dependencies {
     implementation(project(":engines:oware-engine"))
+    // Rooms and the relay, for online play.
+    implementation(project(":kits:match-kit"))
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(platform(libs.compose.bom))
@@ -88,6 +103,10 @@ tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("../apps/lelu-oware/e2e/helpers/board.ts"))
     // The riddles and the words are the iOS app's: PuzzleLibraryTest and WordsMatchIosTest read them.
     inputs.dir(rootProject.file("../apps/lelu-oware/Oware/Resources/Puzzles"))
+    // What two phones send each other: RoomVectorTest reads the same examples the iOS app does.
+    inputs.dir(rootProject.file("../shared/vectors/room-v2"))
+    // The one check against the real relay's dev stage runs only when asked for (OnlineLiveTest).
+    inputs.property("relayLive", System.getenv("LELU_RELAY_LIVE") ?: "")
     inputs.files(
         listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift")
             .map { rootProject.file("../apps/lelu-oware/Oware/Sources/$it") },

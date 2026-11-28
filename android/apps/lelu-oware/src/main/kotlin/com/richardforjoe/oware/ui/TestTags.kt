@@ -30,6 +30,70 @@ object TestTags {
     const val PLAY_AGAIN = "btn-play-again"
     const val HOME_OVERLAY = "btn-home-overlay"
 
+    /**
+     * Play online: the iOS app's identifiers (`NearbyView`, `GameView`, `HomeView`). Those that
+     * say "nearby" are shared with nearby play on iOS, and kept so one test finds both apps.
+     */
+    object Online {
+        // Home.
+        const val OPEN = "btn-online"
+        const val REJOIN = "btn-rejoin"
+        const val REJOIN_STATUS = "rejoin-status"
+        const val REJOIN_PROBLEM = "rejoin-problem"
+        const val REJOIN_PROBLEM_OK = "btn-rejoin-problem-ok"
+        const val LEAVE_SAVED = "btn-leave-saved"
+
+        // The lobby.
+        const val TITLE = "nearby-title"
+        const val RULES = "nearby-rules"
+        const val NAME_FIELD = "nearby-name-field"
+        const val START = "btn-start-online"
+        const val JOIN_WITH_CODE = "btn-join-with-code"
+        const val CODE_FIELD = "online-code-field"
+        const val JOIN = "btn-join-online"
+        const val PASTE = "btn-paste-code"
+        const val CODE = "online-code"
+        const val SHARE = "btn-share-code"
+        const val ASKED = "online-asked"
+        const val WAITING = "nearby-waiting"
+        const val CANCEL = "btn-cancel"
+        const val REFUSED = "nearby-refused"
+        const val PLAYER_ME = "nearby-player-me"
+        const val PLAYER_OTHER = "nearby-player-other"
+        const val GAME_NOTE = "nearby-game-note"
+        const val RULES_HINT = "nearby-rules-hint"
+        const val RULES_DIFFER = "nearby-rules-differ"
+        const val READY = "btn-ready"
+        const val NOT_NOW = "btn-not-now"
+        const val RECENT_EMPTY = "recent-empty"
+        fun recentPlayer(name: String) = "recent-player-$name"
+        fun playAgain(name: String) = "btn-play-again-$name"
+
+        /** Android only: iOS has Remove from list in a menu. */
+        fun recentRemove(name: String) = "btn-recent-remove-$name"
+
+        // The game.
+        const val END_GAME = "btn-end-game"
+        const val RECONNECT_BANNER = "reconnect-banner"
+        const val LEAVE_RECONNECTING = "btn-leave-reconnecting"
+        const val GONE = "nearby-gone"
+        const val GONE_DETAIL = "nearby-gone-detail"
+        const val KEEP_WAITING = "btn-keep-waiting"
+        const val FINISH_COMPUTER = "btn-finish-computer"
+        const val LEAVE = "btn-leave-nearby"
+        const val REMATCH = "btn-rematch"
+        const val REMATCH_NOT_NOW = "btn-rematch-not-now"
+        const val REMATCH_STATUS = "rematch-status"
+        const val REMATCH_REQUEST = "rematch-request"
+        const val REMATCH_NOTE = "rematch-note"
+
+        /** Android only: the questions iOS asks with its own dialogs (Leave the game? End the game?). */
+        const val CONFIRM = "confirm-card"
+        const val CONFIRM_MESSAGE = "confirm-message"
+        const val CONFIRM_YES = "btn-confirm"
+        const val CONFIRM_NO = "btn-confirm-cancel"
+    }
+
     /** house-A1 … house-A6, house-B1 … house-B6. */
     fun house(index: Int) = "house-${if (index < 6) "A" else "B"}${index % 6 + 1}"
 
