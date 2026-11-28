@@ -60,6 +60,8 @@ android {
 
 dependencies {
     implementation(project(":engines:oware-engine"))
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.android)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
