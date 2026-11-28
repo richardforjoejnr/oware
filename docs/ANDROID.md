@@ -2,7 +2,8 @@
 
 How Lelu Oware and Lelu Ludo get to Android phones, for the owner's review. Documents only: no
 Android code exists yet. Per-app notes: [Lelu Oware](../apps/lelu-oware/docs/ANDROID.md) and
-[Lelu Ludo](../apps/lelu-ludo/docs/ANDROID.md). Planned 2026-11-15.
+[Lelu Ludo](../apps/lelu-ludo/docs/ANDROID.md). Planned 2026-11-15. Brought up to date on
+2026-11-28, after online play was released on iOS: what changed is listed at the end of §1.
 
 Owner decisions this plan starts from (not reopened here):
 
@@ -26,38 +27,55 @@ Owner decisions this plan starts from (not reopened here):
   The screens are written twice whatever we choose: that is what "native on both" means, and it is
   about three quarters of the code.
 - **Nothing in the iOS apps is impossible on Android.** Five things do not carry across or behave
-  differently (§3.1): Game Center, phone-to-phone play with no Wi-Fi network, the "founding player"
+  differently (§3.1): Game Center (no longer wanted on iOS either), phone-to-phone play with no
+  Wi-Fi network, the "founding player"
   check, Apple's serif typeface and symbols, and the Silent switch.
 - **Cost:** US$25 once for Google Play. A new personal account must run a closed test with 12
   testers for 14 days before the app can be public. Friends can play before that through the
   internal testing track (§6).
 - **Order:** Lelu Oware first, then Lelu Ludo. Small steps, tests first (§8). Friends can
-  have a playable build after step 6, about three weeks of work in.
+  have a playable build after step 6, about three weeks of work in. An Android friend plays an
+  iPhone friend after step 9, online.
 - **Decided on 2026-11-15** (§9): the Kotlin port with shared vectors, Lelu Oware first, no nearby
   play on Android (mixed pairs wait for online play), package name `com.richardforjoe.oware`, and a
   top-level `android/` and `shared/` with CI arranged so macOS jobs start only for a change that
   touches the iOS apps.
+- **Changed on 2026-11-28**, when the plan was read against the repository again:
+  - Online play is released on iOS (2026-11-18), so the Android side of it is now a real step
+    with an estimate (step 9), not "arrives with online play".
+  - `shared/vectors/` exists and holds the wire examples; §5.1 and §5.5 follow what is there.
+  - The rules vectors are specified more fully (§5.1): the whole state, the move events, and the
+    computer player compared without its random slips.
+  - The 14-day closed test starts at step 6, not step 10, so it runs while the app is finished.
+  - CI: only the wire examples start Lelu Oware's CI now, so a rules vector change needs no Mac
+    (§5.7).
+  - This Mac has no Android tools yet (§6).
 
 ## 2. What exists today
 
-Read from the repository on 2026-11-15.
+Read from the repository on 2026-11-28.
 
 | Part | Where | Size | Notes |
 |---|---|---|---|
-| Oware rules | `packages/OwareEngine/Sources/OwareEngine` | 1,096 lines | Pure Swift, tested on Linux |
+| Oware rules | `packages/OwareEngine/Sources/OwareEngine` | 1,101 lines | Pure Swift, tested on Linux |
 | Oware computer player and riddles | `packages/OwareEngine/Sources/OwareAI` | 708 lines | Pure Swift; seeded random numbers (SplitMix64) |
 | Ludo rules and computer player | `packages/LudoEngine` | 873 lines | Pure Swift, tested on Linux |
-| Rooms and messages | `packages/MatchKit/Sources/MatchKit` | 653 lines | Pure Swift, tested on Linux |
+| Rooms and messages | `packages/MatchKit/Sources/MatchKit` | 1,321 lines | Pure Swift, tested on Linux. Room protocol version 2 and the relay's messages |
+| Online transport | `packages/MatchKit/Sources/MatchKitOnline` | 806 lines | A WebSocket to the relay on AWS (`URLSession`), and a relay in memory for tests |
 | Finding phones nearby | `packages/MatchKit/Sources/MatchKitNearby` | 303 lines | Apple's Network framework only |
 | Tips, unlocks, feature switches | `packages/SupportKit` | 592 lines | StoreKit 2 |
-| Lelu Oware app | `apps/lelu-oware/Oware/Sources` | 7,827 lines | SwiftUI; the board is a SpriteKit scene |
-| Lelu Ludo app | `apps/lelu-ludo/LeluLudo/Sources` | 3,569 lines | SwiftUI; the board is drawn with `Canvas` |
+| Lelu Oware app | `apps/lelu-oware/Oware/Sources` | 10,361 lines | SwiftUI; the board is a SpriteKit scene. About 3,400 lines are nearby and online play |
+| Lelu Ludo app | `apps/lelu-ludo/LeluLudo/Sources` | 3,731 lines | SwiftUI; the board is drawn with `Canvas` |
 
 Things that matter for Android:
 
 - **The engines import only Foundation.** No Apple-only framework is in the rules.
-- **Engine tests are Swift code.** There are no data files another language could run. Step 1
-  of the plan makes them.
+- **Engine tests are Swift code.** There are no rules data files another language could run.
+  Step 1 of the plan makes them.
+- **Online play is released on iOS** (2026-11-18, free): a friend joins with a 6-letter code or a
+  link, through a small relay on AWS (`docs/ONLINE_PLAY.md`). The relay only passes messages;
+  each phone replays every move through its own engine. It is how an Android phone will play an
+  iPhone.
 - **Art is all raster:** 104 PNG and 9 JPG files in the two asset catalogues; no SVG or PDF. The
   only vector art is the two Adinkra icons (Sankofa, Nyansapo), drawn as paths in
   `AdinkraIcons.swift`. 27 places use Apple's SF Symbols.
@@ -66,12 +84,13 @@ Things that matter for Android:
 - **Text is English, written inside the Swift views.** There is no strings file and no
   translation.
 - **Colours** are Swift constants in `Theme.swift` (Oware) and `Palette.swift` (Ludo).
-- **Messages between phones** are JSON made by Swift's automatic `Codable`, inside a 4-byte length
-  prefix (`Framer`). Position fingerprints are FNV-1a over a fixed text
-  (`Fingerprint.swift`), written to be the same on every platform.
+- **Messages between phones** are plain JSON, room protocol version 2, pinned by the examples in
+  `shared/vectors/room-v2` and `shared/vectors/relay-v1` (§5.5). Position fingerprints are FNV-1a
+  over a fixed text (`Fingerprint.swift`), written to be the same on every platform.
 - **End-to-end tests:** Appium with WebdriverIO in TypeScript (`apps/lelu-oware/e2e`) and two
   Maestro flows (`apps/lelu-oware/.maestro`). Both find things by accessibility identifier.
 - **CI:** pure-Swift packages are tested on Linux; app jobs run on macOS runners.
+- **This Mac has no Android tools** (2026-11-28): no JDK, no Gradle, no Android Studio, no SDK.
 
 ## 3. What the iOS apps use, and Android's answer
 
@@ -96,7 +115,7 @@ left out.
 | New York serif and SF sans | Titles and body | Apple's fonts may not ship on Android. Bundle an open-licence serif for titles; body in the system sans. | Not carried: titles in Source Serif 4 (§9) |
 | SF Symbols (27 uses) | Chevrons, small icons | Not available. Use the planned carved icons, or plain vector icons in the wood colours. | Not carried: replaced |
 | Liquid Glass / system button styles | Floating chips | Android has no such style. Draw the chips ourselves (dark translucent wood). | Different |
-| Game Center (`GameKit`): 3 leaderboards, 6 achievements, player name | Scores; default nearby name | **No Android version.** Google's Play Games Services has leaderboards and achievements, but it is a separate system and Google ended its iOS support in 2017. Scores and achievements cannot be shared between iPhone and Android players. | Not carried (§3.1) |
+| Game Center (`GameKit`): 3 leaderboards, 6 achievements, player name | Scores; default nearby name | **No Android version.** Google's Play Games Services has leaderboards and achievements, but it is a separate system and Google ended its iOS support in 2017. Scores and achievements cannot be shared between iPhone and Android players. | Not carried, and not missed: the owner no longer wants Game Center on iOS either (§3.1) |
 | StoreKit 2 tips (`TipJar`), off today | Support me | Play Billing, consumable products | Different: a second set of products, prices and tax forms. Leave off at first, as on iOS today. |
 | StoreKit `Unlock` (one-time purchase) | Paid features later | Play Billing one-time product | Different: a purchase on one store does not unlock the other. Sharing it needs an account system, which the apps do not have. |
 | `AppTransaction.originalAppVersion` (`FoundingPlayer`) | Who installed before something became paid | **No counterpart.** Play does not tell an app which version a person first installed. | Not carried (§3.1) |
@@ -115,7 +134,7 @@ left out.
 ### 3.1 What does not carry across
 
 1. **Game Center.** There is nothing to connect it to on Android. Choices: no leaderboards on
-   Android (recommended for now: Game Center is switched off on iOS today as well); or Play Games
+   Android (decided: the owner no longer wants Game Center on iOS either, 2026-11-15); or Play Games
    Services later, as a separate Android-only board; or, much later, our own leaderboard on the
    online backend that both platforms share. The nearby "default name" falls back to *Oware
    Player*, which is already the second choice on iOS.
@@ -151,15 +170,14 @@ browse for it, with `includePeerToPeer` on. Messages are length-prefixed JSON ov
   complete in 2025 and I found no report of it working. Treat it as a later experiment, not a plan.
 - What the player is told on Android: *Join the same Wi-Fi, or turn on one phone's hotspot and
   join it from the other.* The hotspot needs no internet and no data.
-- **The certain route for mixed pairs is online play.** A separate plan is being written for an AWS
-  backend. Note that `SERVICES.md` §8 still describes online play through Game Center turn-based
-  matches: that cannot include Android. The backend plan should replace it, as a new
-  `MatchTransport`.
+- **The certain route for mixed pairs is online play,** and it now exists: released on iOS on
+  2026-11-18, through a relay on AWS that only passes messages (`docs/ONLINE_PLAY.md`). The
+  Android side is step 9.
 
-**The wire format must be pinned first.** The JSON is whatever Swift's automatic `Codable`
-produces (for example `{"hello":{"name":"Ama","rejoin":null}}`, and `_0` for an unnamed value).
-Nothing tests its exact shape today. The online play work adds JSON files of real messages that
-the Swift side, the backend and later the Kotlin side all read and write, so none can drift.
+**The wire format is pinned.** When this plan was first written the JSON was whatever Swift's
+automatic `Codable` produced, and nothing tested its shape. Online play replaced it with room
+protocol version 2, plain JSON with an example file for every message (§5.5). The Swift apps and
+the relay are tested against those files, and the Kotlin side will be too.
 
 ## 4. How to share while both screens stay native
 
@@ -209,42 +227,106 @@ platform they know least.
 
 **Not recommended: (a) and (d),** for the risk to the shipped app.
 
+### What is kept apart, and what is not
+
+Asked by the owner on 2026-11-28: is it best to keep the code for both apps completely separate?
+
+**Between iPhone and Android: yes for the code, no for everything else.** No Swift file is used
+by the Android app and no Kotlin file by the iOS app. That is what keeps the released iOS app
+safe and lets each side use its own ordinary tools. What stops two separate copies drifting
+apart is that both are held to the same files: the rules vectors, the wire examples, the
+colours and sizes, the art and sounds, the riddles, the identifiers the end-to-end tests use,
+and the same names for types and functions so a change can be read across (§5, §7.3).
+"Completely separate" would mean dropping those too, and then the two apps would slowly become
+two different games.
+
+**Between Lelu Oware and Lelu Ludo on Android: no.** They are two apps in one Gradle build that
+share `match-kit`, `akan-kit` and later `support-kit`, exactly as the two iOS apps share
+`MatchKit` and `SupportKit` today. Only each game's engine and screens are its own.
+
+**One repository for all of it.** A second repository for Android would put the vectors, tokens
+and art in two places, or need a third repository for them. The cost of one repository was
+macOS jobs starting for Android changes, and the path filters deal with that (§5.7).
+
 ## 5. What is shared whatever the engine
 
-### 5.1 Rules test vectors (new, `shared/vectors/`)
+### 5.1 Rules test vectors (new, `shared/vectors/oware/`)
+
+`shared/vectors/` already exists: online play put the wire examples there (`room-v2/`,
+`relay-v1/`, §5.5), with a README per folder, a `Vectors` helper in the MatchKit tests that finds
+the files, and the rule that an example is never edited to make a test pass. The rules vectors
+join them and follow the same habits.
 
 JSON files written by the Swift engine (a new `oware vectors` command in the existing `OwareCLI`,
 and the same for Ludo), committed, and read by tests on both sides.
 
 | File | Holds | Proves |
 |---|---|---|
-| `oware/positions.json` | Position, rules, legal houses, and for each house the position after it (houses, stores, captures, outcome, fingerprint) | Sowing, capture, feeding, grand slam, Nam-Nam rounds and territory |
-| `oware/games.json` | Whole games as a list of houses, with the fingerprint after every move and the result | Replay; a few thousand random games for both rule sets |
-| `oware/matches.json` | `OwareMatch` JSON, good and bad (illegal move, newer format, wrong turn), with what must happen | The match format and its refusals |
-| `oware/ai.json` | Position, level, seed, fixed depth, and the house chosen | The computer players agree |
+| `oware/positions.json` | Named cases. Each has the rules, the **whole state** (below), the legal houses, and for each legal house the events of the move and the whole state after it, with its fingerprint | Sowing, capture, feeding, grand slam, repetition, Nam-Nam relay, rounds and territory |
+| `oware/games.json` | Whole games: rules, who starts, the houses played, the fingerprint after every move, the final state. 132 games: 60 Abapa, 24 Nam-Nam and 12 for each of four other rule sets | Replay |
+| `oware/matches.json` | `OwareMatch` JSON, good and bad (illegal move, newer format, wrong turn, a move for another turn), with what must happen | The match format and its refusals |
+| `oware/ai.json` | Position, weights, a fixed depth, and the house and score the search gives. Also the first numbers `SeededGenerator` gives for a few seeds | The computer players agree |
 | `ludo/…` | The same shapes for Ludo: rolls, legal moves, kicks, walls, three sixes | Ludo rules |
-| `matchkit/messages.json` | Every room message as bytes on the wire | The wire format (§3.2) |
 
-One entry, to show the shape (a sketch: step 1 settles the field names; `after` is cut to one
-house here):
+What step 1 must get right (found reading the engine on 2026-11-28):
+
+- **A position is the whole state, not only the board.** The result of a move also depends on
+  `territory`, `round`, `roundHistory` and `positionCounts` (how often each position has been
+  seen, which is what ends a game by repetition). The fingerprint does not cover
+  `positionCounts`, so the state after a move is compared field by field as well as by
+  fingerprint.
+- **The events are part of the answer.** `MoveEvent` (pick up, sow, skip, relay, capture, grand
+  slam forfeited, sweep, round over, game over) is what the board animates from, so the Kotlin
+  engine must give the same list in the same order.
+- **The writer has its own JSON shape**, written out field by field. It does not reuse Swift's
+  automatic `Codable` shape (`_0`, numbers for players), which is awkward to read from Kotlin and
+  would tie the vectors to the saved-game format.
+- **The computer player is compared without its slips.** `ai.json` uses
+  `AIPlayer.analyse(_:depth:timeBudget: nil)`: a fixed depth and no clock, so the answer depends
+  only on the position. A level's slips (`blunderRate`) are not compared: they use Swift's own
+  `Double.random` and `randomElement`, whose workings Swift does not promise to keep, and nothing
+  needs the two platforms to slip on the same move. Strength on a real phone is checked by the
+  balance tests each platform already runs.
+- **Compared as JSON values, not as bytes.** The Swift test is: *what the engine writes today,
+  read back as JSON, equals the committed file read as JSON*. Swift's JSON text is not the same
+  byte for byte on macOS and in the Linux container; `RoomVectorTests` already compares this way.
+- **The writer builds with Swift 6.0 on Linux**, because that is where the engine's tests run.
+- **132 games, not thousands.** With a fingerprint after every move the file is 1.2 MB as built:
+  a Nam-Nam game runs to about 600 moves, so there are 24 of those.
+- **Step 1 is built** (PR #123, 2026-11-28). `shared/vectors/oware/README.md` is now the
+  authority on the shapes; the sketch below is close but not exact (events are flat, with a
+  `type`).
+
+One entry of `positions.json`, to show the shape (a sketch: step 1 settles the field names; `after`
+is cut to one house and its lists are shortened here):
 
 ```json
 {
   "name": "abapa: capture three, then the two behind it",
-  "rules": { "variant": "abapa" },
-  "position": { "houses": [1,0,0,0,0,2, 1,2,0,0,4,0], "stores": [20,18], "toMove": "south", "moveNumber": 21 },
+  "rules": { "variant": "abapa", "grandSlam": "forfeitCapture", "mustFeed": true,
+             "winningSeeds": 25, "repetitionLimit": 3, "maxRounds": 20 },
+  "state": { "houses": [1,0,0,0,0,2, 1,2,0,0,4,0], "stores": [20,18], "toMove": "south",
+             "moveNumber": 21, "territory": "AAAAAABBBBBB", "round": 1, "roundHistory": [],
+             "positionCounts": { "1,0,0,0,0,2,1,2,0,0,4,0|A": 1 }, "outcome": null },
   "legalHouses": [0, 5],
   "after": {
-    "5": { "houses": [1,0,0,0,0,0, 0,0,0,0,4,0], "stores": [25,18], "toMove": "north",
-           "fingerprint": "…", "outcome": null }
+    "5": { "events": [ { "pickUp": { "house": 5, "seeds": 2 } }, { "sow": { "house": 6, "count": 2 } }, "…" ],
+           "state": { "houses": [1,0,0,0,0,0, 0,0,0,0,4,0], "stores": [25,18], "toMove": "north", "…": "…" },
+           "fingerprint": "…" }
   }
 }
 ```
 
-The Swift tests keep everything they have and gain one: *the engine still produces these files
-exactly*. The Kotlin tests read the same files. The computer player's time limit cannot be
-compared across phones, so `ai.json` uses a fixed search depth; strength on a real phone is
-checked by the balance tests each platform already runs.
+The Swift tests keep everything they have and gain one: *the engine still gives what these files
+say*. The Kotlin tests read the same files.
+
+Two things the Kotlin port must copy exactly, both caught by `ai.json` if they are missed:
+
+- The search orders moves with a sort and takes the first of equal scores. The Kotlin sort must
+  keep equal moves in their original order (Kotlin's `sortedBy` does).
+- Swift's `Int` is 64 bits and Kotlin's is 32. Scores fit in 32. The table key (`PositionKey`) and
+  the random numbers (`SeededGenerator`, and the seed mixed with the move number) need `Long` or
+  `ULong`.
 
 ### 5.2 Art and sounds
 
@@ -282,10 +364,20 @@ follow. Not required for the first version.
 
 ### 5.5 The message format
 
-`Envelope`, `RoomMessage`, `OwareMatch`, `OwareIntent`, the 4-byte frame, protocol version 1, the
-64 KB limit, the 2 s ping and the fingerprints. Written down once in MULTIPLAYER.md, pinned by
-`shared/vectors/matchkit/messages.json`, and used by nearby play on both platforms and by the
-online backend.
+Built and pinned since this plan was first written (online play, PR #114):
+
+- **Room protocol, version 2** (`shared/vectors/room-v2/`): what the phones in one game send each
+  other. `Envelope`, `RoomMessage` (hello, welcome, refused, intent, snapshot, ping, bye, player),
+  and inside them `OwareMatch` and `OwareIntent`. A phone refuses every version but its own.
+- **Relay protocol, version 1** (`shared/vectors/relay-v1/`): what a phone and the relay on AWS
+  send each other (register, create, join, rejoin, data, invite, leave, ping, and the relay's
+  answers).
+- Position fingerprints (`Fingerprint.swift`), compared by both phones at Ready and after a
+  reconnect.
+
+Swift reads and writes every example (`RoomVectorTests`, `RelayMessageTests`), and so does the
+relay. The Kotlin `match-kit` (step 9) gets the same two tests against the same files. The 4-byte
+frame (`Framer`) is used only by nearby play, which Android does not have.
 
 ### 5.6 End-to-end tests
 
@@ -312,13 +404,16 @@ online backend.
   | Change under | Starts | Runner |
   |---|---|---|
   | `android/**` | `android-ci.yml`: engine tests, lint, unit tests, build, emulator tests | Linux |
-  | `shared/vectors/**` | `shared-vectors.yml`: the Swift engine tests (in the `swift` container, as `reusable-swift-package.yml` already does) and the Kotlin engine tests, against the same files | Linux |
+  | `shared/vectors/oware/**`, `shared/vectors/ludo/**` | `shared-vectors.yml`: the Swift engine tests (in the `swift` container, as `reusable-swift-package.yml` already does) and the Kotlin engine tests, against the same files | Linux |
+  | `shared/vectors/room-v2/**`, `shared/vectors/relay-v1/**` | Lelu Oware's CI as today (the iOS app has a test that reads them), and from step 9 `android-ci.yml` for the Kotlin `match-kit` | Linux + macOS |
   | `shared/tokens/**` | `android-ci.yml`, and the iOS app job, because the iOS `Theme` test reads the file. This is the one shared change that reaches both apps. | Linux + macOS |
   | `apps/lelu-oware/**`, `packages/**` | The iOS workflows, as today. `android-ci.yml` does not start. | as today |
 
-  The iOS workflows do **not** gain `shared/vectors/**` in their path filters: the vectors test
-  lives in the engine package, which runs on Linux, so a vectors change never needs a Mac. Only
-  the app job gains `shared/tokens/**`. A docs-only change (`apps/*/docs/**`) still starts the
+  The iOS workflows do **not** list the rules vectors in their path filters: that test lives in
+  the engine package, which runs on Linux, so a rules vector change never needs a Mac. `ci.yml`
+  had listed all of `shared/vectors/**` since online play added the wire examples; on 2026-11-28
+  it was narrowed to the two wire folders, which the iOS app's own tests do read. Only the app
+  job gains `shared/tokens/**`. A docs-only change (`apps/*/docs/**`) still starts the
   macOS jobs today because it sits under `apps/lelu-oware/**`; step 2 narrows that filter at the
   same time, so a plan like this one costs no macOS minutes.
 
@@ -332,10 +427,10 @@ online backend.
 | Item | Detail | Cost |
 |---|---|---|
 | Google Play developer account | One-off registration. Identity check (ID document). One account covers both apps. | **US$25 once** |
-| Closed test before going public | For personal accounts created after 13 November 2023: at least **12 testers opted in for 14 days in a row**, then apply for production access (Google says review usually takes 7 days or less). | Time: about three weeks, and 12 willing people |
+| Closed test before going public | For personal accounts created after 13 November 2023: at least **12 testers opted in for 14 days in a row**, then apply for production access (Google says review usually takes 7 days or less). **Start it at step 6**, with the first build for friends, so the 14 days pass while steps 7–9 are built. | Time: about three weeks, running alongside the work; 12 willing people |
 | Internal testing | Not subject to that rule. Up to 100 testers by email address, builds available within minutes. **This is how friends play first.** | Free |
 | Sideloaded APK | Also possible: CI attaches an APK to each build and friends install it by hand. Good as a stopgap before the Play account exists. Google is bringing in developer verification for installs outside Play (enforced in Brazil, Indonesia, Singapore and Thailand from 30 September 2026, everywhere in 2027), so do not rely on it long term; a Play account covers the verification. | Free |
-| Android Studio, emulator | On the existing Mac | Free |
+| Android Studio, emulator, JDK | On the existing Mac. **None is installed yet** (2026-11-28). Steps 1–3 need only a JDK (17 or newer; the Gradle wrapper fetches the rest). Step 4 onwards needs Android Studio, which brings the SDK and the emulator. | Free |
 | A real Android phone | Needed for haptics and sound latency. The owner has none yet (2026-11-15). Steps 1–5 need only the emulator; friends' phones cover step 6; buy or borrow one before step 7. A mid-range phone a few years old is the right test device, not a flagship. | About £100–150 used |
 | CI minutes | Linux about US$0.006 a minute against about US$0.062 for macOS (third-party figures, 2026). All Android jobs are Linux. | Small |
 | Play's cut of tips, later | Depends on the buyer's country; Google changed its fees in 2026. Read the current table before turning tips on. | Later |
@@ -392,7 +487,7 @@ flowchart TB
         KE["oware-engine / ludo-engine<br/>Kotlin"]
         KM["match-kit<br/>Kotlin"]
         KU["Compose screens, Canvas board"]
-        KP["Play Billing later, NsdManager"]
+        KP["Play Billing later, WebSocket to the relay"]
     end
     V --> SE
     V --> KE
@@ -419,9 +514,8 @@ side:
  Match          OwareMatch: rules + moves, replayed by the engine                  oware-engine (pure Kotlin)
  Room           match-kit Room: seats, host checks, snapshots, rejoin              match-kit (pure Kotlin)
  Transport      MatchTransport
-                ├── NsdTransport       NsdManager + TCP, same Wi-Fi                Android
-                ├── LoopbackTransport  in memory, for tests and the demo           pure Kotlin
-                └── OnlineTransport    the AWS backend                             later
+                ├── OnlineTransport    a WebSocket to the relay on AWS             step 9
+                └── LoopbackTransport  in memory, for tests and the demo           pure Kotlin
 ```
 
 ### 7.2 Nearby play across platforms
@@ -450,7 +544,7 @@ android/                          one Gradle build, opened as one project in And
   gradle/libs.versions.toml       every version in one file
   engines/oware-engine/           pure Kotlin: rules, computer player, OwareMatch, fingerprint
   engines/ludo-engine/            pure Kotlin
-  kits/match-kit/                 pure Kotlin: Envelope, Framer, Room, LoopbackTransport (arrives with online play)
+  kits/match-kit/                 pure Kotlin: Envelope, Room, relay messages, OnlineTransport (step 9)
   kits/akan-kit/                  Compose: tokens, wood surfaces, chips, Adinkra icons
   kits/support-kit/               later: tips, feature switches
   apps/lelu-oware/                the app (applicationId com.richardforjoe.oware)
@@ -510,7 +604,8 @@ Screen by screen, Lelu Oware:
 | Riddles (`PuzzlesView`, `RiddleCard`) | Same. The riddle text opens as a bottom sheet. |
 | Heritage (`HeritageView`) | Same. The one place Gye Nyame may appear. |
 | Settings (`SettingsView`) | A sheet over Home, as on iOS, not a separate Material settings screen. No Game Center row. |
-| Nearby (`NearbyView`) | The redesigned screens (NEARBY_PLAY_REDESIGN.md) as they are, with the help text changed to say *same Wi-Fi or hotspot*. Not planned for Android (§9); the online screens reuse this lobby. |
+| Nearby (`NearbyView`) | The redesigned screens (NEARBY_PLAY_REDESIGN.md) as they are, with the help text changed to say *same Wi-Fi or hotspot*. Not planned for Android (§9). |
+| Play online (`NearbyView` with `kind == .online`, `NearbyLobby`, `OnlineNetwork`) | Step 9. The same lobby: start a game and share the code or link, or enter a code; Ready; the Rejoin card on Home. No *Games nearby* list. Being asked to play again waits for step 9c. |
 | Support me (`OwareTipJar`) | Hidden until tips are on; *Rate Lelu Oware* opens the Play listing. |
 
 Lelu Ludo is covered in its own note; the board and dice are already drawn in code, which ports
@@ -534,31 +629,75 @@ treat the numbers as rough.
 | 3 | `feat(android): Oware computer player in Kotlin` | `OwareAI` port, levels, riddles check | `ai.json`; the balance test ported | 2 |
 | 4 | `feat(android): colours, type and art from one source` | `shared/tokens/tokens.json`, `Tokens.kt`, `export-android-assets.py`, `akan-kit` wood surfaces | iOS test: `Theme` matches the file. Android: token and asset-presence tests | 1–2 |
 | 5 | `feat(android): play Oware on one phone` | Home, Game (pass and play), saves, launch options, same identifiers | Session unit tests; Compose UI tests; Maestro smoke flow on an emulator | 4–6 |
-| 6 | `ci(android): builds for friends` | Signing, fastlane lane to the internal testing track, APK attached to CI runs | Release-readiness checks for Android | 1–2 (+ owner: account) |
+| 6 | `ci(android): builds for friends` | Signing, fastlane lanes to the internal testing track and the closed track (the 14 days start here), APK attached to CI runs | Release-readiness checks for Android | 1–2 (+ owner: account) |
 | 7 | `feat(android): computer opponents, sound, touch, TalkBack` | Levels, Settings, sounds as files, haptics, accessibility pass | Unit tests; accessibility checks in UI tests; Appium specs run on Android | 3–4 |
 | 8 | `feat(android): Journey, riddles, lesson, heritage` | The rest of the single-player game; riddle reminder | Ported `RulesFollowSettings` and Journey tests | 4–5 |
-| 9 | Not planned: nearby play on Android | Dropped on 2026-11-15. Android players, and iPhone with Android pairs, play together through online play (`docs/ONLINE_PLAY.md`, PR #113). `match-kit` in Kotlin and the pinned message vectors arrive with that work. §3.2 and §7.2 stay as the record of what nearby play would take. | n/a | 0 |
-| 10 | `chore(android): Lelu Oware on Google Play` | Store listing, data safety, closed test, production | The real-phone checklist | 2 (+ 14 days waiting) |
+| 9a | `feat(android): rooms and the relay in Kotlin` | `kits/match-kit`: `Envelope`, `RoomMessage`, `Room`, `RelayRequest`/`RelayEvent`, `LoopbackTransport`, and `OnlineTransport` over a WebSocket. No screens. | Kotlin tests read `shared/vectors/room-v2` and `relay-v1` and write each example back the same; the `Room` tests ported; one test against the relay's `dev` stage | 3–4 |
+| 9b | `feat(android): play online with a friend` | Play online on Home: start a game and share the code or link, enter a code, Ready, the game with a remote seat, reconnect, the saved game and the Rejoin card, Resign, Rematch. The player's ID and secret kept in the Android Keystore. Links: `assetlinks.json` beside the Apple file in `docs/.well-known`, and the join page gains a Google Play button. | Session and lobby unit tests with `LoopbackTransport`; a UI test with the demo player (Ama); an iPhone simulator and an Android emulator play one game through the `dev` relay | 5–7 |
+| 9c | Later: being asked to *Play again* on Android | The relay notifies a player through Apple's push service only. Android needs Firebase Cloud Messaging: a Firebase project, a change to the relay in the AWS repo, and one more `relay-v1` example. Until then the Android app registers without a push token (`register-without-push.json`), so it can ask an iPhone friend to play again but cannot be asked. | n/a | not counted |
+| 10 | `chore(android): Lelu Oware on Google Play` | Store listing, data safety, production. The 14-day closed test starts at step 6, not here. | The real-phone checklist | 2 |
+| n/a | Not planned: nearby play on Android | Dropped on 2026-11-15. §3.2 and §7.2 stay as the record of what it would take. | n/a | 0 |
 | 11 | Lelu Ludo: steps 1–8 again for Ludo | Vectors, engine, app. Reuses the Gradle build, kits, CI, signing and account. | As above | 10–14 |
 
 - **Friends can play after step 6:** about 11–17 working days from the start, pass and play only.
   After step 7 they can play the computer.
-- **Whole of Lelu Oware on Android,** through step 10 and without nearby play: about 20–28
-  working days, plus the 14-day closed test. Playing with a friend on another phone comes with
-  online play, which is planned and counted separately.
+- **Whole of Lelu Oware on Android,** through step 10, with online play and without nearby
+  play: about 28–39 working days. The 14-day closed test runs from step 6, so it adds no waiting
+  if 12 testers are found by then.
+- **The public release waits for step 9.** Friends get every build from step 6 on the internal
+  track. The Play listing goes public only once an Android phone can play an iPhone, because
+  that is what the Android app is for (recommended; the owner can release earlier, §9).
 - Steps 1–4 can be reviewed without an Android phone. Step 1 is worth doing even if Android were
   dropped.
+
+### Tests for the Android app
+
+The owner asked on 2026-11-28 for thorough tests. This is what "thorough" means here, layer by
+layer, cheapest first. Everything except the last two rows runs on Linux in `android-ci.yml`, on
+every PR that touches `android/`.
+
+| Layer | What is tested | How | From step |
+|---|---|---|---|
+| Rules | Every case in `shared/vectors/oware`: positions, events, whole games, matches, refusals | Kotlin unit tests reading the same files as Swift | 2 |
+| Rules, a second way | The ports of the Swift engine's own tests: the plain second implementations of Abapa and Nam-Nam played against the engine over random games, the rule invariants (48 seeds, no negative house), damaged saves | Kotlin unit tests | 2 |
+| Computer player | `ai.json` (house, score, positions looked at); the search tests; the balance test, so each level is as hard as on iPhone; a full game at the top level inside a time limit | Kotlin unit tests | 3 |
+| Colours, type, art | `Tokens.kt` matches `tokens.json`; every image and sound the app names exists; pictures of each `akan-kit` part compared with stored ones | Unit tests and screenshot tests on the JVM | 4 |
+| Game logic outside the engine | `GameSession` (seats, computer turns, undo, hints), saves and loading an old or damaged save, `Journey`, `Tutorial`, `PuzzleLibrary`, settings, the riddle reminder's rule | Kotlin unit tests, no phone; ported from `OwareTests` | 5, 7, 8 |
+| Screens | Every screen: it shows what its state says, every identifier in `e2e/helpers/board.ts` exists, every control has a TalkBack label and is at least 48 dp, nothing is cut off at the largest text size, back does what §7.4 says, rotation keeps the game | Compose UI tests | 5, 7, 8 |
+| Whole app | The Maestro flows and the Appium specs the iOS app already passes, unchanged | An emulator of the newest Pixel on the newest Android; one run on Android 8.0, the oldest supported | 5, 7 |
+| Online play | Every example in `room-v2` and `relay-v1` read and written back; the `Room` tests ported; the lobby and a whole game over `LoopbackTransport`; reconnect, rejoin and the saved game; a game against the relay's `dev` stage | Kotlin unit tests; one test with the network | 9a, 9b |
+| iPhone against Android | One whole game between an iPhone simulator and an Android emulator through the `dev` relay, checked by fingerprint on both | A script, as `film-online.sh` does for two simulators. Needs a Mac, so it runs by hand before a release, not on every PR | 9b |
+| Before a release | Version, package name, signing, the data safety answers, no test switches in a release build | `release_readiness.py`, extended for Android | 6 |
+| Real phone | The checklist in the Oware note: sound, touch, heat, TalkBack, the back gesture | By hand, on the latest Android phone | 7 onwards |
+
+Rules that keep it thorough:
+
+- **Tests first.** Each PR's tests are written and seen to fail before the code, and the PR says
+  what was run and what was not.
+- **Every Swift test has a Kotlin twin, or a reason.** `apps/lelu-oware/docs/ANDROID.md` keeps a
+  table of the iOS test files with the Kotlin test that matches each, or why there is none
+  (nearby play, StoreKit). A step is not done while its rows are empty.
+- **One list of identifiers.** A test reads the identifiers from `e2e/helpers/board.ts` and fails
+  if the Android app lacks one, so the end-to-end tests cannot quietly stop covering a screen.
+- **No test that only passes on a fast machine.** Nothing compares against the clock except the
+  one top-level-game time limit, which has wide room.
+- **A failed emulator test is retried once**, as the iOS simulator tests are, and a second failure
+  fails the PR.
 
 What the owner does by hand:
 
 | When | What |
 |---|---|
-| Before step 6 | Create the Google Play developer account (US$25, ID check). Create the two apps in Play Console. Add friends' Google account emails to the internal testing list. |
+| Before step 2 | Install a JDK (17 or newer) on the Mac. Claude can do this with Homebrew if asked. |
+| Now, or at the latest before step 4 | Install Android Studio (it brings the SDK and the emulator). Create the Google Play developer account (US$25, ID check): the identity check can take days, so it is worth starting early. |
+| Before step 6 | Create the two apps in Play Console. Add friends' Google account emails to the internal testing list. Ask 12 people to join the closed test. |
 | Before step 6 | Create the upload key with the script the PR provides; put it in GitHub secrets. |
 | Step 4 | Approve the adaptive icon, and look at the titles in Source Serif 4 on the Home screen. |
 | Steps 5–6 | Try each build in the emulator; friends try the step 6 build on their own phones. |
 | Before step 7 | Buy or borrow an Android phone (sound and haptics cannot be judged in the emulator). Then try each build on it, as with TestFlight. |
-| Step 10 | Find 12 testers for 14 days; fill in the store listing, content rating and data safety forms; apply for production. |
+| Step 9 | Play one game from a real Android phone against your iPhone, on different networks. |
+| Step 10 | Fill in the store listing, content rating and data safety forms; apply for production once the 14 days are done. |
+| Step 9c, later | A Firebase project, if Android players are to be asked to play again. |
 | Later | Payments profile and tax details, when tips are turned on. |
 
 ## 9. Decisions and open questions
@@ -569,18 +708,25 @@ Decided by the owner on 2026-11-15:
 |---|---|
 | Engine | Kotlin port, kept honest by shared vectors (§4 c). |
 | Which game first | Lelu Oware, then Lelu Ludo. |
-| Android phone to test on | None yet. Emulator for steps 1–5; one is needed before step 7. |
-| Nearby play on Android | Not needed. Play with a friend comes through online play when that is ready. Step 9 is dropped. |
+| Android phone to test on | **The latest Android phone** (owner, 2026-11-28): the newest Pixel in the emulator, on the newest Android, is what every build is tried on first. The owner has no phone yet; a real one is needed before step 7. |
+| Minimum version | Stays at Android 8.0 (API 26), §6: it costs nothing while the app has no native code, and older phones can still install. Only the newest is tested by hand; the oldest gets one emulator run in CI. |
+| Nearby play on Android | Not needed. Play with a friend comes through online play, which is released on iOS; the Android side is step 9. |
 | Package name | `com.richardforjoe.oware` for Lelu Oware and `com.richardforjoe.leluludo` for Lelu Ludo, the same as the iOS bundle ids. Neither can be changed after the first upload. |
 | Google Play account | Personal. It is all a solo developer needs; the price is the 12-tester, 14-day closed test before going public (§6). |
 | Title typeface | **Source Serif 4** (Adobe, SIL Open Font License), bundled as one variable font file. Chosen because, like New York, it is a warm transitional serif with optical sizes, so large titles and small labels each get the right cut, and it has the semibold and bold weights the titles use. The licence allows shipping it inside an app; its text goes in the app's acknowledgements. Body text stays in the system sans. |
-| Leaderboards on Android | None for now. Game Center is off on iOS too. |
+| Leaderboards on Android | None. The owner no longer wants Game Center on iOS either. |
 | Repo layout | Top-level `android/` and `shared/`, with CI arranged so macOS jobs start only for a change that touches the iOS apps (§5.7). |
 
 Still open:
 
-1. **Which Android phones do the friends have** (make and rough age)? It decides the minimum
-   version and what to test on.
+1. **Public on Google Play before online play works on Android, or after?** Recommended: after
+   (step 9), with friends on the internal track from step 6. Releasing after step 8 instead would
+   put a single-player Android app in the shop three weeks sooner.
+2. **Being asked to play again on Android (step 9c):** wanted in the first public version, or
+   later? It needs a Firebase project and a change to the relay. Recommended: later.
+3. **`docs/ONLINE_PLAY.md` §15, play in your own time (PR #121, open):** if it is built, step 9
+   ports it too, and step 9c stops being optional, because a move made while the other player is
+   away needs a notification.
 
 ## 10. Checked and not checked
 
@@ -601,7 +747,26 @@ Checked against current pages on 2026-11-15:
 - TelemetryDeck has a Kotlin SDK. Android's local network permission is enforced for apps
   targeting Android 17.
 
+Checked against the repository on 2026-11-28:
+
+- The sizes in §2; that `Feature.online` is `.free`; the folders in `shared/vectors`; the path
+  filters in `ci.yml`; that this Mac has no JDK, Gradle or Android Studio.
+- In the engine: what a move's result depends on, `MoveEvent`, the fixed-depth `analyse`, and
+  where the computer player uses Swift's own random functions (§5.1).
+- Step 1 as built: its tests pass on macOS and in the `swift:6.0` Linux container, which writes
+  the same bytes for all four files.
+- Nothing in §10's web list was looked up again on 2026-11-28.
+
 Not verified, or only from third-party sources:
+
+- **The test tools for the Android app** (§8): Compose UI tests on the JVM, screenshot tests, and
+  running Maestro and Appium on an emulator in CI are the usual ways; none was set up or read up
+  on 2026-11-28, and step 2 onwards settles which tools.
+- **Step 9's parts on Android:** a WebSocket client (OkHttp is the usual one), the Android
+  Keystore for the player's secret, App Links with `assetlinks.json`, and Firebase Cloud
+  Messaging for step 9c. Named from memory; none was tried or read up on 2026-11-28.
+- **That Swift's sort keeps equal moves in order.** It does in practice and the search relies on
+  it, but Swift's documentation does not promise it. `ai.json` would show a change.
 
 - **iPhone and Android finding each other over Bonjour on the same Wi-Fi with this app's code.**
   Expected from the standards; never tried, and no longer planned (§9).
