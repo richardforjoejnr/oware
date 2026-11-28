@@ -103,6 +103,10 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // Tests must not lean on each other: every run takes them in a new order (as the iOS tests are
+    // run). A failure prints the seed; pass -Djunit.jupiter.execution.order.random.seed=<seed> to repeat it.
+    systemProperty("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer\$Random")
+    systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$Random")
     // The list of identifiers the iOS end-to-end tests use is an input to TestTagsTest.
     inputs.file(rootProject.file("../apps/lelu-oware/e2e/helpers/board.ts"))
     // The riddles and the words are the iOS app's: PuzzleLibraryTest and WordsMatchIosTest read them.

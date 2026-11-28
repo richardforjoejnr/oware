@@ -27,6 +27,10 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Tests must not lean on each other: every run takes them in a new order (as the iOS tests are
+    // run). A failure prints the seed; pass -Djunit.jupiter.execution.order.random.seed=<seed> to repeat it.
+    systemProperty("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer\$Random")
+    systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$Random")
     // The vectors are an input: a change to them runs the tests again.
     inputs.dir(rootProject.file("../shared/vectors/oware"))
     // So are the riddles the iOS app ships, which PuzzleTest reads.

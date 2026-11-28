@@ -33,6 +33,10 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Tests must not lean on each other: every run takes them in a new order (as the iOS tests are
+    // run). A failure prints the seed; pass -Djunit.jupiter.execution.order.random.seed=<seed> to repeat it.
+    systemProperty("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer\$Random")
+    systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$Random")
     inputs.dir(rootProject.file("../shared/vectors/room-v2"))
     inputs.dir(rootProject.file("../shared/vectors/relay-v1"))
     testLogging { events("failed") }
