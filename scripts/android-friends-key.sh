@@ -12,6 +12,17 @@
 # Usage: scripts/android-friends-key.sh        (needs keytool from a JDK, and gh signed in)
 set -euo pipefail
 
+# keytool comes with a JDK. Homebrew's JDK is not on the PATH, so look there too.
+if ! command -v keytool >/dev/null 2>&1 || ! keytool -help >/dev/null 2>&1; then
+  for home in "${JAVA_HOME:-}" /opt/homebrew/opt/openjdk /usr/local/opt/openjdk; do
+    if [[ -n "$home" && -x "$home/bin/keytool" ]]; then PATH="$home/bin:$PATH"; break; fi
+  done
+fi
+if ! keytool -help >/dev/null 2>&1; then
+  echo "keytool was not found. Install a JDK (brew install openjdk) and run this again." >&2
+  exit 1
+fi
+
 dir="$HOME/.lelu/android"
 store="$dir/friends.jks"
 pass_file="$dir/friends.password"
@@ -22,7 +33,10 @@ if [[ -f "$store" ]]; then
 else
   mkdir -p "$dir"
   chmod 700 "$dir"
-  ( umask 077; LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 > "$pass_file" )
+  # A password left by a run that stopped before the key was made is used again.
+  if [[ ! -s "$pass_file" ]]; then
+    ( umask 077; LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 32 > "$pass_file" )
+  fi
   keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias friends \
     -keyalg RSA -keysize 4096 -validity 10000 \
     -storepass "$(cat "$pass_file")" -keypass "$(cat "$pass_file")" \
