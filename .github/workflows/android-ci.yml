@@ -67,7 +67,8 @@ jobs:
       run:
         working-directory: android
     env:
-      VERSION_CODE: ${{ github.run_number }}
+      # 1000 and up: above every build made by hand, so a later build always installs over an earlier one.
+      VERSION_CODE: ${{ 1000 + github.run_number }}
       KEYSTORE_BASE64: ${{ secrets.ANDROID_FRIENDS_KEYSTORE_BASE64 }}
       FRIENDS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_FRIENDS_KEYSTORE_PASSWORD }}
     steps:
@@ -87,10 +88,16 @@ jobs:
           ./gradlew :apps:lelu-oware:assembleRelease --console=plain
           mkdir -p "$RUNNER_TEMP/apk"
           cp apps/lelu-oware/build/outputs/apk/release/lelu-oware-release.apk "$RUNNER_TEMP/apk/lelu-oware-android-$VERSION_CODE.apk"
+      - name: Build the bundle Google Play takes
+        run: |
+          ./gradlew :apps:lelu-oware:bundleRelease --console=plain
+          cp apps/lelu-oware/build/outputs/bundle/release/lelu-oware-release.aab "$RUNNER_TEMP/apk/lelu-oware-android-$VERSION_CODE.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: lelu-oware-android-${{ github.run_number }}
-          path: ${{ runner.temp }}/apk/*.apk
+          path: |
+            ${{ runner.temp }}/apk/*.apk
+            ${{ runner.temp }}/apk/*.aab
           if-no-files-found: error
           retention-days: 30
       - name: Reports

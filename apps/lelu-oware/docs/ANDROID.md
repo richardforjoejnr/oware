@@ -67,11 +67,37 @@ build to `~/Downloads` with `scripts/android-friends-apk.sh` (or `scripts/androi
 **The key:** builds are signed with the *friends key*, made on 2026-11-28 by
 `scripts/android-friends-key.sh`. It is on the owner's Mac in `~/.lelu/android` and in two
 repository secrets, so every build installs over the one before. Keep a copy of that folder: with
-another key, friends would have to remove the app before installing a new build. It is not the
-Google Play key; when the app is on Play, friends remove this build once and install from there.
+another key, friends would have to remove the app before installing a new build. It is also the
+*upload key* for Google Play (below). Play signs what it hands out with its own key, so when the
+app is on Play, a friend with a hand-installed build removes it once and installs from there.
 
 **Not checked on a real phone yet.** Every build so far has run only in the emulator (Android 17,
 a Pixel). The first friend to install it is the first real-phone test.
+
+## Google Play from CI
+
+The twin of TestFlight: *Google Play (Lelu Oware)* (`.github/workflows/play-oware.yml`,
+`android/fastlane`) builds a signed bundle after a merge to `main` that changes the Android app,
+runs the tests, and puts it on Play's **internal testing** track, where testers invited by email
+get it as an update. Run by hand it can also promote that build to the closed test (`alpha`) or to
+`production`. **Written on 2026-11-28 and never run:** it is skipped until the steps below are
+done, and the first run will be its first test.
+
+The owner, once:
+
+1. Finish the developer account's verifications (identity, a real Android phone, phone number).
+2. In Play Console create the app (Lelu Oware, a game, free) and upload the first build by hand:
+   `~/Downloads/lelu-oware-android-1000.aab`. The API cannot make an app or its first upload.
+   Choose **Play App Signing** when asked; the key that signed this bundle becomes the upload key.
+3. In Google Cloud make a service account and a JSON key for it; in Play Console ▸ Users and
+   permissions invite that account with permission to release to testing tracks.
+4. `gh secret set PLAY_JSON_KEY < key.json`, then `gh variable set PLAY_READY --body true`.
+5. When the app has been public once: `gh variable set PLAY_RELEASE_STATUS --body completed`.
+   Before that, Play takes only *draft* releases from the API, and each one is rolled out with one
+   click in Play Console (from memory; check when the first run happens).
+
+Store listing, pictures and release notes are not sent by the pipeline yet; they are filled in
+Play Console.
 
 ## Swift tests and their Kotlin twins
 

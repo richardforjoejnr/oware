@@ -1,0 +1,37 @@
+# Google Play lanes for Lelu Oware, the twins of the iOS `beta` and `release` lanes
+# (apps/lelu-oware/fastlane/Fastfile). Run from android/ with the repository's Gemfile:
+#   BUNDLE_GEMFILE=../Gemfile bundle exec fastlane internal
+default_platform(:android)
+
+platform :android do
+  desc "Build the signed bundle and put it on the internal testing track (friends, by email)"
+  lane :internal do
+    gradle(task: ":apps:lelu-oware:bundleRelease", flags: "--console=plain")
+    upload_to_play_store(
+      track: "internal",
+      aab: "apps/lelu-oware/build/outputs/bundle/release/lelu-oware-release.aab",
+      # An app that has never been public only takes draft releases through the API; once it is
+      # public, set the repository variable PLAY_RELEASE_STATUS to "completed".
+      release_status: ENV.fetch("PLAY_RELEASE_STATUS", "draft"),
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true
+    )
+  end
+
+  desc "Move the build that is on one track to another (internal → alpha for the closed test → production)"
+  lane :promote do |options|
+    upload_to_play_store(
+      track: options.fetch(:from, "internal"),
+      track_promote_to: options.fetch(:to),
+      release_status: ENV.fetch("PLAY_RELEASE_STATUS", "draft"),
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true
+    )
+  end
+end
