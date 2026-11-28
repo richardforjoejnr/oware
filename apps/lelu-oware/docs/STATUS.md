@@ -119,8 +119,11 @@ notes; Quick Match is investigated and not built (plan §14).
 A native Android app (Kotlin, Jetpack Compose), Lelu Oware first. The rules are ported to Kotlin
 and both engines must pass one set of JSON test vectors; the iOS app does not change. Plan, costs
 and questions for the owner: [docs/ANDROID.md](../../../docs/ANDROID.md); what is specific to
-Oware: [ANDROID.md](ANDROID.md). Nothing is built. Step 1 (rules vectors) is next once the owner
-has answered the questions.
+Oware: [ANDROID.md](ANDROID.md). Nothing is built. The plan was brought up to date on 2026-11-28:
+online play on Android is now step 9, and the closed test starts at step 6. Step 1 (rules
+vectors, `shared/vectors/oware`) is built in PR #123. Step 2 (the rules in Kotlin) is next and
+needs a JDK on the Mac. Every build is tried first on the latest Android phone in the emulator;
+the tests each step owes are listed in the plan §8.
 
 
 ## App Review rejection of 1.0.0 (30 Oct 2026, branch `fix/oware-app-review-iap`)
