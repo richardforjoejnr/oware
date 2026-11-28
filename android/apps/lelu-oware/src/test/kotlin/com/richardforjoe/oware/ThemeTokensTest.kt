@@ -1,7 +1,6 @@
 package com.richardforjoe.oware
 
 import androidx.compose.ui.graphics.toArgb
-import com.richardforjoe.oware.ui.SOW_STEP_MS
 import com.richardforjoe.oware.ui.Theme
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -64,7 +63,8 @@ class ThemeTokensTest {
         assertEquals(motion.getValue("pressScale").jsonPrimitive.float, Theme.PRESS_SCALE)
         assertEquals(motion.getValue("pressUpMs").jsonPrimitive.int, Theme.PRESS_UP_MS)
         assertEquals(motion.getValue("pressDownMs").jsonPrimitive.int, Theme.PRESS_DOWN_MS)
-        assertTrue(SOW_STEP_MS in Theme.SOW_STEP_MIN_MS..Theme.SOW_STEP_MAX_MS, "the game screen's sow step ($SOW_STEP_MS ms)")
+        // The board paces a move from these (BoardSteps.pauses): the hand takes 120–160 ms between houses.
+        assertEquals(120 to 160, Theme.SOW_STEP_MIN_MS to Theme.SOW_STEP_MAX_MS)
         assertEquals(mapOf("minTouchDp" to Theme.MIN_TOUCH_DP), group("control").mapValues { it.value.jsonPrimitive.int })
     }
 

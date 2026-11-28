@@ -87,15 +87,16 @@ private fun movePictures(state: GameState, lastResult: MoveResult?, settings: Ap
     var picture by remember { mutableStateOf(BoardPicture.of(state)) }
     var busy by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(state) }
-    val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
+    val speed = settings.effectiveSpeed
     val feedback = rememberMoveFeedback(settings)
     LaunchedEffect(state) {
         if (lastResult != null && lastResult.state == state && shown != state && !settings.instantMoves) {
             busy = true
+            val pause = BoardSteps.pauses(lastResult)
             for ((step, event) in BoardSteps.withEvents(shown, lastResult)) {
                 picture = step
                 if (event != null) feedback.on(event)
-                delay(stepMs)
+                delay((pause(event) / speed).toLong())
             }
         }
         picture = BoardPicture.of(state)

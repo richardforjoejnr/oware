@@ -25,6 +25,31 @@ data class BoardPicture(
 object BoardSteps {
     fun of(before: GameState, result: MoveResult): List<BoardPicture> = withEvents(before, result).map { it.first }
 
+    /**
+     * How long each picture of a move stays up, in milliseconds at Normal speed: the iOS board's
+     * own timings (`BoardScene.play`), so a move takes as long on both phones. The hand takes
+     * 120–160 ms between houses and a seed about as long to fall; long sowings speed up a little
+     * so twenty seeds still finish in a few seconds. A lift, a capture and a sweep each get their
+     * moment. The last picture, the position after the move, has no pause.
+     */
+    fun pauses(result: MoveResult): (MoveEvent?) -> Long {
+        val sowCount = result.events.count { it is MoveEvent.Sow }
+        val step = minOf(0.16, maxOf(0.12, 2.0 / maxOf(sowCount, 1)))   // the hand's travel between houses
+        val drop = minOf(0.14, maxOf(0.11, step * 0.85))                // the seed's fall
+        return { event ->
+            val seconds = when (event) {
+                is MoveEvent.PickUp -> 0.3
+                is MoveEvent.Sow -> step * 0.7 + drop * 0.9
+                is MoveEvent.Relay -> 0.26
+                // The house darkens for a moment, then its seeds fly to the store one after another.
+                is MoveEvent.Capture -> 0.6 + 0.62 + event.seeds * 0.035
+                is MoveEvent.Sweep -> 0.6
+                else -> 0.0
+            }
+            (seconds * 1000).toLong()
+        }
+    }
+
     /** The same pictures, each with the event it shows; the last, the position after, has none. */
     fun withEvents(before: GameState, result: MoveResult): List<Pair<BoardPicture, MoveEvent?>> {
         val houses = before.houses.toMutableList()

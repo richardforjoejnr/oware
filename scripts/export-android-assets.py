@@ -75,14 +75,24 @@ def source_file(image_set: str) -> Path:
     return folders[0] / files[-1]
 
 
+def dimensions(source: Path) -> tuple[int, int]:
+    """Width and height in pixels, read with sips (on every Mac)."""
+    out = subprocess.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", str(source)], check=True, capture_output=True, text=True).stdout
+    values = {line.split(":")[0].strip(): int(line.split(":")[1]) for line in out.splitlines() if "pixel" in line}
+    return values["pixelWidth"], values["pixelHeight"]
+
+
 def export(source: Path, target_stem: Path, longest: int | None, cwebp: str | None) -> Path:
     """Writes one image; returns the file written."""
     if cwebp:
         target = target_stem.with_suffix(".webp")
         command = [cwebp, "-quiet", "-q", QUALITY, "-alpha_q", "100", "-m", "6"]
         if longest:
-            # Every set that is resized is square.
-            command += ["-resize", str(longest), str(longest)]
+            # The longest side becomes `longest`; the other follows, so the picture keeps its shape.
+            # A picture already that small is left alone.
+            width, height = dimensions(source)
+            if max(width, height) > longest:
+                command += ["-resize", str(longest), "0"] if width >= height else ["-resize", "0", str(longest)]
         subprocess.run(command + [str(source), "-o", str(target)], check=True)
     else:
         target = target_stem.with_suffix(source.suffix.lower())

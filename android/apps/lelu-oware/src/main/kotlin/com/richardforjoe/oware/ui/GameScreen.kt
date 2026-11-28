@@ -65,8 +65,6 @@ const val MINIMUM_THINK_MS = 650L
 /** How long a hint stays lit. */
 const val HINT_SHOWN_MS = 2200L
 
-/** How long each seed takes to drop: 140 ms, inside the 120–160 ms the design asks for. */
-const val SOW_STEP_MS = 140L
 
 /** A round chip with a word on it: Home and Undo. At least 48 dp, as Android asks. */
 @Composable
@@ -120,8 +118,8 @@ fun GameScreen(
     onJourney: () -> Unit = onHome,
 ) {
     val fastAnimations = settings.instantMoves
-    // A faster setting shortens each step; the design's 140 ms is Normal.
-    val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
+    // A faster setting shortens every pause; Normal is the iOS board's own pace.
+    val speed = settings.effectiveSpeed
     BackHandler(onBack = onHome)
 
     val feedback = rememberMoveFeedback(settings)
@@ -133,10 +131,11 @@ fun GameScreen(
         val result = session.lastResult
         if (result != null && result.state == session.state && shown != session.state && !fastAnimations) {
             busy = true
+            val pause = BoardSteps.pauses(result)
             for ((step, event) in BoardSteps.withEvents(shown, result)) {
                 picture = step
                 if (event != null) feedback.on(event)
-                delay(stepMs)
+                delay((pause(event) / speed).toLong())
             }
         }
         // The end of a game sounds whether or not the move was shown step by step, as on iOS.

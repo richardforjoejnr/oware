@@ -157,6 +157,28 @@ class GameSessionTest {
         assertEquals(6, pictures.size, "a lift, four drops, and the position after")
     }
 
+    /** The iOS test `testFourSeedSowingTakesRealTime`: a short move takes over a second, seed by seed. */
+    @Test
+    fun `a move is shown at the iOS board's pace`() {
+        val state = GameState.initial()
+        val result = state.applying(com.richardforjoe.oware.engine.Move(Player.South, 0))
+        val pause = BoardSteps.pauses(result)
+        val total = BoardSteps.withEvents(state, result).sumOf { pause(it.second) }
+        assertTrue(total in 1_000..2_000, "four seeds from the opening take a little over a second: $total ms")
+        assertEquals(300, pause(result.events.first()), "the lift")
+        assertEquals(234, pause(result.events[1]), "the hand's travel and the seed's fall")
+        assertEquals(0, pause(null), "the position after the move is simply shown")
+
+        // A long Nam-Nam sowing speeds up a little, but every seed still takes at least 180 ms.
+        val long = GameState.initial(rules = RuleSet.namNam).let { it to it.applying(com.richardforjoe.oware.engine.Move(Player.South, 2)) }
+        val quick = BoardSteps.pauses(long.second)
+        val sow = long.second.events.first { it is com.richardforjoe.oware.engine.MoveEvent.Sow }
+        assertTrue(quick(sow) in 180..240, "${quick(sow)}")
+        // A capture has its moment: longer than a seed's drop.
+        val capture = com.richardforjoe.oware.engine.MoveEvent.Capture(7, 3, Player.South)
+        assertTrue(pause(capture) > 1_200)
+    }
+
     // endregion
     // region Saving
 
