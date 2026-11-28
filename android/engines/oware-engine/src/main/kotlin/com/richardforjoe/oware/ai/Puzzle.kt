@@ -129,7 +129,9 @@ data class PuzzleSet(val puzzles: List<Puzzle>) {
         /**
          * Reads the JSON the Swift tool writes. One puzzle that cannot be read refuses the whole
          * file, as Swift's decoder does. Stricter than Swift in one way: a puzzle whose board is
-         * not twelve houses and two stores is refused here instead of failing when it is shown.
+         * not twelve houses and two stores, each of 0 to 48 seeds, is refused here instead of
+         * failing when it is shown. (The limits are the ones Swift puts on a saved `GameState`. A
+         * house of two thousand million seeds is a number that reads, and a sowing that never ends.)
          */
         fun decode(text: String): PuzzleSet {
             val root = try {
@@ -143,7 +145,7 @@ data class PuzzleSet(val puzzles: List<Puzzle>) {
         private fun puzzle(json: JsonElement): Puzzle {
             val houses = json.list("houses").map { it.int("houses") }
             val stores = json.list("stores").map { it.int("stores") }
-            if (houses.size != GameState.HOUSE_COUNT || stores.size != 2 || (houses + stores).any { it < 0 }) {
+            if (houses.size != GameState.HOUSE_COUNT || stores.size != 2 || (houses + stores).any { it !in 0..GameState.TOTAL_SEEDS }) {
                 throw Unreadable("not a board: $houses $stores")
             }
             val variant = json.field("variant")?.let { RuleSet.Variant.fromRawValue(it.text("variant")) ?: throw Unreadable("not a variant: $it") }
