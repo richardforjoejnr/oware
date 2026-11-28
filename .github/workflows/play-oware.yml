@@ -41,8 +41,6 @@ jobs:
         working-directory: android
     env:
       BUNDLE_GEMFILE: ${{ github.workspace }}/Gemfile
-      # Above the first build, uploaded by hand as 1000, and rising with every run.
-      VERSION_CODE: ${{ 2000 + github.run_number }}
       FRIENDS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_FRIENDS_KEYSTORE_PASSWORD }}
       PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
     steps:
@@ -52,6 +50,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - uses: ruby/setup-ruby@v1
         with: { ruby-version: "3.3", bundler-cache: true }
+      - name: Number the build
+        # Above the first build, uploaded by hand as 1000, and rising with every run. (Worked out
+        # here: a workflow expression cannot add.)
+        run: echo "VERSION_CODE=$((2000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Keys
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_FRIENDS_KEYSTORE_BASE64 }}

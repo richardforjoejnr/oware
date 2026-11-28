@@ -85,12 +85,13 @@ class OnlineScreensTest {
      * the main thread (which the test holds), and the relay's connections run on threads of their own.
      */
     private fun wait(condition: () -> Boolean) {
-        val end = System.nanoTime() + 8_000_000_000
+        // Long enough for a slow CI machine running other tests beside this one; it only costs time when something is wrong.
+        val end = System.nanoTime() + 30_000_000_000
         while (true) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             if (drawn) compose.waitForIdle()
             if (condition()) return
-            if (System.nanoTime() > end) throw AssertionError("timed out waiting")
+            if (System.nanoTime() > end) throw AssertionError("timed out waiting 30 s")
             Thread.sleep(5)
         }
     }
