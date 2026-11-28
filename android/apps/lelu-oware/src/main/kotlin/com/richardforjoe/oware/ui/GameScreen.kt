@@ -108,7 +108,14 @@ private fun PlayerStrip(player: Player, name: String, toMove: Boolean, modifier:
  * as the iOS `GameView`. Back and the Home chip both leave for Home; the game is already saved.
  */
 @Composable
-fun GameScreen(session: GameSession, settings: AppSettings, onHome: () -> Unit) {
+fun GameScreen(
+    session: GameSession,
+    settings: AppSettings,
+    onHome: () -> Unit,
+    /** Journey: the match after this one, if there is one to go on to. */
+    nextJourneyMatch: (GameMode.JourneyMatch) -> GameMode.JourneyMatch? = { null },
+    onJourney: () -> Unit = onHome,
+) {
     val fastAnimations = settings.instantMoves
     // A faster setting shortens each step; the design's 140 ms is Normal.
     val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
@@ -155,6 +162,7 @@ fun GameScreen(session: GameSession, settings: AppSettings, onHome: () -> Unit) 
     val (northName, southName) = when (mode) {
         GameMode.PassAndPlay -> "Player B" to "Player A"
         is GameMode.VersusAI -> if (mode.humanPlays == Player.South) mode.title to "You" else "You" to mode.title
+        is GameMode.JourneyMatch -> mode.title to "You"
     }
 
     Box(Modifier.fillMaxSize().background(Theme.woodDark)) {
@@ -227,11 +235,27 @@ fun GameScreen(session: GameSession, settings: AppSettings, onHome: () -> Unit) 
                     BasicText(title, Modifier.testTag(TestTags.GAME_OVER_TITLE).semantics { heading() }, style = Theme.title(34).copy(textAlign = TextAlign.Center))
                     BasicText(session.gameOverScore, Modifier.testTag(TestTags.GAME_OVER_SCORE), style = Theme.body(22).copy(color = Theme.gold))
                     Spacer(Modifier.size(4.dp))
-                    WoodPlank(
-                        "Play again", if (mode is GameMode.VersusAI) "against ${mode.difficulty.displayName}" else "the other player starts",
-                        TestTags.PLAY_AGAIN, prominent = true,
-                    ) { session.playAgain() }
-                    WoodPlank("Home", "back to the start", TestTags.HOME_OVERLAY, onClick = onHome)
+                    if (mode is GameMode.JourneyMatch) {
+                        val stars = session.journeyStars ?: 0
+                        BasicText(
+                            "★".repeat(stars) + "☆".repeat(3 - stars),
+                            Modifier.testTag("journey-result-stars").semantics { contentDescription = "$stars stars" },
+                            style = Theme.title(30).copy(color = Theme.gold),
+                        )
+                        val next = if (stars > 0) nextJourneyMatch(mode) else null
+                        val opponent = next?.journeyOpponent
+                        if (next != null && opponent != null) {
+                            WoodPlank("Next: ${opponent.name}", opponent.role, "btn-next-opponent", prominent = true) { session.newGame(next) }
+                        }
+                        WoodPlank("Play again", mode.title, TestTags.PLAY_AGAIN, prominent = stars == 0) { session.playAgain() }
+                        WoodPlank("Journey", "the map", "btn-journey-overlay", onClick = onJourney)
+                    } else {
+                        WoodPlank(
+                            "Play again", if (mode is GameMode.VersusAI) "against ${mode.difficulty.displayName}" else "the other player starts",
+                            TestTags.PLAY_AGAIN, prominent = true,
+                        ) { session.playAgain() }
+                        WoodPlank("Home", "back to the start", TestTags.HOME_OVERLAY, onClick = onHome)
+                    }
                 }
             }
         }

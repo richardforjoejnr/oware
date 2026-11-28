@@ -38,6 +38,11 @@ class GameStore(private val folder: File) {
                         put("personality", mode.personality.name)
                         put("humanPlays", mode.humanPlays.rawValue)
                     }
+                    is GameMode.JourneyMatch -> {
+                        put("kind", "journey")
+                        put("chapter", mode.chapter)
+                        put("opponent", mode.opponent)
+                    }
                 }
             })
             put("aiSeed", game.aiSeed.toString())
@@ -71,6 +76,8 @@ class GameStore(private val folder: File) {
                 personality = Personality.all.firstOrNull { it.name == (json["personality"] as? JsonPrimitive)?.content } ?: Personality.balanced,
                 humanPlays = Player.fromRawValue(int("humanPlays") ?: 0) ?: return null,
             )
+            "journey" -> GameMode.JourneyMatch(int("chapter") ?: return null, int("opponent") ?: return null)
+                .takeIf { it.journeyOpponent != null }   // an opponent a newer version added
             else -> null   // a way of playing a newer version added
         }
     }

@@ -34,7 +34,12 @@ data class SavedGame(val match: OwareMatch, val mode: GameMode = GameMode.PassAn
  * when [computerToMove] is true and hands the answer to [playComputer], so everything here can be
  * tested without a phone or a clock.
  */
-class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = {}) {
+class GameSession(
+    saved: SavedGame,
+    private val onChange: (SavedGame) -> Unit = {},
+    /** Called once when a game is played to its end on this phone (not for a finished game read back). */
+    private val onFinished: (GameSession) -> Unit = {},
+) {
     constructor(rules: RuleSet, mode: GameMode = GameMode.PassAndPlay) :
         this(SavedGame(OwareMatch(rules = rules), mode, Random.nextLong().toULong()))
 
@@ -86,6 +91,9 @@ class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = 
 
     val canChangeDifficulty: Boolean get() = mode is GameMode.VersusAI
 
+    /** Journey: the stars this finished game earned (0 for a loss). */
+    val journeyStars: Int? get() = if (mode is GameMode.JourneyMatch && state.isOver) Journey.stars(state) else null
+
     /** Whose turn it is, in the iOS app's words; how the game ended once it is over. */
     val turnText: String
         get() {
@@ -93,7 +101,7 @@ class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = 
             if (isThinking) return "Thinking…"
             return when (mode) {
                 GameMode.PassAndPlay -> "${state.sideToMove.label} to move"
-                is GameMode.VersusAI -> if (humanToMove) "Your move" else "…"
+                is GameMode.VersusAI, is GameMode.JourneyMatch -> if (humanToMove) "Your move" else "…"
             }
         }
 
@@ -118,7 +126,7 @@ class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = 
      * nothing; pass its answer to [playComputer]. `timeBudgetMs` null searches to the level's full
      * depth whatever the machine's speed (tests).
      */
-    fun computerThinking(timeBudgetMs: Long? = (mode as? GameMode.VersusAI)?.difficulty?.timeBudgetMs): (() -> Move?)? {
+    fun computerThinking(timeBudgetMs: Long? = mode.aiPlayer?.difficulty?.timeBudgetMs): (() -> Move?)? {
         if (!computerToMove) return null
         val ai = mode.aiPlayer ?: return null
         val position = state
@@ -145,6 +153,7 @@ class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = 
         message = null
         hintHouse = null
         onChange(saved)
+        if (result.state.isOver) onFinished(this)
         return result
     }
 
@@ -171,6 +180,19 @@ class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = 
     fun playAgain() {
         val starter = if (mode == GameMode.PassAndPlay) match.starter.opponent else match.starter
         match = OwareMatch(rules = match.rules, starter = starter, game = match.game + 1)
+        aiSeed = Random.nextLong().toULong()
+        state = match.state()
+        lastResult = null
+        message = null
+        hintHouse = null
+        isThinking = false
+        onChange(saved)
+    }
+
+    /** Start another game in `mode` with the same rules (the next Journey opponent, say). You open. */
+    fun newGame(mode: GameMode) {
+        this.mode = mode
+        match = OwareMatch(rules = match.rules, game = 1)
         aiSeed = Random.nextLong().toULong()
         state = match.state()
         lastResult = null
@@ -229,7 +251,7 @@ class GameSession(saved: SavedGame, private val onChange: (SavedGame) -> Unit = 
             is GameOutcome.Win -> {
                 val who = when (mode) {
                     GameMode.PassAndPlay -> "${outcome.player.label} wins"
-                    is GameMode.VersusAI -> if (outcome.player == mode.humanPlays) "You win" else "You lose"
+                    is GameMode.VersusAI, is GameMode.JourneyMatch -> if (outcome.player == mode.humanSide) "You win" else "You lose"
                 }
                 who + reasonSuffix(outcome.reason)
             }

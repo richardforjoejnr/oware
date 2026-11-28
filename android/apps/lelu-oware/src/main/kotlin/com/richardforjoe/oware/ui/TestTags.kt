@@ -15,6 +15,11 @@ object TestTags {
     const val MODE_TITLE_BUTTON = "btn-mode-title"
     const val MORE = "btn-more"
     const val SETTINGS = "btn-settings"
+    const val JOURNEY = "btn-journey"
+    const val LEARN = "btn-learn"
+    const val PUZZLES = "btn-puzzles"
+    const val HERITAGE = "btn-heritage"
+    const val BACK = "btn-back"
     const val BOARD = "board"
     const val TURN_INDICATOR = "turn-indicator"
     const val HINT = "hint"
@@ -37,7 +42,7 @@ object TestTags {
 
     /** Every identifier this build has, for the test that compares it with the iOS list. */
     val all: Set<String> = setOf(
-        HOME_TITLE, CONTINUE, PASS_PLAY, PLAY_AI, LEVEL, HINT_BUTTON, MODE_TITLE, MODE_TITLE_BUTTON, MORE, SETTINGS, BOARD, TURN_INDICATOR, HINT, UNDO, HOME,
+        HOME_TITLE, CONTINUE, PASS_PLAY, PLAY_AI, LEVEL, HINT_BUTTON, MODE_TITLE, MODE_TITLE_BUTTON, MORE, SETTINGS, JOURNEY, LEARN, PUZZLES, HERITAGE, BACK, BOARD, TURN_INDICATOR, HINT, UNDO, HOME,
         GAME_OVER_TITLE, GAME_OVER_SCORE, PLAY_AGAIN, HOME_OVERLAY, store("A"), store("B"),
     ) + (0 until 12).map { house(it) }
 }

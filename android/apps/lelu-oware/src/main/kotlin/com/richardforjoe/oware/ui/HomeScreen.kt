@@ -117,6 +117,13 @@ fun HomeScreen(
     onPlayComputer: () -> Unit,
     onPassPlay: () -> Unit,
     onSettings: () -> Unit,
+    /** The lines under Journey and Riddles ("12 stars", "today's solved"). */
+    journeyLine: String = "across Ghana",
+    riddlesLine: String = "one a day",
+    onJourney: () -> Unit = {},
+    onPuzzles: () -> Unit = {},
+    onLearn: () -> Unit = {},
+    onHeritage: () -> Unit = {},
     onDifficulty: (Difficulty) -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
@@ -177,9 +184,14 @@ fun HomeScreen(
                 }
             }
 
-            WoodPlank("More", if (more) "show less" else "two players, settings", TestTags.MORE) { more = !more }
+            WoodPlank("Journey", journeyLine, TestTags.JOURNEY, onClick = onJourney)
+            WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, onClick = onPuzzles)
+            WoodPlank("Learn", "the five-minute lesson", TestTags.LEARN, onClick = onLearn)
+
+            WoodPlank("More", if (more) "show less" else "two players, the rules, settings", TestTags.MORE) { more = !more }
             if (more) {
                 WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, onClick = onPassPlay)
+                WoodPlank("Rules & heritage", "how it is played", TestTags.HERITAGE, onClick = onHeritage)
                 WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, onClick = onSettings)
             }
             Spacer(Modifier.height(20.dp))

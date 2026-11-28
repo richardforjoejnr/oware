@@ -82,8 +82,8 @@ class BoardLayoutTest {
         val listed = Regex("[a-z]+(?:-[A-Za-z0-9<>]+)+").findAll(header).map { it.value }
             .filter { it.startsWith("btn-") || it.startsWith("house-") || it.startsWith("store-") || it.startsWith("game-over-") || it in setOf("home-title", "turn-indicator") }
             .toSet() + setOf("board", "hint")
-        // Not in this build yet: the Journey, the lesson, riddles and heritage (docs/ANDROID.md §8, step 8).
-        val notYet = setOf("btn-journey", "btn-learn", "btn-puzzles", "btn-heritage")
+        // Every identifier in that list is in this build.
+        val notYet = emptySet<String>()
         val expected = listed - notYet
         assertTrue(expected.size >= 15, "the list was read from board.ts: $expected")
         assertEquals(emptySet(), expected - TestTags.all, "identifiers the iOS tests use that this build lacks")
