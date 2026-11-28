@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon in one colour, for themed icons: the pit's rim and the three seeds, placed as in the
+     icon art. The launcher supplies the colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M25,54a29,29 0 1,0 58,0a29,29 0 1,0 -58,0z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5" />
+    <group android:pivotX="59.2" android:pivotY="48.2" android:rotation="35">
+        <path android:fillColor="#FFFFFF" android:pathData="M50.2,48.2a9,7 0 1,0 18,0a9,7 0 1,0 -18,0z" />
+    </group>
+    <group android:pivotX="42.4" android:pivotY="61.7" android:rotation="-10">
+        <path android:fillColor="#FFFFFF" android:pathData="M33.4,61.7a9,7 0 1,0 18,0a9,7 0 1,0 -18,0z" />
+    </group>
+    <group android:pivotX="64.6" android:pivotY="67.5" android:rotation="-25">
+        <path android:fillColor="#FFFFFF" android:pathData="M55.6,67.5a9,7 0 1,0 18,0a9,7 0 1,0 -18,0z" />
+    </group>
+</vector>

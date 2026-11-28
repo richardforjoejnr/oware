@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Play online talks to the relay (docs/ONLINE_PLAY.md). Nothing else leaves the phone. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- A game: Android 16 then keeps the orientation each screen asks for on tablets. -->
+    <application
+        android:allowBackup="false"
+        android:appCategory="game"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LeluOware">
+        <!-- singleTask: an invitation link tapped while the app is open comes to the game that is
+             open (onNewIntent), not to a second copy of the app. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- An invitation to an online game, from the join page's "Open in Lelu Oware" button:
+                 leluoware://join?c=CODE. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="leluoware" android:host="join" />
+            </intent-filter>
+            <!-- The link the apps share: https://leluoware.com/lelu-oware/join?c=CODE. Not verified
+                 (no autoVerify): a verified App Link needs /.well-known/assetlinks.json on the website
+                 with the fingerprint of the key the app is signed with, and that file is not there
+                 yet. Until then Android asks which app should open the link, or opens the browser
+                 unless the player has chosen Lelu Oware for these links in the phone's settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="leluoware.com" android:pathPrefix="/lelu-oware/join" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

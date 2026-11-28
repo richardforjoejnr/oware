@@ -35,6 +35,44 @@ The Android app uses the identifiers listed at the top of `e2e/helpers/board.ts`
 flows already pass (`fastAnimations`, `rules`), read from intent extras by one `LaunchOptions`
 class, as on iOS.
 
+## Builds for friends (an APK installed by hand)
+
+The owner chose this first (2026-11-28): no Google Play account is needed, and friends can try the
+app as soon as there is something to play. Google Play's testing tracks come later (shared plan §6).
+
+**What the build is today (2026-11-28):** play against the computer at four levels, with hints and
+undo; two players on one phone; the Journey with its chapters, opponents and stars; Ananse's
+riddles with a new one each day; the five-minute lesson; rules and heritage; Settings. Abapa or
+Nam-Nam. The carved board, seeds, icons and sounds of the iPhone app, and Source Serif 4 for the
+text. The game is kept when the app is closed. Not in it yet: Play online (being built), the
+riddle reminder, the other board looks, seeds that fly from house to house (they appear in place),
+and house names by the houses.
+
+**Where the APK comes from:** every run of *Android CI* (a PR that touches `android/`, a push to
+`main`, or Actions ▸ Android CI ▸ Run workflow) builds `lelu-oware-android-<number>.apk` and keeps
+it for 30 days under the run's *Artifacts*. The number is the build number shown on Home, and a
+higher number installs over a lower one.
+
+**Sending it:** the repository is private, so friends cannot download from GitHub. Fetch the newest
+build to `~/Downloads` with `scripts/android-friends-apk.sh` (or `scripts/android-friends-apk.sh
+<branch>`), then send the file: WhatsApp, email or a shared folder all work.
+
+**What a friend does:**
+
+1. Open the `.apk` file on the phone (from WhatsApp or Files).
+2. The phone asks to allow that app to install unknown apps: allow it, then go back.
+3. Tap Install. If Play Protect asks, choose *Install anyway* (it does not know the app yet).
+4. For a newer build, open the new file and tap Update. The game in progress is kept.
+
+**The key:** builds are signed with the *friends key*, made on 2026-11-28 by
+`scripts/android-friends-key.sh`. It is on the owner's Mac in `~/.lelu/android` and in two
+repository secrets, so every build installs over the one before. Keep a copy of that folder: with
+another key, friends would have to remove the app before installing a new build. It is not the
+Google Play key; when the app is on Play, friends remove this build once and install from there.
+
+**Not checked on a real phone yet.** Every build so far has run only in the emulator (Android 17,
+a Pixel). The first friend to install it is the first real-phone test.
+
 ## Swift tests and their Kotlin twins
 
 Every Swift test file has a Kotlin test that matches it, or a reason it has none. A step is not
@@ -52,7 +90,24 @@ finished while a row it owns says *owed*. Kotlin tests are in
 | `OwareEngineTests/AbapaReferenceTests`, `NamNamReferenceTests` | None yet: a second, plain implementation played against the engine | Owed (step 2) |
 | `OwareEngineTests/CorruptSaveTests` | None: Android saves are its own format | With the saves, step 5 |
 | `OwareEngineTests/MovePreviewTests` | None: `MovePreview` and `GameRecord` are not ported yet | With the board, step 5 |
-| `OwareAITests/*` (search, levels, balance, puzzles, Nam-Nam) | None yet | Step 3 |
+| `OwareAITests/SearchTests`, `BalanceTests`, `AIPlayerTests`, `FuzzTests` | `ComputerPlayerTest`: `ai.json`, the search against a plain one, the ladder of levels, the time budget | Done |
+| `OwareAITests/PuzzleTests` | `PuzzleTest`, on the shipped riddles | Done, less the tests of `PuzzleGenerator`, which is not ported (the riddle files are copied) |
+| `OwareAITests/NamNamAITests` | Covered in part by `ai.json` (Nam-Nam positions) and the ladder under Nam-Nam | Its named cases are owed |
+
+App tests (`apps/lelu-oware/OwareTests` → `android/apps/lelu-oware/src/test`):
+
+| Swift test | Kotlin | State |
+|---|---|---|
+| `GameFlowTests`, `EndGameTests` (ordinary games) | `GameSessionTest`, `ComputerGameTest` | Done for turns, refusals, undo, endings, play again, hints, levels, saving. Resign and stop are owed |
+| `BoardLayoutTests` | `BoardLayoutTest` | Done |
+| `AppSettingsTests` | `GameSessionTest` (settings) | Done for what Android has |
+| `RiddleStreakTests`, `LessonClarityTests`, `RulesFollowSettingsTests` | `RiddleStreakTest`, `LessonClarityTest`, `RulesFollowSettingsTest`, `PuzzleLibraryTest`, `JourneyTest` | Done; the reasons for the few not ported are in each file |
+| `ThemeContrastTests` | `ThemeTokensTest` (colours match `shared/tokens`) | Contrast checks owed |
+| `SoundPlayerTests` | `SoundAndTouchTest` | Done for which sound goes with which event; nobody has heard them on a phone |
+| `AccessibilityTests`, UI tests | `ScreensTest`, `ContentScreensTest` (Robolectric: names, values, 48 dp, largest text, landscape) | Done for the screens Android has; TalkBack itself not tried |
+| `RoomVectorTests`, `Online*Tests`, `ReadyHandshakeTests`, `RematchTests`, `RemoteGameTests` | `kits/match-kit` tests; the app's online tests | Kit done; app being built |
+| `Nearby*Tests` | None | Nearby play is not planned on Android |
+| `TipStoreTests`, `ReviewMomentsTests`, `PlayerEventsTests`, `LinksTests`, `AppVersionTests`, `SplashScheduleTests`, `RiddleReminderTests`, `BoardSceneTimingTests`, `AdinkraIconsTests` | None yet | Owed with their features (tips, review prompt, analytics, the reminder), or not applicable (SpriteKit timing) |
 
 ## The board on Android
 

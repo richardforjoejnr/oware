@@ -114,16 +114,24 @@ The relay's limits, alarms and off switch (stage 3) are built and on its `dev` s
 online section. Still to do before it is turned on: `play.leluoware.com`; the paid path's tests;
 the App Privacy label (now also a device ID and a push token, not linked to identity) and review
 notes; Quick Match is investigated and not built (plan §14).
-## Android (planned 2026-11-15)
+## Android (being built, 2026-11-28)
 
-A native Android app (Kotlin, Jetpack Compose), Lelu Oware first. The rules are ported to Kotlin
-and both engines must pass one set of JSON test vectors; the iOS app does not change. Plan, costs
-and questions for the owner: [docs/ANDROID.md](../../../docs/ANDROID.md); what is specific to
-Oware: [ANDROID.md](ANDROID.md). Nothing is built. The plan was brought up to date on 2026-11-28:
-online play on Android is now step 9, and the closed test starts at step 6. Step 1 (rules
-vectors, `shared/vectors/oware`) is built in PR #123. Step 2 (the rules in Kotlin) is next and
-needs a JDK on the Mac. Every build is tried first on the latest Android phone in the emulator;
-the tests each step owes are listed in the plan §8.
+A native Android app (Kotlin, Jetpack Compose) in `android/`, held to the same rules vectors and
+wire examples as the iOS app (`shared/vectors`). Plan: [docs/ANDROID.md](../../../docs/ANDROID.md);
+what is specific to Oware, what the build has today, how friends install it, and the table of Swift
+tests and their Kotlin twins: [ANDROID.md](ANDROID.md).
+
+- **Built:** the rules and the computer player in Kotlin (same answers as Swift on every shared
+  case); the app with play against the computer, Pass & Play, the Journey, riddles, the lesson,
+  rules and heritage, Settings, the carved board, sounds and haptics; the room and relay kit.
+- **Being built:** Play online on Android.
+- **Builds for friends:** *Android CI* keeps a signed APK with each run; `scripts/android-friends-apk.sh`
+  fetches it. No Google Play account yet.
+- **Not done:** nothing has run on a real Android phone; TalkBack has not been tried; the riddle
+  reminder, tips, analytics and the other board looks are not ported.
+- Tools on the owner's Mac: JDK and Gradle from Homebrew (`JAVA_HOME=/opt/homebrew/opt/openjdk`),
+  the Android SDK at `/opt/homebrew/share/android-commandlinetools`, an Android 17 emulator
+  (`lelu_latest`).
 
 
 ## App Review rejection of 1.0.0 (30 Oct 2026, branch `fix/oware-app-review-iap`)

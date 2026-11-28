@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the launcher icon's art: the dark wood at the art's own edges (Theme.ember). -->
+    <color name="ic_launcher_background">#291709</color>
+</resources>

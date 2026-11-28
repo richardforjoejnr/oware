@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon art (scripts/export-android-assets.py writes ic_launcher_art from the iOS AppIcon),
+     drawn a little smaller than the layer so the three seeds and the pit's rim sit inside the
+     part every launcher shape shows. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_launcher_art"
+    android:inset="8%" />
