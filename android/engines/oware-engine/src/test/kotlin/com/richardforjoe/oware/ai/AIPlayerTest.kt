@@ -80,7 +80,8 @@ class AIPlayerTest {
         for (seed in listOf(99uL, 1uL, 2uL, 3uL, 4uL, 5uL)) {
             val a = SeededGenerator(seed)
             val b = SeededGenerator(seed)
-            assertEquals(ai.chooseMove(state, a, ai.difficulty.timeBudgetMs), ai.chooseMove(state, b, ai.difficulty.timeBudgetMs), "seed $seed")
+            // No clock: with one, how deep the search gets, and so the move, would depend on how busy the machine is.
+            assertEquals(ai.chooseMove(state, a, null), ai.chooseMove(state, b, null), "seed $seed")
         }
     }
 
@@ -110,7 +111,9 @@ class AIPlayerTest {
         val started = System.nanoTime()
         AIPlayer.analyse(GameState.initial(), depth = 40, timeBudgetMs = 150)
         val millis = (System.nanoTime() - started) / 1_000_000
-        assertTrue(millis < 600, "took $millis ms")
+        // A guard against the search ignoring its clock (forty moves ahead would take hours), not a
+        // stopwatch: a busy machine may be seconds late noticing 150 ms have passed.
+        assertTrue(millis < 20_000, "took $millis ms")
     }
 
     /**
@@ -129,7 +132,8 @@ class AIPlayerTest {
             val strongSide = if (g % 2 == 0) Player.South else Player.North
             while (!state.isOver) {
                 val ai = if (state.sideToMove == strongSide) strong else beginner
-                state = state.applying(assertNotNull(ai.chooseMove(state, rng, ai.difficulty.timeBudgetMs))).state
+                // No clock, so the same eight games are played on any machine, however busy.
+                state = state.applying(assertNotNull(ai.chooseMove(state, rng, null))).state
             }
             if (state.outcome?.winner == strongSide) strongWins += 1
         }

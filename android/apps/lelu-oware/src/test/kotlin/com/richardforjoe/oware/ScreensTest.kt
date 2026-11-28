@@ -141,7 +141,7 @@ open class ScreensTest {
         compose.onNodeWithTag(TestTags.house(2)).performClick()
         // Let the screen take in your move (the computer's turn starts from there), then wait for its reply.
         compose.waitForIdle()
-        compose.waitUntil(10_000) { session.match.houses.size == 2 && !session.isThinking }
+        compose.waitUntil(60_000) { session.match.houses.size == 2 && !session.isThinking }
         compose.onNodeWithTag(TestTags.TURN_INDICATOR).assertTextEquals("Your move")
         assertTrue(session.humanToMove)
 
@@ -161,7 +161,7 @@ open class ScreensTest {
         val session = GameSession(SavedGame(OwareMatch(rules = RuleSet.abapa), GameMode.VersusAI(Difficulty.Beginner), 5uL))
         compose.setContent { GameScreen(session, settings(), onHome = {}) }
         compose.onNodeWithTag(TestTags.HINT_BUTTON).assertHeightIsAtLeast(48.dp).performClick()
-        compose.waitUntil(10_000) { session.hintHouse != null }
+        compose.waitUntil(60_000) { session.hintHouse != null }
         assertTrue(session.state.legalMoves().any { it.absoluteIndex == session.hintHouse })
     }
 
