@@ -8,6 +8,11 @@ object TestTags {
     const val HOME_TITLE = "home-title"
     const val CONTINUE = "btn-continue"
     const val PASS_PLAY = "btn-pass-play"
+    const val PLAY_AI = "btn-play-ai"
+    const val LEVEL = "btn-level"
+    const val HINT_BUTTON = "btn-hint"
+    const val MODE_TITLE = "mode-title"
+    const val MODE_TITLE_BUTTON = "btn-mode-title"
     const val MORE = "btn-more"
     const val RULES_ABAPA = "rules-abapa"
     const val RULES_NAM_NAM = "rules-namnam"
@@ -27,9 +32,13 @@ object TestTags {
     /** store-A, store-B. */
     fun store(label: String) = "store-$label"
 
+    /** level-novice … level-grandmaster on Home; game-level-novice … in a game. */
+    fun level(name: String) = "level-${name.lowercase()}"
+    fun gameLevel(name: String) = "game-level-${name.lowercase()}"
+
     /** Every identifier this build has, for the test that compares it with the iOS list. */
     val all: Set<String> = setOf(
-        HOME_TITLE, CONTINUE, PASS_PLAY, MORE, RULES_ABAPA, RULES_NAM_NAM, BOARD, TURN_INDICATOR, HINT, UNDO, HOME,
+        HOME_TITLE, CONTINUE, PASS_PLAY, PLAY_AI, LEVEL, HINT_BUTTON, MODE_TITLE, MODE_TITLE_BUTTON, MORE, RULES_ABAPA, RULES_NAM_NAM, BOARD, TURN_INDICATOR, HINT, UNDO, HOME,
         GAME_OVER_TITLE, GAME_OVER_SCORE, PLAY_AGAIN, HOME_OVERLAY, store("A"), store("B"),
     ) + (0 until 12).map { house(it) }
 }

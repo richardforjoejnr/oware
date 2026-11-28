@@ -3,12 +3,14 @@ package com.richardforjoe.oware.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,11 +34,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.richardforjoe.oware.ai.Difficulty
 import com.richardforjoe.oware.engine.RuleSet
 
 /** A wooden plank with a title and a line under it: the app's button, as on iOS (`WoodPlank`). */
@@ -69,21 +74,53 @@ fun WoodPlank(
     }
 }
 
+/** The four levels in a row, the chosen one in gold and underlined, as on iOS. */
+@Composable
+fun LevelRow(current: Difficulty, tag: (String) -> String, modifier: Modifier = Modifier, onPick: (Difficulty) -> Unit) {
+    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (level in Difficulty.menuLevels) {
+            val chosen = level == current.menuLevel
+            Box(
+                Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .testTag(tag(level.displayName))
+                    .semantics { selected = chosen }
+                    .clickable(role = Role.Button) { onPick(level) }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    level.displayName,
+                    style = Theme.caption(14).copy(
+                        color = if (chosen) Theme.gold else Theme.ivoryDim,
+                        textDecoration = if (chosen) TextDecoration.Underline else null,
+                    ),
+                )
+            }
+        }
+    }
+}
+
 /**
- * Home: the title, one dominant thing to do, and More. This first Android build has one way to
- * play (two players, one phone); the computer, the Journey, riddles and online play follow in
- * the order of docs/ANDROID.md §8.
+ * Home: the title, one dominant thing to do (Continue, or Play against the computer), and More.
+ * The same order as the iOS Home. The Journey, riddles, the lesson and online play follow in the
+ * order of docs/ANDROID.md §8.
  */
 @Composable
 fun HomeScreen(
     variant: RuleSet.Variant,
-    canContinue: Boolean,
+    difficulty: Difficulty,
+    /** The line under Continue ("vs Novice", "Pass & Play"), or null when there is no game to go back to. */
+    continueTitle: String?,
     versionLine: String,
     onContinue: () -> Unit,
-    onPlay: () -> Unit,
+    onPlayComputer: () -> Unit,
+    onPassPlay: () -> Unit,
     onVariant: (RuleSet.Variant) -> Unit,
+    onDifficulty: (Difficulty) -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
+    var levels by rememberSaveable { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxSize()
@@ -118,14 +155,31 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(12.dp))
 
-            if (canContinue) {
-                WoodPlank("Continue", "Pass & Play", TestTags.CONTINUE, prominent = true, onClick = onContinue)
-                WoodPlank("New game", "two players, one board", TestTags.PASS_PLAY, onClick = onPlay)
+            if (continueTitle != null) {
+                WoodPlank("Continue", continueTitle, TestTags.CONTINUE, prominent = true, onClick = onContinue)
+                WoodPlank("New game", "against ${difficulty.displayName}", TestTags.PLAY_AI, onClick = onPlayComputer)
             } else {
-                WoodPlank("Play", "two players, one board", TestTags.PASS_PLAY, prominent = true, onClick = onPlay)
+                WoodPlank("Play", "against ${difficulty.displayName}", TestTags.PLAY_AI, prominent = true, onClick = onPlayComputer)
             }
-            WoodPlank("More", if (more) "hide the rules" else "choose the rules", TestTags.MORE) { more = !more }
+            Box(
+                Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag(TestTags.LEVEL)
+                    .semantics { contentDescription = "Opponent level, ${difficulty.displayName}" }
+                    .clickable(role = Role.Button) { levels = !levels }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { BasicText(if (levels) "Change level ▴" else "Change level ▾", style = Theme.caption(14)) }
+            if (levels) {
+                LevelRow(difficulty, TestTags::level) {
+                    onDifficulty(it)
+                    levels = false
+                }
+            }
+
+            WoodPlank("More", if (more) "show less" else "two players, the rules", TestTags.MORE) { more = !more }
             if (more) {
+                WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, onClick = onPassPlay)
                 WoodPlank(
                     "Abapa", "the tournament game: capture twos and threes, first to 25", TestTags.RULES_ABAPA,
                     selected = variant == RuleSet.Variant.Abapa,

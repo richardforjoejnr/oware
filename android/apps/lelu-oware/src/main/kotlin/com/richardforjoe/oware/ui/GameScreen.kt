@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +50,17 @@ import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
 import com.richardforjoe.oware.game.GameSession
+import com.richardforjoe.oware.game.GameMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The computer never replies at once: the least time it seems to think, as on iOS. */
+const val MINIMUM_THINK_MS = 650L
+
+/** How long a hint stays lit. */
+const val HINT_SHOWN_MS = 2200L
 
 /** How long each seed takes to drop: 140 ms, inside the 120–160 ms the design asks for. */
 const val SOW_STEP_MS = 140L
@@ -73,15 +84,15 @@ private fun Chip(text: String, tag: String, label: String, enabled: Boolean = tr
 }
 
 @Composable
-private fun PlayerStrip(player: Player, toMove: Boolean, content: @Composable () -> Unit) {
+private fun PlayerStrip(player: Player, name: String, toMove: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.size(14.dp).clip(CircleShape).background(sideColor(player).copy(alpha = if (toMove) 1f else 0.45f)))
         BasicText(
-            "Player ${player.label} · ${if (player == Player.South) "gold" else "red"}",
+            "$name · ${if (player == Player.South) "gold" else "red"}",
             Modifier.weight(1f),
             style = Theme.body(16).copy(color = if (toMove) Theme.bone else Theme.ivoryDim),
         )
@@ -115,16 +126,58 @@ fun GameScreen(session: GameSession, fastAnimations: Boolean, onHome: () -> Unit
         busy = false
     }
 
+    // The computer's turn: once the board has caught up with the position, it thinks off the
+    // main thread, never for less than a moment, and plays.
+    LaunchedEffect(shown, session.mode) {
+        val thinking = if (shown == session.state) session.computerThinking(if (fastAnimations) 60L else (session.mode as? GameMode.VersusAI)?.difficulty?.timeBudgetMs) else null
+        if (thinking != null) {
+            session.isThinking = true
+            val started = System.nanoTime()
+            val move = withContext(Dispatchers.Default) { thinking() }
+            val spent = (System.nanoTime() - started) / 1_000_000
+            if (!fastAnimations && spent < MINIMUM_THINK_MS) delay(MINIMUM_THINK_MS - spent)
+            session.isThinking = false
+            if (move != null) session.playComputer(move)
+        }
+    }
+
+    val scope = rememberCoroutineScope()
+    var levels by remember { mutableStateOf(false) }
     val state = session.state
-    val playable = if (busy || state.isOver) emptySet() else state.legalMoves().map { it.absoluteIndex }.toSet()
+    val mode = session.mode
+    val playable = if (busy || state.isOver || !session.humanToMove) emptySet() else state.legalMoves().map { it.absoluteIndex }.toSet()
+    val (northName, southName) = when (mode) {
+        GameMode.PassAndPlay -> "Player B" to "Player A"
+        is GameMode.VersusAI -> if (mode.humanPlays == Player.South) mode.title to "You" else "You" to mode.title
+    }
 
     Box(Modifier.fillMaxSize().background(Theme.woodDark)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
-            PlayerStrip(Player.North, toMove = !state.isOver && state.sideToMove == Player.North) {
+            PlayerStrip(
+                Player.North, northName, toMove = !state.isOver && state.sideToMove == Player.North,
+                // Against the computer the opponent's strip opens the levels, as on iOS.
+                modifier = if (session.canChangeDifficulty) {
+                    Modifier
+                        .testTag(TestTags.MODE_TITLE_BUTTON)
+                        .semantics { contentDescription = "Opponent level, ${mode.title}. Tap to change" }
+                        .clickable(role = Role.Button) { levels = !levels }
+                } else {
+                    Modifier.testTag(TestTags.MODE_TITLE)
+                },
+            ) {
                 Chip("Home", TestTags.HOME, "Home", onClick = onHome)
             }
-            BoardView(picture, playable, busy, onHouse = { session.play(it) }, modifier = Modifier.weight(1f).fillMaxWidth())
-            PlayerStrip(Player.South, toMove = !state.isOver && state.sideToMove == Player.South) {
+            if (levels && mode is GameMode.VersusAI) {
+                LevelRow(mode.difficulty, TestTags::gameLevel, Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 12.dp)) {
+                    session.changeDifficulty(it)
+                    levels = false
+                }
+            }
+            BoardView(
+                if (session.hintHouse != null && !busy) picture.copy(active = session.hintHouse) else picture,
+                playable, busy, onHouse = { session.play(it) }, modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            PlayerStrip(Player.South, southName, toMove = !state.isOver && state.sideToMove == Player.South) {
                 Column(horizontalAlignment = Alignment.End) {
                     BasicText(
                         session.turnText,
@@ -134,6 +187,20 @@ fun GameScreen(session: GameSession, fastAnimations: Boolean, onHome: () -> Unit
                     val note = session.message ?: roundNote(session)
                     if (note != null) BasicText(note, Modifier.testTag(TestTags.HINT), style = Theme.caption())
                 }
+                // Nyansapo, the wisdom knot: what the strong engine would play, lit for a moment.
+                Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy) {
+                    val position = session.state
+                    val thinking = session.hintThinking()
+                    if (thinking != null) {
+                        scope.launch {
+                            val move = withContext(Dispatchers.Default) { thinking() } ?: return@launch
+                            session.showHint(move, position)
+                            delay(HINT_SHOWN_MS)
+                            if (session.hintHouse == move.absoluteIndex && session.state == position) session.hintHouse = null
+                        }
+                    }
+                }
+                // Sankofa, go back and fetch it: take the move back.
                 Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy) { session.undo() }
             }
         }
@@ -149,7 +216,10 @@ fun GameScreen(session: GameSession, fastAnimations: Boolean, onHome: () -> Unit
                     BasicText(title, Modifier.testTag(TestTags.GAME_OVER_TITLE).semantics { heading() }, style = Theme.title(34).copy(textAlign = TextAlign.Center))
                     BasicText(session.gameOverScore, Modifier.testTag(TestTags.GAME_OVER_SCORE), style = Theme.body(22).copy(color = Theme.gold))
                     Spacer(Modifier.size(4.dp))
-                    WoodPlank("Play again", "the other player starts", TestTags.PLAY_AGAIN, prominent = true) { session.playAgain() }
+                    WoodPlank(
+                        "Play again", if (mode is GameMode.VersusAI) "against ${mode.difficulty.displayName}" else "the other player starts",
+                        TestTags.PLAY_AGAIN, prominent = true,
+                    ) { session.playAgain() }
                     WoodPlank("Home", "back to the start", TestTags.HOME_OVERLAY, onClick = onHome)
                 }
             }

@@ -20,7 +20,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.RuleSet
+import com.richardforjoe.oware.game.GameMode
 import com.richardforjoe.oware.game.GameSession
+import com.richardforjoe.oware.game.SavedGame
+import kotlin.random.Random
 import com.richardforjoe.oware.game.GameStore
 import com.richardforjoe.oware.ui.GameScreen
 import com.richardforjoe.oware.ui.HomeScreen
@@ -65,6 +68,7 @@ class MainActivity : ComponentActivity() {
             var inGame by rememberSaveable { mutableStateOf(false) }
             // The game is saved after every move, so after the phone is turned, or the app is
             // closed and opened, it is read back as it was.
+            var difficulty by remember { mutableStateOf(store.difficulty) }
             var session by remember { mutableStateOf(store.load()?.let { GameSession(it, store::save) }) }
 
             // Test tags become resource ids, which is how Maestro and Appium find things on Android.
@@ -73,19 +77,26 @@ class MainActivity : ComponentActivity() {
                 if (inGame && current != null) {
                     GameScreen(current, options.fastAnimations, onHome = { inGame = false })
                 } else {
+                    fun start(mode: GameMode) {
+                        val rules = if (variant == RuleSet.Variant.NamNam) RuleSet.namNam else RuleSet.abapa
+                        session = GameSession(SavedGame(OwareMatch(rules = rules), mode, Random.nextLong().toULong()), store::save).also { store.save(it.saved) }
+                        inGame = true
+                    }
                     HomeScreen(
                         variant = variant,
-                        canContinue = current != null && !current.state.isOver,
+                        difficulty = difficulty,
+                        continueTitle = current?.takeIf { !it.state.isOver }?.mode?.title,
                         versionLine = "Test build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                         onContinue = { inGame = true },
-                        onPlay = {
-                            val rules = if (variant == RuleSet.Variant.NamNam) RuleSet.namNam else RuleSet.abapa
-                            session = GameSession(OwareMatch(rules = rules), store::save).also { store.save(it.match) }
-                            inGame = true
-                        },
+                        onPlayComputer = { start(GameMode.VersusAI(difficulty)) },
+                        onPassPlay = { start(GameMode.PassAndPlay) },
                         onVariant = {
                             variant = it
                             store.variant = it
+                        },
+                        onDifficulty = {
+                            difficulty = it
+                            store.difficulty = it
                         },
                     )
                 }

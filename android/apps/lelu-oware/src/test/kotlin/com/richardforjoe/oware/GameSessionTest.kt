@@ -6,7 +6,10 @@ import com.richardforjoe.oware.engine.Player
 import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
+import com.richardforjoe.oware.ai.Difficulty
+import com.richardforjoe.oware.game.GameMode
 import com.richardforjoe.oware.game.GameSession
+import com.richardforjoe.oware.game.SavedGame
 import com.richardforjoe.oware.game.GameStore
 import java.io.File
 import java.nio.file.Files
@@ -84,7 +87,7 @@ class GameSessionTest {
                 playToTheEnd(session, seed)
                 val title = assertNotNull(session.gameOverTitle)
                 assertTrue(title.startsWith("A wins") || title.startsWith("B wins") || title.startsWith("Draw"), title)
-                assertEquals("", session.turnText)
+                assertEquals(title, session.turnText, "once it is over the turn line says how it ended, as on iOS")
                 assertEquals("${session.state.store(Player.South)} – ${session.state.store(Player.North)}", session.gameOverScore)
                 val moves = session.match.houses.size
                 assertNull(session.play(0))
@@ -162,14 +165,15 @@ class GameSessionTest {
     fun `every move is saved and the game comes back as it was`() {
         val store = GameStore(folder())
         assertNull(store.load())
-        val session = GameSession(OwareMatch(rules = RuleSet.namNam), store::save)
+        val session = GameSession(SavedGame(OwareMatch(rules = RuleSet.namNam)), store::save)
         session.play(1)
         session.play(8)
         val again = GameSession(assertNotNull(store.load()), store::save)
         assertEquals(session.match, again.match)
+        assertEquals(GameMode.PassAndPlay, again.mode)
         assertEquals(session.state.fingerprint, again.state.fingerprint)
         again.undo()
-        assertEquals(listOf(1), assertNotNull(store.load()).houses)
+        assertEquals(listOf(1), assertNotNull(store.load()).match.houses)
         store.clear()
         assertNull(store.load())
     }
@@ -178,6 +182,20 @@ class GameSessionTest {
     fun `a damaged or newer save is treated as no save`() {
         val dir = folder()
         val store = GameStore(dir)
+        val rules = """{"grandSlam":"forfeitCapture","mustFeed":true,"winningSeeds":25,"repetitionLimit":3}"""
+        val pass = """"mode":{"kind":"passAndPlay"},"aiSeed":"1""""
+        for (text in listOf(
+            """{$pass,"match":{"version":99,"rules":$rules,"houses":[]}}""",
+            """{$pass,"match":{"version":2,"rules":$rules,"houses":[0,0]}}""",
+            """{"mode":{"kind":"something newer"},"match":{"version":2,"rules":$rules,"houses":[]}}""",
+            """{"mode":{"kind":"versusAI","difficulty":99},"match":{"version":2,"rules":$rules,"houses":[]}}""",
+            """{"match":{"version":2,"rules":$rules,"houses":[]}}""", "[]",
+        )) {
+            File(dir, "game.json").writeText(text)
+            assertNull(store.load(), text)
+        }
+        File(dir, "game.json").writeText("""{$pass,"match":{"version":2,"rules":$rules,"houses":[0]}}""")
+        assertEquals(listOf(0), assertNotNull(store.load()).match.houses)
         for (text in listOf("", "{", "not a game", """{"version":99,"rules":{"grandSlam":"forfeitCapture","mustFeed":true,"winningSeeds":25,"repetitionLimit":3},"houses":[]}""",
             """{"version":2,"rules":{"grandSlam":"forfeitCapture","mustFeed":true,"winningSeeds":25,"repetitionLimit":3},"houses":[0,0]}""")) {
             File(dir, "game.json").writeText(text)
@@ -194,10 +212,12 @@ class GameSessionTest {
         assertEquals(RuleSet.Variant.NamNam, GameStore(dir).variant)
         File(dir, "rules.txt").writeText("something else")
         assertEquals(RuleSet.Variant.Abapa, store.variant)
-        store.save(OwareMatch(rules = RuleSet.abapa))
+        store.save(SavedGame(OwareMatch(rules = RuleSet.abapa)))
+        store.difficulty = Difficulty.Strong
         store.reset()
         assertNull(store.load())
         assertEquals(RuleSet.Variant.Abapa, store.variant)
+        assertEquals(Difficulty.Beginner, store.difficulty, "Novice until a level is chosen")
     }
 
     // endregion
