@@ -263,7 +263,7 @@ and the same for Ludo), committed, and read by tests on both sides.
 | File | Holds | Proves |
 |---|---|---|
 | `oware/positions.json` | Named cases. Each has the rules, the **whole state** (below), the legal houses, and for each legal house the events of the move and the whole state after it, with its fingerprint | Sowing, capture, feeding, grand slam, repetition, Nam-Nam relay, rounds and territory |
-| `oware/games.json` | Whole games: rules, who starts, the houses played, the fingerprint after every move, the result. About 200 random games for each rule set | Replay |
+| `oware/games.json` | Whole games: rules, who starts, the houses played, the fingerprint after every move, the final state. 132 games: 60 Abapa, 24 Nam-Nam and 12 for each of four other rule sets | Replay |
 | `oware/matches.json` | `OwareMatch` JSON, good and bad (illegal move, newer format, wrong turn, a move for another turn), with what must happen | The match format and its refusals |
 | `oware/ai.json` | Position, weights, a fixed depth, and the house and score the search gives. Also the first numbers `SeededGenerator` gives for a few seeds | The computer players agree |
 | `ludo/…` | The same shapes for Ludo: rolls, legal moves, kicks, walls, three sixes | Ludo rules |
@@ -291,8 +291,11 @@ What step 1 must get right (found reading the engine on 2026-11-28):
   read back as JSON, equals the committed file read as JSON*. Swift's JSON text is not the same
   byte for byte on macOS and in the Linux container; `RoomVectorTests` already compares this way.
 - **The writer builds with Swift 6.0 on Linux**, because that is where the engine's tests run.
-- **About 200 games for each rule set, not thousands.** With a fingerprint after every move, a few
-  thousand games is several megabytes in git for no extra proof.
+- **132 games, not thousands.** With a fingerprint after every move the file is 1.2 MB as built:
+  a Nam-Nam game runs to about 600 moves, so there are 24 of those.
+- **Step 1 is built** (PR #123, 2026-11-28). `shared/vectors/oware/README.md` is now the
+  authority on the shapes; the sketch below is close but not exact (events are flat, with a
+  `type`).
 
 One entry of `positions.json`, to show the shape (a sketch: step 1 settles the field names; `after`
 is cut to one house and its lists are shortened here):
@@ -647,6 +650,40 @@ treat the numbers as rough.
 - Steps 1–4 can be reviewed without an Android phone. Step 1 is worth doing even if Android were
   dropped.
 
+### Tests for the Android app
+
+The owner asked on 2026-11-28 for thorough tests. This is what "thorough" means here, layer by
+layer, cheapest first. Everything except the last two rows runs on Linux in `android-ci.yml`, on
+every PR that touches `android/`.
+
+| Layer | What is tested | How | From step |
+|---|---|---|---|
+| Rules | Every case in `shared/vectors/oware`: positions, events, whole games, matches, refusals | Kotlin unit tests reading the same files as Swift | 2 |
+| Rules, a second way | The ports of the Swift engine's own tests: the plain second implementations of Abapa and Nam-Nam played against the engine over random games, the rule invariants (48 seeds, no negative house), damaged saves | Kotlin unit tests | 2 |
+| Computer player | `ai.json` (house, score, positions looked at); the search tests; the balance test, so each level is as hard as on iPhone; a full game at the top level inside a time limit | Kotlin unit tests | 3 |
+| Colours, type, art | `Tokens.kt` matches `tokens.json`; every image and sound the app names exists; pictures of each `akan-kit` part compared with stored ones | Unit tests and screenshot tests on the JVM | 4 |
+| Game logic outside the engine | `GameSession` (seats, computer turns, undo, hints), saves and loading an old or damaged save, `Journey`, `Tutorial`, `PuzzleLibrary`, settings, the riddle reminder's rule | Kotlin unit tests, no phone; ported from `OwareTests` | 5, 7, 8 |
+| Screens | Every screen: it shows what its state says, every identifier in `e2e/helpers/board.ts` exists, every control has a TalkBack label and is at least 48 dp, nothing is cut off at the largest text size, back does what §7.4 says, rotation keeps the game | Compose UI tests | 5, 7, 8 |
+| Whole app | The Maestro flows and the Appium specs the iOS app already passes, unchanged | An emulator of the newest Pixel on the newest Android; one run on Android 8.0, the oldest supported | 5, 7 |
+| Online play | Every example in `room-v2` and `relay-v1` read and written back; the `Room` tests ported; the lobby and a whole game over `LoopbackTransport`; reconnect, rejoin and the saved game; a game against the relay's `dev` stage | Kotlin unit tests; one test with the network | 9a, 9b |
+| iPhone against Android | One whole game between an iPhone simulator and an Android emulator through the `dev` relay, checked by fingerprint on both | A script, as `film-online.sh` does for two simulators. Needs a Mac, so it runs by hand before a release, not on every PR | 9b |
+| Before a release | Version, package name, signing, the data safety answers, no test switches in a release build | `release_readiness.py`, extended for Android | 6 |
+| Real phone | The checklist in the Oware note: sound, touch, heat, TalkBack, the back gesture | By hand, on the latest Android phone | 7 onwards |
+
+Rules that keep it thorough:
+
+- **Tests first.** Each PR's tests are written and seen to fail before the code, and the PR says
+  what was run and what was not.
+- **Every Swift test has a Kotlin twin, or a reason.** `apps/lelu-oware/docs/ANDROID.md` keeps a
+  table of the iOS test files with the Kotlin test that matches each, or why there is none
+  (nearby play, StoreKit). A step is not done while its rows are empty.
+- **One list of identifiers.** A test reads the identifiers from `e2e/helpers/board.ts` and fails
+  if the Android app lacks one, so the end-to-end tests cannot quietly stop covering a screen.
+- **No test that only passes on a fast machine.** Nothing compares against the clock except the
+  one top-level-game time limit, which has wide room.
+- **A failed emulator test is retried once**, as the iOS simulator tests are, and a second failure
+  fails the PR.
+
 What the owner does by hand:
 
 | When | What |
@@ -716,10 +753,15 @@ Checked against the repository on 2026-11-28:
   filters in `ci.yml`; that this Mac has no JDK, Gradle or Android Studio.
 - In the engine: what a move's result depends on, `MoveEvent`, the fixed-depth `analyse`, and
   where the computer player uses Swift's own random functions (§5.1).
+- Step 1 as built: its tests pass on macOS and in the `swift:6.0` Linux container, which writes
+  the same bytes for all four files.
 - Nothing in §10's web list was looked up again on 2026-11-28.
 
 Not verified, or only from third-party sources:
 
+- **The test tools for the Android app** (§8): Compose UI tests on the JVM, screenshot tests, and
+  running Maestro and Appium on an emulator in CI are the usual ways; none was set up or read up
+  on 2026-11-28, and step 2 onwards settles which tools.
 - **Step 9's parts on Android:** a WebSocket client (OkHttp is the usual one), the Android
   Keystore for the player's secret, App Links with `assetlinks.json`, and Firebase Cloud
   Messaging for step 9c. Named from memory; none was tried or read up on 2026-11-28.
