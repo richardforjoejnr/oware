@@ -19,10 +19,18 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.serialization.json)
-    implementation(libs.coroutines.core)
+    // Both show in the kit's own API: a game's match and intents are handed over as JSON
+    // (JsonCoder), and transports and sockets give what arrives as channels.
+    api(libs.serialization.json)
+    api(libs.coroutines.core)
+    // The real WebSocket to the relay (OkHttpRelaySocket). The JDK's own is not part of Android.
+    api(libs.okhttp)
     testImplementation(kotlin("test"))
     testImplementation(libs.coroutines.test)
+    // A WebSocket server on this machine, to try the real socket without a relay.
+    testImplementation(libs.okhttp.mockwebserver)
+    // The Oware match and intents, to prove shared/vectors/room-v2/oware is read with the kit's types.
+    testImplementation(project(":engines:oware-engine"))
 }
 
 tasks.test {
