@@ -31,6 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import com.richardforjoe.oware.R
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -69,9 +73,12 @@ fun JourneyScreen(progress: JourneyProgress, onBack: () -> Unit, onMatch: (chapt
         Journey.chapters.forEachIndexed { index, chapter ->
             val unlocked = progress.isReached(index)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BasicText(chapter.title, style = Theme.body(22).copy(color = if (unlocked) Theme.ivory else Theme.ivoryDim.copy(alpha = 0.6f)))
-                    BasicText(if (unlocked) chapter.region else "${chapter.region} · not reached yet", style = Theme.caption())
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ChapterMedallion(chapter.id, unlocked, finished = chapter.opponents.all { progress.stars(it) > 0 })
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        BasicText(chapter.title, style = Theme.body(22).copy(color = if (unlocked) Theme.ivory else Theme.ivoryDim.copy(alpha = 0.6f)))
+                        BasicText(chapter.region, style = Theme.caption())
+                    }
                 }
                 BasicText(chapter.blurb, style = Theme.caption(14))
                 if (unlocked) {
@@ -188,5 +195,23 @@ private fun HeritagePicture(block: HeritageContent.Block.Picture) {
     }
     if (id != null) {
         Image(painterResource(id), contentDescription = block.text, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillWidth)
+    }
+}
+
+/** A chapter's carved medallion: grey and faint until the chapter is reached, with a lock; a mark when it is won. */
+@Composable
+private fun ChapterMedallion(id: String, unlocked: Boolean, finished: Boolean) {
+    val context = LocalContext.current
+    val picture = context.resources.getIdentifier("chapter_${id.lowercase().replace('-', '_')}", "drawable", context.packageName)
+    Box(Modifier.size(84.dp), contentAlignment = Alignment.BottomEnd) {
+        if (picture != 0) {
+            Image(
+                painterResource(picture), contentDescription = null, Modifier.fillMaxSize(),
+                alpha = if (unlocked) 1f else 0.55f,
+                colorFilter = if (unlocked) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) }),
+            )
+        }
+        val mark = if (!unlocked) R.drawable.chapter_locked else if (finished) R.drawable.chapter_done else null
+        if (mark != null) Image(painterResource(mark), contentDescription = null, Modifier.size(30.dp))
     }
 }

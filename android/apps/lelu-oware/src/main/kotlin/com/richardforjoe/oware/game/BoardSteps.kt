@@ -23,14 +23,19 @@ data class BoardPicture(
  * capture), ending on the position after the move. The board shows them one after another.
  */
 object BoardSteps {
-    fun of(before: GameState, result: MoveResult): List<BoardPicture> {
+    fun of(before: GameState, result: MoveResult): List<BoardPicture> = withEvents(before, result).map { it.first }
+
+    /** The same pictures, each with the event it shows; the last, the position after, has none. */
+    fun withEvents(before: GameState, result: MoveResult): List<Pair<BoardPicture, MoveEvent?>> {
         val houses = before.houses.toMutableList()
         val stores = before.stores.toMutableList()
-        val pictures = mutableListOf<BoardPicture>()
+        val pictures = mutableListOf<Pair<BoardPicture, MoveEvent?>>()
+        var showing: MoveEvent? = null
         fun picture(active: Int?) {
-            pictures += BoardPicture(houses.toList(), stores.toList(), before.territory, active)
+            pictures += BoardPicture(houses.toList(), stores.toList(), before.territory, active) to showing
         }
         for (event in result.events) {
+            showing = event
             when (event) {
                 is MoveEvent.PickUp -> { houses[event.house] = 0; picture(event.house) }
                 is MoveEvent.Sow -> { houses[event.house] = event.count; picture(event.house) }
@@ -51,7 +56,7 @@ object BoardSteps {
                 is MoveEvent.RoundOver, is MoveEvent.GameOver -> Unit
             }
         }
-        pictures += BoardPicture.of(result.state)
+        pictures += BoardPicture.of(result.state) to null
         return pictures
     }
 }

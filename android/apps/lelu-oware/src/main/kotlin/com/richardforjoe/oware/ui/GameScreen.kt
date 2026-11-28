@@ -70,7 +70,7 @@ const val SOW_STEP_MS = 140L
 
 /** A round chip with a word on it: Home and Undo. At least 48 dp, as Android asks. */
 @Composable
-private fun Chip(text: String, tag: String, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun Chip(text: String, tag: String, label: String, enabled: Boolean = true, glyph: Adinkra? = null, onClick: () -> Unit) {
     Box(
         Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -81,9 +81,12 @@ private fun Chip(text: String, tag: String, label: String, enabled: Boolean = tr
             .testTag(tag)
             .semantics { contentDescription = label }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = if (glyph != null) 0.dp else 16.dp),
         contentAlignment = Alignment.Center,
-    ) { BasicText(text, style = Theme.body(15)) }
+    ) {
+        // An Adinkra symbol where one has that meaning (Sankofa for Undo, Nyansapo for Hint); a word otherwise.
+        if (glyph != null) AdinkraGlyph(glyph, size = 22.dp, color = Theme.bone) else BasicText(text, style = Theme.body(15))
+    }
 }
 
 @Composable
@@ -121,6 +124,7 @@ fun GameScreen(
     val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
     BackHandler(onBack = onHome)
 
+    val feedback = rememberMoveFeedback(settings)
     // What the board shows: the position, or the steps of the move just played, one at a time.
     var picture by remember { mutableStateOf(BoardPicture.of(session.state)) }
     var busy by remember { mutableStateOf(false) }
@@ -129,11 +133,15 @@ fun GameScreen(
         val result = session.lastResult
         if (result != null && result.state == session.state && shown != session.state && !fastAnimations) {
             busy = true
-            for (step in BoardSteps.of(shown, result)) {
+            for ((step, event) in BoardSteps.withEvents(shown, result)) {
                 picture = step
+                if (event != null) feedback.on(event)
                 delay(stepMs)
             }
         }
+        // The end of a game sounds whether or not the move was shown step by step, as on iOS.
+        val ended = session.state.outcome
+        if (ended != null && shown != session.state) feedback.gameOver(ended, session.mode.humanSide)
         picture = BoardPicture.of(session.state)
         shown = session.state
         busy = false
@@ -190,6 +198,12 @@ fun GameScreen(
             BoardView(
                 if (session.hintHouse != null && !busy) picture.copy(active = session.hintHouse) else picture,
                 playable, busy, onHouse = { session.play(it) }, modifier = Modifier.weight(1f).fillMaxWidth(),
+                sideNames = when (mode) {
+                    GameMode.PassAndPlay -> listOf("Player A", "Player B")
+                    is GameMode.VersusAI -> if (mode.humanPlays == Player.South) listOf("You", "Computer") else listOf("Computer", "You")
+                    is GameMode.JourneyMatch -> listOf("You", mode.journeyOpponent?.name ?: "Them")
+                },
+                countsHouses = state.rules.variant == RuleSet.Variant.NamNam,
             )
             PlayerStrip(Player.South, southName, toMove = !state.isOver && state.sideToMove == Player.South) {
                 Column(horizontalAlignment = Alignment.End) {
@@ -202,7 +216,7 @@ fun GameScreen(
                     if (note != null) BasicText(note, Modifier.testTag(TestTags.HINT), style = Theme.caption())
                 }
                 // Nyansapo, the wisdom knot: what the strong engine would play, lit for a moment.
-                Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy) {
+                Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy, glyph = Adinkra.Nyansapo) {
                     val position = session.state
                     val thinking = session.hintThinking()
                     if (thinking != null) {
@@ -215,7 +229,7 @@ fun GameScreen(
                     }
                 }
                 // Sankofa, go back and fetch it: take the move back.
-                Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy) { session.undo() }
+                Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy, glyph = Adinkra.Sankofa) { session.undo() }
             }
         }
 

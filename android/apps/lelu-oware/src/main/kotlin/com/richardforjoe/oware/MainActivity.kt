@@ -41,6 +41,7 @@ import com.richardforjoe.oware.game.GameStore
 import com.richardforjoe.oware.ui.GameScreen
 import com.richardforjoe.oware.ui.HomeScreen
 import com.richardforjoe.oware.ui.SettingsScreen
+import com.richardforjoe.oware.ui.SplashScreen
 
 /**
  * Options a test passes when it starts the app, the same names as on iOS: `fastAnimations`
@@ -96,7 +97,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             // Where the player is. Kept when the phone is turned; a riddle is kept by its id.
-            var screen by rememberSaveable { mutableStateOf("home") }
+            // A fresh start opens on the splash; a test run and a turned phone do not.
+            var screen by rememberSaveable { mutableStateOf(if (savedInstanceState == null && !settings.testMode && !options.resetState) "splash" else "home") }
             var riddleId by rememberSaveable { mutableStateOf<String?>(null) }
             // The game is saved after every move, so after the phone is turned, or the app is
             // closed and opened, it is read back as it was.
@@ -118,6 +120,7 @@ class MainActivity : ComponentActivity() {
                         current, settings, onHome = { screen = "home" },
                         nextJourneyMatch = ::nextJourneyMatch, onJourney = { screen = "journey" },
                     )
+                    screen == "splash" -> SplashScreen(calm = animationsRemoved) { if (screen == "splash") screen = "home" }
                     screen == "settings" -> SettingsScreen(
                         settings, animationsRemoved, version,
                         onLink = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) },

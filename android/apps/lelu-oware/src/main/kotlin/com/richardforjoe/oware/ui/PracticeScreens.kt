@@ -88,11 +88,13 @@ private fun movePictures(state: GameState, lastResult: MoveResult?, settings: Ap
     var busy by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(state) }
     val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
+    val feedback = rememberMoveFeedback(settings)
     LaunchedEffect(state) {
         if (lastResult != null && lastResult.state == state && shown != state && !settings.instantMoves) {
             busy = true
-            for (step in BoardSteps.of(shown, lastResult)) {
+            for ((step, event) in BoardSteps.withEvents(shown, lastResult)) {
                 picture = step
+                if (event != null) feedback.on(event)
                 delay(stepMs)
             }
         }
@@ -146,7 +148,7 @@ fun RiddleScreen(
                         if (attempt == PuzzleAttempt.Solved) library.markSolved(puzzle)
                     }
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth())
+            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Ananse"))
             Column(
                 Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -213,7 +215,7 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
                         done = true
                     }
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth())
+            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Nana"))
             Column(
                 Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 24.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

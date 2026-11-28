@@ -94,6 +94,6 @@ object Theme {
 
     /** Titles in Source Serif 4; body and controls in the system sans (docs/ANDROID.md §7.4). */
     fun title(size: Int = TITLE_SIZE) = TextStyle(fontFamily = serifTitle, fontWeight = FontWeight.Medium, fontSize = size.sp, color = ivory)
-    fun body(size: Int = BODY_SIZE) = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = size.sp, color = ivory)
-    fun caption(size: Int = CAPTION_SIZE) = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = size.sp, color = ivoryDim)
+    fun body(size: Int = BODY_SIZE) = TextStyle(fontFamily = serifTitle, fontWeight = FontWeight.Normal, fontSize = size.sp, color = ivory)
+    fun caption(size: Int = CAPTION_SIZE) = TextStyle(fontFamily = serifTitle, fontWeight = FontWeight.Normal, fontSize = size.sp, color = ivoryDim)
 }

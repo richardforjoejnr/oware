@@ -1,5 +1,6 @@
 package com.richardforjoe.oware.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import com.richardforjoe.oware.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -53,11 +58,14 @@ fun WoodPlank(
     modifier: Modifier = Modifier,
     prominent: Boolean = false,
     selected: Boolean? = null,
+    /** A carved icon from the shared art (`R.drawable.wood_…`), shown before the words. */
+    icon: Int? = null,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
-    Column(
+    Row(
         modifier
+
             .fillMaxWidth()
             .heightIn(min = if (prominent) 64.dp else 56.dp)
             .clip(shape)
@@ -67,10 +75,14 @@ fun WoodPlank(
             .semantics { if (selected != null) this.selected = selected }
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BasicText(title, style = Theme.body(20).copy(color = if (prominent) Theme.goldLight else Theme.bone))
-        BasicText(subtitle, style = Theme.caption())
+        if (icon != null) Image(painterResource(icon), contentDescription = null, Modifier.size(30.dp))
+        Column(verticalArrangement = Arrangement.Center) {
+            BasicText(title, style = Theme.body(20).copy(color = if (prominent) Theme.goldLight else Theme.bone))
+            BasicText(subtitle, style = Theme.caption())
+        }
     }
 }
 
@@ -128,18 +140,16 @@ fun HomeScreen(
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
     var levels by rememberSaveable { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Theme.ember, Theme.night)))
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+    Box(Modifier.fillMaxSize().background(Theme.night), contentAlignment = Alignment.TopCenter) {
+        // The ground the board sits on, as on iOS, darkened so the words read.
+        Image(painterResource(R.drawable.ground), contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Theme.night.copy(alpha = 0.55f), Theme.night.copy(alpha = 0.88f)))))
         // A centred column no wider than a phone, on any screen.
         Column(
             Modifier
                 .widthIn(max = 440.dp)
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -163,10 +173,10 @@ fun HomeScreen(
             Spacer(Modifier.height(12.dp))
 
             if (continueTitle != null) {
-                WoodPlank("Continue", continueTitle, TestTags.CONTINUE, prominent = true, onClick = onContinue)
-                WoodPlank("New game", "against ${difficulty.displayName}", TestTags.PLAY_AI, onClick = onPlayComputer)
+                WoodPlank("Continue", continueTitle, TestTags.CONTINUE, prominent = true, icon = R.drawable.wood_play, onClick = onContinue)
+                WoodPlank("New game", "against ${difficulty.displayName}", TestTags.PLAY_AI, icon = R.drawable.wood_plus, onClick = onPlayComputer)
             } else {
-                WoodPlank("Play", "against ${difficulty.displayName}", TestTags.PLAY_AI, prominent = true, onClick = onPlayComputer)
+                WoodPlank("Play", "against ${difficulty.displayName}", TestTags.PLAY_AI, prominent = true, icon = R.drawable.wood_play, onClick = onPlayComputer)
             }
             Box(
                 Modifier
@@ -184,15 +194,15 @@ fun HomeScreen(
                 }
             }
 
-            WoodPlank("Journey", journeyLine, TestTags.JOURNEY, onClick = onJourney)
-            WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, onClick = onPuzzles)
-            WoodPlank("Learn", "the five-minute lesson", TestTags.LEARN, onClick = onLearn)
+            WoodPlank("Journey", journeyLine, TestTags.JOURNEY, icon = R.drawable.wood_map, onClick = onJourney)
+            WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, icon = R.drawable.wood_knot, onClick = onPuzzles)
+            WoodPlank("Learn", "the five-minute lesson", TestTags.LEARN, icon = R.drawable.wood_book, onClick = onLearn)
 
-            WoodPlank("More", if (more) "show less" else "two players, the rules, settings", TestTags.MORE) { more = !more }
+            WoodPlank("More", if (more) "show less" else "two players, the rules, settings", TestTags.MORE, icon = R.drawable.wood_more) { more = !more }
             if (more) {
-                WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, onClick = onPassPlay)
-                WoodPlank("Rules & heritage", "how it is played", TestTags.HERITAGE, onClick = onHeritage)
-                WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, onClick = onSettings)
+                WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, icon = R.drawable.wood_people, onClick = onPassPlay)
+                WoodPlank("Rules & heritage", "how it is played", TestTags.HERITAGE, icon = R.drawable.wood_info, onClick = onHeritage)
+                WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, icon = R.drawable.wood_gear, onClick = onSettings)
             }
             Spacer(Modifier.height(20.dp))
             BasicText(versionLine, style = Theme.caption().copy(textAlign = TextAlign.Center))

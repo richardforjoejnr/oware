@@ -69,6 +69,7 @@ private val passAndPlayNames = listOf("Player A", "Player B")
  * @param playable the houses that can be sown from now; empty while a move is shown or the game is over.
  * @param sideNames what the plaques say, South's then North's ("You", "Computer").
  * @param countsHouses Nam-Nam: the plaques also say how many houses each side holds.
+ * @param bottomSide the player nearest you: South unless you play North on your own phone (a game on two phones).
  */
 @Composable
 fun BoardView(
@@ -79,6 +80,7 @@ fun BoardView(
     modifier: Modifier = Modifier,
     sideNames: List<String> = passAndPlayNames,
     countsHouses: Boolean = false,
+    bottomSide: Player = Player.South,
 ) {
     val measurer = rememberTextMeasurer()
     val scope = rememberCoroutineScope()
@@ -110,8 +112,8 @@ fun BoardView(
     ) {
         val density = LocalDensity.current
         val resources = LocalResources.current
-        val layout = remember(constraints.maxWidth, constraints.maxHeight) {
-            BoardLayout(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        val layout = remember(constraints.maxWidth, constraints.maxHeight, bottomSide) {
+            BoardLayout(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), bottomSide)
         }
         // Scaled and baked once for this size of board, as iOS bakes its slab.
         val sprites = remember(layout, resources) { BoardSprites.make(resources, layout, density.density) }

@@ -38,10 +38,18 @@ BOARD = ["wood", "pit", "trough", "ringGold", "ringRed", "railGold", "railRed", 
 # The carved icons the iOS Home screen puts on its planks and tiles (`Image("wood-…")`): shown at
 # 30 points there, so 192 pixels is plenty on any screen.
 ICONS = ["play", "plus", "people", "knot", "map", "book", "more", "info", "gear", "star"]
+CHAPTERS = ["accra", "bonwire", "bosomtwe", "capecoast", "kumasi", "tamale", "techiman", "volta"]
+PICTURES = ["ground", "heroTable", "hero", "splashMap"]
 
 EXPORTS: list[tuple[str, str, int | None, str | None]] = (
     [(name, "drawable-nodpi", None, None) for name in BOARD]
     + [(f"wood-{name}", "drawable-nodpi", 192, None) for name in ICONS]
+    # The Journey's chapter medallions (84 points on iOS) and their small marks (30 points).
+    + [(f"chapter-{name}", "drawable-nodpi", 336, None) for name in CHAPTERS]
+    + [(f"chapter-{name}", "drawable-nodpi", 120, None) for name in ["done", "locked"]]
+    # Whole-screen pictures: the ground behind Home, the table at its head, the heritage page's
+    # board and the splash map. A phone's long side is plenty.
+    + [(name, "drawable-nodpi", 1600, None) for name in PICTURES]
     # The adaptive launcher icon's picture: 108 dp at the densest screen is 432 pixels.
     + [("AppIcon", "drawable-nodpi", 432, "ic_launcher_art")]
 )
