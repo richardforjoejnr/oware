@@ -64,6 +64,14 @@ jobs:
       - name: Tests before anything is uploaded
         if: ${{ inputs.promote_to == '' }}
         run: ./gradlew :engines:oware-engine:test :kits:match-kit:test :apps:lelu-oware:testDebugUnitTest --console=plain
+      - name: Google Play readiness, with the bundle about to be uploaded
+        if: ${{ inputs.promote_to == '' }}
+        run: |
+          ./gradlew :apps:lelu-oware:bundleRelease --console=plain
+          python3 ../scripts/play_readiness.py lelu-oware --bundle apps/lelu-oware/build/outputs/bundle/release/lelu-oware-release.aab
+      - name: Going public needs the store's pictures and the privacy policy for Android
+        if: ${{ inputs.promote_to == 'production' }}
+        run: python3 ../scripts/play_readiness.py lelu-oware --public
       - name: Upload a new build to internal testing
         if: ${{ inputs.promote_to == '' }}
         run: bundle exec fastlane internal

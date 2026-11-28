@@ -1,0 +1,38 @@
+name: Google Play readiness
+
+# The twin of the App Store readiness check: scripts/play_readiness.py on every change to the
+# Android app, its store text, the privacy page or the check itself. Pure Python on Linux, seconds.
+# It catches what gets a build refused: an old target version, an unexplained permission, test
+# switches that work in a release, unencrypted addresses, store text that is too long. The Google
+# Play workflow runs it again on the built bundle before anything is uploaded.
+on:
+  pull_request:
+    paths:
+      - android/**
+      - docs/lelu-oware/privacy.md
+      - scripts/play_readiness.py
+      - scripts/test_play_readiness.py
+      - .github/workflows/play-readiness.yml
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - docs/lelu-oware/privacy.md
+      - scripts/play_readiness.py
+      - scripts/test_play_readiness.py
+      - .github/workflows/play-readiness.yml
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    name: Lelu Oware / Google Play readiness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The check's own tests
+        working-directory: scripts
+        run: python3 -m unittest test_play_readiness
+      - name: Target version, permissions, release switches, addresses, privacy policy, store text
+        run: python3 scripts/play_readiness.py lelu-oware

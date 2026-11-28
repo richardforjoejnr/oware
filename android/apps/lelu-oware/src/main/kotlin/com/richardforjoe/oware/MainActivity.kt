@@ -80,7 +80,10 @@ class LaunchOptions(intent: Intent?) {
     private fun number(name: String): Int? = extras?.let { @Suppress("DEPRECATION") it.get(name) }?.toString()?.toIntOrNull()
     val relayURL: String? = if (BuildConfig.DEBUG) extras?.getString("relayURL") else null
     val onlineDemo: Boolean = BuildConfig.DEBUG && flag("onlineDemo")
-    val demoScript = DemoPlayer.Script(resignAfter = number("demoResignAfter"), dropAfter = number("demoDropAfter"))
+    val demoScript = DemoPlayer.Script(
+        resignAfter = if (BuildConfig.DEBUG) number("demoResignAfter") else null,
+        dropAfter = if (BuildConfig.DEBUG) number("demoDropAfter") else null,
+    )
 }
 
 class MainActivity : ComponentActivity() {
