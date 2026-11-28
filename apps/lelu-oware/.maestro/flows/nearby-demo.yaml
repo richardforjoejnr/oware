@@ -1,6 +1,9 @@
 # Nearby play against the demo player: start a game, Ama comes, both Ready, play until she resigns, rematch.
-# Run locally:  make e2e   (or: maestro test .maestro)
+# iPhone only (tag `ios`): nearby play is not on Android. Its online twin, which Android has, is
+# online-demo.yaml.
 appId: com.richardforjoe.oware
+tags:
+  - ios
 ---
 - launchApp:
     clearState: true

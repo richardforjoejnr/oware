@@ -1,0 +1,17 @@
+# Maestro workspace config for the Android app (android/apps/lelu-oware): the same flows folder
+# as the iPhone app's config.yaml, less the flows that are for the iPhone only.
+#
+#   ./run-android.sh release    every flow a release build can run (not tagged debug-build)
+#   ./run-android.sh debug      the flows that need a debug build (tagged debug-build)
+#
+# What the tags mean is in config.yaml. Parts of flows live in ../subflows, outside this list.
+#
+# On Android Maestro finds a control by the same identifier as on iOS (the Compose testTag, as a
+# resource id). It can read what is written on a control and its content description, whether it
+# is enabled, selected or checked, but not a house's seeds ("4 seeds" is the state description,
+# which Maestro and UiAutomator do not see). So the Android flows check positions by what the
+# game then allows: the turn line, Undo, "Empty house".
+flows:
+  - "flows/**"
+excludeTags:
+  - ios

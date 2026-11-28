@@ -11,6 +11,9 @@ on:
       - android/**
       - shared/vectors/room-v2/**
       - shared/vectors/relay-v1/**
+      # The end-to-end tests the Android app shares with the iPhone app (the emulator job).
+      - apps/lelu-oware/.maestro/**
+      - apps/lelu-oware/e2e/**
       - .github/workflows/android-ci.yml
   push:
     branches: [main]
@@ -18,6 +21,9 @@ on:
       - android/**
       - shared/vectors/room-v2/**
       - shared/vectors/relay-v1/**
+      # The end-to-end tests the Android app shares with the iPhone app (the emulator job).
+      - apps/lelu-oware/.maestro/**
+      - apps/lelu-oware/e2e/**
       - .github/workflows/android-ci.yml
   # Actions ▸ Android CI ▸ Run workflow: a build for friends from any branch.
   workflow_dispatch:
@@ -110,19 +116,34 @@ jobs:
           path: |
             android/apps/*/build/reports
 
-  # The same Maestro smoke flow the iPhone app passes, unchanged, on an emulator.
+  # The whole app on an emulator (docs/ANDROID.md ▸ Tests for the Android app ▸ Whole app), with
+  # the end-to-end tests it shares with the iPhone app:
+  #   - the Maestro flows in apps/lelu-oware/.maestro (config-android.yaml): the smoke flow the
+  #     iPhone app passes, unchanged, and the flows for the rest of the app, on the release build;
+  #   - how long the release build takes to open (the twin of the iOS LaunchTimeUITests);
+  #   - the Appium specs in apps/lelu-oware/e2e, on the release build;
+  #   - the online demo flow, on a debug build (a release build has no demo player).
+  # One emulator for all of it: apps/lelu-oware/e2e/run-android-emulator.sh runs every part even
+  # when one fails. A flow or spec file that fails is run once more before it counts.
+  # About 25 minutes: 6 to build the two APKs and install the tools, 3 for the emulator to start,
+  # 10 for the release flows, 3 for Appium, 2 for the debug flow.
   oware-smoke:
-    name: Lelu Oware smoke flow on an emulator
+    name: Lelu Oware on an emulator (Maestro flows, Appium specs)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build the APK
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/lelu-oware/e2e/package-lock.json
+      - name: Build the release and debug APKs
         working-directory: android
-        run: ./gradlew :apps:lelu-oware:assembleRelease --console=plain
+        run: ./gradlew :apps:lelu-oware:assembleRelease :apps:lelu-oware:assembleDebug --console=plain
       - name: Make room for the emulator's disk
         run: |
           # The runner image carries toolchains this job never uses; the emulator needs about 8 GB free.
@@ -139,8 +160,17 @@ jobs:
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Smoke flow
+      - name: Install Appium, its Android driver and WebdriverIO
+        working-directory: apps/lelu-oware/e2e
+        # npm ci is not used, as in e2e.yml: the lock file's optional binaries are not reconciled by npm.
+        run: |
+          npm install --no-audit --no-fund
+          npx appium driver list --installed
+      - name: Maestro flows and Appium specs
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
         with:
           api-level: 36
           target: google_apis
@@ -148,6 +178,15 @@ jobs:
           profile: pixel_9
           emulator-boot-timeout: 300
           disable-animations: true
-          script: |
-            adb install android/apps/lelu-oware/build/outputs/apk/release/lelu-oware-release.apk
-            maestro test apps/lelu-oware/.maestro/flows/smoke.yaml || maestro test apps/lelu-oware/.maestro/flows/smoke.yaml
+          script: apps/lelu-oware/e2e/run-android-emulator.sh
+      - name: Reports, logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-emulator-reports
+          path: |
+            apps/lelu-oware/.maestro/report-android-*.xml
+            ~/.maestro/tests/**
+            apps/lelu-oware/e2e/junit-*.xml
+            apps/lelu-oware/e2e/logs/**
+          if-no-files-found: ignore

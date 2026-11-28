@@ -1,0 +1,104 @@
+# Turning the phone in the middle of a game: the game is the same one, every house and both
+# stores are there on its side, a move can be played sideways, and it is still there upright.
+# Home on its side too. Screenshots of each are kept with the run.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there).
+appId: com.richardforjoe.oware
+tags:
+  - android
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-pass-play"
+- tapOn:
+    id: "btn-pass-play"
+- tapOn:
+    id: "house-A1"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "B to move"
+    timeout: 8000
+
+# On its side.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "B to move"
+    timeout: 8000
+- assertVisible:
+    id: "house-A1"
+- assertVisible:
+    id: "house-A6"
+- assertVisible:
+    id: "house-B1"
+- assertVisible:
+    id: "house-B6"
+- assertVisible:
+    id: "store-A"
+- assertVisible:
+    id: "store-B"
+- assertVisible:
+    id: "btn-undo"
+    enabled: true
+- takeScreenshot: board-landscape
+# A1 is still the house that was sown.
+- tapOn:
+    id: "house-B1"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "A to move"
+    timeout: 8000
+- tapOn:
+    id: "house-A1"
+- assertVisible:
+    id: "hint"
+    text: "Empty house"
+
+# Upright again.
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "A to move"
+    timeout: 8000
+- assertVisible:
+    id: "house-A1"
+- assertVisible:
+    id: "house-B6"
+- tapOn:
+    id: "btn-undo"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "B to move"
+    timeout: 8000
+
+# Home on its side: the title, and the menu down to More by scrolling.
+- tapOn:
+    id: "btn-home"
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible:
+    id: "home-title"
+- takeScreenshot: menu-landscape
+- scrollUntilVisible:
+    element:
+      id: "btn-continue"
+- scrollUntilVisible:
+    element:
+      id: "btn-more"
+- setOrientation: PORTRAIT
+- assertVisible:
+    id: "btn-continue"

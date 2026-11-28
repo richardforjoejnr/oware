@@ -1,3 +1,15 @@
 # Maestro workspace config — https://docs.maestro.dev
+#
+# This is the iPhone app's workspace: `make e2e` and e2e.yml run `maestro test .maestro`.
+# The Android app has its own, config-android.yaml (run-android.sh), over the same flows folder.
+#
+# A flow says in a comment at its top where it runs, and in `tags`:
+#   (no tag)      both apps: the same file, unchanged
+#   ios           the iPhone app only (nearby play is not on Android)
+#   android       seen to pass on Android only so far; left out here until it has been run
+#                 against the iPhone app (then take the tag off, and it runs on both)
+#   debug-build   needs a debug build of the Android app (the demo player)
 flows:
   - "flows/**"
+excludeTags:
+  - android

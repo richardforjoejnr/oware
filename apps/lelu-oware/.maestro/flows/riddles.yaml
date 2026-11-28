@@ -1,0 +1,136 @@
+# Ananse's riddles. First one riddle whose answer is known: a wrong house is shown and says so,
+# Reset puts the riddle back, the right house is praised and the riddle is listed as solved.
+# Then today's riddle, whichever it is: houses are tried one by one, each wrong one reset, until
+# it is solved; Home then says so.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there).
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- assertVisible: "one a day"
+- tapOn:
+    id: "btn-puzzles"
+- assertVisible:
+    id: "puzzles-title"
+- assertVisible: "0 of .*"
+
+# Capture in one, number 1 (shared riddle captureInOne-1): the answer is A5; A1 is wrong.
+- scrollUntilVisible:
+    element:
+      id: "puzzle-captureInOne-1"
+- tapOn:
+    id: "puzzle-captureInOne-1"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Find the move that captures the most seeds."
+- assertVisible:
+    id: "puzzle-goal"
+    text: "Goal: 6 seeds"
+- assertNotVisible:
+    id: "btn-retry"
+- tapOn:
+    id: "house-A1"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Not that one. Try again."
+- tapOn:
+    id: "btn-retry"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Find the move that captures the most seeds."
+- assertNotVisible:
+    id: "btn-retry"
+- tapOn:
+    id: "house-A5"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Ayekoo — well done"
+- assertNotVisible:
+    id: "puzzle-goal"
+- assertVisible:
+    id: "btn-next-puzzle"
+- tapOn:
+    id: "btn-all-puzzles"
+- assertVisible:
+    id: "puzzles-title"
+- scrollUntilVisible:
+    element: "Capture in one .*, solved"
+- assertVisible: "1 of .*"
+
+# Today's riddle.
+- scrollUntilVisible:
+    element:
+      id: "btn-daily"
+    direction: UP
+- tapOn:
+    id: "btn-daily"
+- assertVisible:
+    id: "puzzle-goal"
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: A1
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: A2
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: A3
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: A4
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: A5
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: A6
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: B1
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: B2
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: B3
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: B4
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: B5
+- runFlow:
+    file: ../subflows/try-house.yaml
+    env:
+      HOUSE: B6
+- assertVisible:
+    id: "turn-indicator"
+    text: "Ayekoo — well done"
+- tapOn:
+    id: "btn-all-puzzles"
+- assertVisible:
+    id: "btn-daily"
+- assertVisible: "solved"
+- tapOn:
+    id: "btn-back"
+- assertVisible:
+    id: "home-title"
+- assertVisible: "today's solved"

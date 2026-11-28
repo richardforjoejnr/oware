@@ -1,0 +1,92 @@
+# The five-minute lesson (Abapa), walked from its first step to Play: each step's house, what
+# happened, Next; a wrong house is refused with a hint; Play starts a game against the gentlest
+# level.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there). (On the iPhone the step number is the
+# turn line and the step's words open in a card; on Android the title above the board names the
+# step and the words are under the board in full.)
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- tapOn:
+    id: "btn-learn"
+# 1. Akwaaba: nothing to play.
+- assertVisible: "Step 1 of 7 · Akwaaba"
+- assertVisible:
+    id: "lesson-prompt"
+    text: "Welcome.*"
+- tapOn:
+    id: "btn-next-step"
+# 2. Sowing: A3. Another house is refused, and the lesson says which to tap.
+- assertVisible: "Step 2 of 7 · Sowing"
+- assertNotVisible:
+    id: "btn-next-step"
+- tapOn:
+    id: "house-A1"
+- assertVisible:
+    id: "hint"
+    text: "That's A1. Tap the glowing house, A3"
+- tapOn:
+    id: "house-A3"
+- assertVisible:
+    id: "tutorial-after"
+    text: "Its four seeds went into A4, A5, A6 and B1.*"
+- tapOn:
+    id: "btn-next-step"
+# 3. Capturing: A6.
+- assertVisible: "Step 3 of 7 · Capturing"
+- tapOn:
+    id: "house-A6"
+- assertVisible:
+    id: "tutorial-after"
+    text: "B1 became 3.*"
+- tapOn:
+    id: "btn-next-step"
+# 4. Chains: A6.
+- assertVisible: "Step 4 of 7 · Chains"
+- tapOn:
+    id: "house-A6"
+- assertVisible:
+    id: "tutorial-after"
+    text: "Ten seeds in one move.*"
+- tapOn:
+    id: "btn-next-step"
+# 5. Not everything: A6.
+- assertVisible: "Step 5 of 7 · Not everything"
+- tapOn:
+    id: "house-A6"
+- assertVisible:
+    id: "tutorial-after"
+    text: "The seeds stayed.*"
+- tapOn:
+    id: "btn-next-step"
+# 6. Feeding: A6.
+- assertVisible: "Step 6 of 7 · Feeding"
+- tapOn:
+    id: "house-A6"
+- assertVisible:
+    id: "tutorial-after"
+    text: "Oware is generous by rule.*"
+- tapOn:
+    id: "btn-next-step"
+# 7. Winning: nothing to play, and Play in place of Next.
+- assertVisible: "Step 7 of 7 · Winning"
+- assertNotVisible:
+    id: "btn-next-step"
+- tapOn:
+    id: "btn-tutorial-play"
+# A first game, against the gentlest level.
+- assertVisible:
+    id: "turn-indicator"
+    text: "Your move"
+- assertVisible: ".*vs Novice.*"
+- assertVisible:
+    id: "btn-undo"
+    enabled: false
