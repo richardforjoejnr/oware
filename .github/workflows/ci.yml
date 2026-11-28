@@ -1,6 +1,6 @@
 name: CI
 
-# Lelu Oware's CI (apps/lelu-oware, packages/OwareEngine, packages/SupportKit, packages/MatchKit, shared/vectors). The name stays "CI":
+# Lelu Oware's CI (apps/lelu-oware, packages/OwareEngine, packages/SupportKit, packages/MatchKit, the wire examples in shared/vectors). The name stays "CI":
 # the Site workflow (pages.yml) triggers on it and scripts/build-reports.py downloads its
 # `TestResults` artifact by that name.
 #
@@ -10,6 +10,8 @@ name: CI
 #
 # What runs this workflow: changes to Lelu Oware's app, its packages, its docs, the scripts its jobs
 # use (listed one by one, not scripts/**, so e.g. scripts/new-app.sh does not build Oware), the
+# wire examples its tests read (room-v2 and relay-v1 only: rules vectors for the Android port are
+# tested on Linux and must not start the macOS jobs, docs/ANDROID.md §5.7), the
 # Gemfile, this file, or the shared templates it calls (a template change runs every app that
 # calls it, which is intended: it affects them all). Lelu Ludo has ludo-ci.yml, the website's
 # infrastructure site-ci.yml.
@@ -20,7 +22,8 @@ on:
       - packages/OwareEngine/**
       - packages/SupportKit/**
       - packages/MatchKit/**
-      - shared/vectors/**
+      - shared/vectors/room-v2/**
+      - shared/vectors/relay-v1/**
       - docs/lelu-oware/**
       - scripts/release_readiness.py
       - .github/workflows/reusable-app-readiness.yml
@@ -43,7 +46,8 @@ on:
       - packages/OwareEngine/**
       - packages/SupportKit/**
       - packages/MatchKit/**
-      - shared/vectors/**
+      - shared/vectors/room-v2/**
+      - shared/vectors/relay-v1/**
       - docs/lelu-oware/**
       - scripts/release_readiness.py
       - .github/workflows/reusable-app-readiness.yml

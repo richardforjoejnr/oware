@@ -2,15 +2,15 @@
 
 Lelu Oware is the first of the two apps to go to Android. The plan shared with Lelu Ludo is
 [docs/ANDROID.md](../../../docs/ANDROID.md): what is shared, what Android cannot do the same way,
-costs and the order of work. This file covers what is specific to Oware. Planned 2026-11-15;
-nothing is built yet.
+costs and the order of work. This file covers what is specific to Oware. Planned 2026-11-15,
+brought up to date 2026-11-28; nothing is built yet.
 
 ## What ports, part by part
 
 | iOS | Android | Notes |
 |---|---|---|
 | `packages/OwareEngine` (`GameState`, `RuleSet`, `Move`, `OwareMatch`, `Fingerprint`) | `android/engines/oware-engine`, Kotlin, same names | Must pass `shared/vectors/oware`. The fingerprint is FNV-1a over a fixed text, so it ports exactly. |
-| `OwareAI` (`Search`, `Evaluation`, `Difficulty`, `SeededGenerator`) | Same module | SplitMix64 gives the same numbers in Kotlin with `ULong`. Compared at fixed depth, not by time. |
+| `OwareAI` (`Search`, `Evaluation`, `Difficulty`, `SeededGenerator`) | Same module | SplitMix64 gives the same numbers in Kotlin with `ULong`. The search is compared at a fixed depth with no clock. A level's random slips are not compared: they use Swift's own `Double.random` and `randomElement` (shared plan §5.1). |
 | `puzzles.json`, `puzzles-namnam.json` | The same files, copied by the asset script | Still made by `oware puzzles` on the Swift side: one source. |
 | `BoardLayout.swift` | Ported as it is | It is arithmetic on a rectangle. Its tests port with it. |
 | `BoardScene.swift` (SpriteKit) | A Compose `Canvas` and one animation clock | The largest piece of new work. Same sprites: wood, trough, pit, seeds 1–8, rims, rings, plaques, Kente line. |
@@ -19,9 +19,11 @@ nothing is built yet.
 | `Haptics.swift` | One small class | See the shared plan §7.4. |
 | `Analytics.swift`, `PlayerEvents.swift` | Same event names and parameters | So the TelemetryDeck dashboard reads both platforms together. |
 | `RiddleReminder.swift` | Notification permission and a scheduled job | Same rule: 9 am, skips a day already done. |
-| `GameCenter.swift` | Not ported | Off on iOS too today. |
+| `GameCenter.swift` | Not ported | No longer wanted on iOS either. |
 | `OwareTipJar`, SupportKit | Not in the first version | *Rate Lelu Oware* opens the Play listing. |
-| `NearbyLobby`, `RemoteGame`, `NearbyView` | Not ported | Decided 2026-11-15: no nearby play on Android. Playing with a friend comes with online play, which reuses the lobby screens. |
+| `MatchKit`, `MatchKitOnline` (`Room`, `RoomMessage`, relay messages, `OnlineTransport`) | `android/kits/match-kit`, Kotlin, same names | Step 9a. Must read and write every example in `shared/vectors/room-v2` and `relay-v1`. Not `MatchKitNearby` or `Framer`. |
+| `NearbyLobby`, `RemoteGame`, `NearbyView`, `OnlineNetwork`, `OnlineSave`, `OnlineHealth`, `PlayerIdentity`, `RecentPlayers` | Ported for online play only | Step 9b. About 3,400 lines on iOS, part of it nearby-only. No *Games nearby*, no Wi-Fi help. The player's secret goes in the Android Keystore. |
+| `Invitations` (being asked to play again) | Later | Step 9c: the relay notifies through Apple's push service only today. |
 
 ## Identifiers the tests rely on
 
@@ -64,7 +66,10 @@ class, as on iOS.
 6. TalkBack: start a game, play a house, hear the turn change.
 7. Rotate during a sow: the move finishes and the board is right.
 8. Leave the app mid-game, return an hour later: the game is there.
+9. From step 9: a game against an iPhone on another network; Wi-Fi to mobile data in the middle;
+   close the app and come back to the Rejoin card.
 
 ## Still to decide
 
-In the shared plan §9. Nothing is open for Oware in particular.
+In the shared plan §9: friends' phones, whether the public release waits for online play, and
+being asked to play again on Android.
