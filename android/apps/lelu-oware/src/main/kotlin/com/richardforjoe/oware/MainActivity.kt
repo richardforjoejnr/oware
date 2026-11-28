@@ -2,7 +2,9 @@ package com.richardforjoe.oware
 
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -20,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.RuleSet
+import com.richardforjoe.oware.game.AppSettings
 import com.richardforjoe.oware.game.GameMode
 import com.richardforjoe.oware.game.GameSession
 import com.richardforjoe.oware.game.SavedGame
@@ -27,6 +30,7 @@ import kotlin.random.Random
 import com.richardforjoe.oware.game.GameStore
 import com.richardforjoe.oware.ui.GameScreen
 import com.richardforjoe.oware.ui.HomeScreen
+import com.richardforjoe.oware.ui.SettingsScreen
 
 /**
  * Options a test passes when it starts the app, the same names as on iOS: `fastAnimations`
@@ -58,46 +62,48 @@ class MainActivity : ComponentActivity() {
         val options = LaunchOptions(intent)
         val store = GameStore(filesDir)
         // Only on a fresh start: turning the phone must not wipe the game again.
-        if (savedInstanceState == null) {
-            if (options.resetState) store.reset()
-            options.variant?.let { store.variant = it }
+        if (savedInstanceState == null && options.resetState) {
+            store.reset()
+            AppSettings(filesDir).reset()
         }
+        val settings = AppSettings(filesDir, testMode = options.fastAnimations, variantOverride = options.variant)
+        // "Remove animations" in the phone's own settings: moves are then shown at once.
+        val animationsRemoved = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
         setContent {
-            var variant by remember { mutableStateOf(store.variant) }
             var inGame by rememberSaveable { mutableStateOf(false) }
+            var inSettings by rememberSaveable { mutableStateOf(false) }
             // The game is saved after every move, so after the phone is turned, or the app is
             // closed and opened, it is read back as it was.
-            var difficulty by remember { mutableStateOf(store.difficulty) }
             var session by remember { mutableStateOf(store.load()?.let { GameSession(it, store::save) }) }
+            val version = "Test build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
             // Test tags become resource ids, which is how Maestro and Appium find things on Android.
             Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                 val current = session
                 if (inGame && current != null) {
-                    GameScreen(current, options.fastAnimations, onHome = { inGame = false })
+                    GameScreen(current, settings, onHome = { inGame = false })
+                } else if (inSettings) {
+                    SettingsScreen(
+                        settings, animationsRemoved, version,
+                        onLink = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
+                        onClose = { inSettings = false },
+                    )
                 } else {
                     fun start(mode: GameMode) {
-                        val rules = if (variant == RuleSet.Variant.NamNam) RuleSet.namNam else RuleSet.abapa
-                        session = GameSession(SavedGame(OwareMatch(rules = rules), mode, Random.nextLong().toULong()), store::save).also { store.save(it.saved) }
+                        session = GameSession(SavedGame(OwareMatch(rules = settings.rules), mode, Random.nextLong().toULong()), store::save).also { store.save(it.saved) }
                         inGame = true
                     }
                     HomeScreen(
-                        variant = variant,
-                        difficulty = difficulty,
+                        variant = settings.variant,
+                        difficulty = settings.difficulty,
                         continueTitle = current?.takeIf { !it.state.isOver }?.mode?.title,
-                        versionLine = "Test build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        versionLine = version,
                         onContinue = { inGame = true },
-                        onPlayComputer = { start(GameMode.VersusAI(difficulty)) },
+                        onPlayComputer = { start(GameMode.VersusAI(settings.difficulty)) },
                         onPassPlay = { start(GameMode.PassAndPlay) },
-                        onVariant = {
-                            variant = it
-                            store.variant = it
-                        },
-                        onDifficulty = {
-                            difficulty = it
-                            store.difficulty = it
-                        },
+                        onSettings = { inSettings = true },
+                        onDifficulty = settings::chooseDifficulty,
                     )
                 }
             }

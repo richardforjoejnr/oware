@@ -47,6 +47,7 @@ import com.richardforjoe.oware.board.BoardView
 import com.richardforjoe.oware.board.sideColor
 import com.richardforjoe.oware.engine.Player
 import com.richardforjoe.oware.engine.RuleSet
+import com.richardforjoe.oware.game.AppSettings
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
 import com.richardforjoe.oware.game.GameSession
@@ -105,7 +106,10 @@ private fun PlayerStrip(player: Player, name: String, toMove: Boolean, modifier:
  * as the iOS `GameView`. Back and the Home chip both leave for Home; the game is already saved.
  */
 @Composable
-fun GameScreen(session: GameSession, fastAnimations: Boolean, onHome: () -> Unit) {
+fun GameScreen(session: GameSession, settings: AppSettings, onHome: () -> Unit) {
+    val fastAnimations = settings.instantMoves
+    // A faster setting shortens each step; the design's 140 ms is Normal.
+    val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
     BackHandler(onBack = onHome)
 
     // What the board shows: the position, or the steps of the move just played, one at a time.
@@ -118,7 +122,7 @@ fun GameScreen(session: GameSession, fastAnimations: Boolean, onHome: () -> Unit
             busy = true
             for (step in BoardSteps.of(shown, result)) {
                 picture = step
-                delay(SOW_STEP_MS)
+                delay(stepMs)
             }
         }
         picture = BoardPicture.of(session.state)

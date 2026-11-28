@@ -116,7 +116,7 @@ fun HomeScreen(
     onContinue: () -> Unit,
     onPlayComputer: () -> Unit,
     onPassPlay: () -> Unit,
-    onVariant: (RuleSet.Variant) -> Unit,
+    onSettings: () -> Unit,
     onDifficulty: (Difficulty) -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
@@ -177,17 +177,10 @@ fun HomeScreen(
                 }
             }
 
-            WoodPlank("More", if (more) "show less" else "two players, the rules", TestTags.MORE) { more = !more }
+            WoodPlank("More", if (more) "show less" else "two players, settings", TestTags.MORE) { more = !more }
             if (more) {
                 WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, onClick = onPassPlay)
-                WoodPlank(
-                    "Abapa", "the tournament game: capture twos and threes, first to 25", TestTags.RULES_ABAPA,
-                    selected = variant == RuleSet.Variant.Abapa,
-                ) { onVariant(RuleSet.Variant.Abapa) }
-                WoodPlank(
-                    "Nam-Nam", "the roaming game: sow on from where you land, capture fours, win houses", TestTags.RULES_NAM_NAM,
-                    selected = variant == RuleSet.Variant.NamNam,
-                ) { onVariant(RuleSet.Variant.NamNam) }
+                WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, onClick = onSettings)
             }
             Spacer(Modifier.height(20.dp))
             BasicText(versionLine, style = Theme.caption().copy(textAlign = TextAlign.Center))

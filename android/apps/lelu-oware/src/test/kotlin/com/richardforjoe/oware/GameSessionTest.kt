@@ -4,6 +4,7 @@ import com.richardforjoe.oware.engine.GameState
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.Player
 import com.richardforjoe.oware.engine.RuleSet
+import com.richardforjoe.oware.game.AppSettings
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
 import com.richardforjoe.oware.ai.Difficulty
@@ -204,20 +205,57 @@ class GameSessionTest {
     }
 
     @Test
-    fun `the chosen rules are remembered, Abapa until one is chosen, and reset forgets everything`() {
+    fun `the player's choices start as on iOS, are remembered, and reset forgets them`() {
         val dir = folder()
-        val store = GameStore(dir)
-        assertEquals(RuleSet.Variant.Abapa, store.variant)
-        store.variant = RuleSet.Variant.NamNam
-        assertEquals(RuleSet.Variant.NamNam, GameStore(dir).variant)
-        File(dir, "rules.txt").writeText("something else")
-        assertEquals(RuleSet.Variant.Abapa, store.variant)
-        store.save(SavedGame(OwareMatch(rules = RuleSet.abapa)))
-        store.difficulty = Difficulty.Strong
-        store.reset()
-        assertNull(store.load())
-        assertEquals(RuleSet.Variant.Abapa, store.variant)
-        assertEquals(Difficulty.Beginner, store.difficulty, "Novice until a level is chosen")
+        val settings = AppSettings(dir)
+        assertEquals(RuleSet.Variant.NamNam, settings.variant, "Nam-Nam to begin with, as on iOS")
+        assertEquals(Difficulty.Beginner, settings.difficulty, "Novice until a level is chosen")
+        assertEquals(AppSettings.AnimationSpeed.Normal, settings.animationSpeed)
+        assertTrue(settings.soundEnabled && settings.hapticsEnabled)
+        assertFalse(settings.showHouseLabels)
+        assertTrue(settings.labelsHouses(required = true))
+
+        settings.chooseVariant(RuleSet.Variant.Abapa)
+        settings.chooseDifficulty(Difficulty.Master)
+        settings.chooseAnimationSpeed(AppSettings.AnimationSpeed.Fast)
+        settings.chooseSound(false)
+        settings.chooseHaptics(false)
+        settings.chooseHouseLabels(true)
+        val again = AppSettings(dir)
+        assertEquals(RuleSet.Variant.Abapa, again.variant)
+        assertEquals(RuleSet.abapa, again.rules)
+        assertEquals(Difficulty.Strong, again.difficulty, "an in-between level is kept as the one the picker shows")
+        assertEquals(1.6, again.effectiveSpeed)
+        assertFalse(again.effectiveSound || again.effectiveHaptics)
+        assertTrue(again.showHouseLabels)
+
+        again.reset()
+        assertEquals(RuleSet.Variant.NamNam, AppSettings(dir).variant)
+    }
+
+    @Test
+    fun `a test run shows moves at once and is silent, whatever is saved, and can ask for its rules`() {
+        val dir = folder()
+        AppSettings(dir).chooseAnimationSpeed(AppSettings.AnimationSpeed.Slow)
+        val test = AppSettings(dir, testMode = true, variantOverride = RuleSet.Variant.Abapa)
+        assertTrue(test.instantMoves)
+        assertFalse(test.effectiveSound || test.effectiveHaptics)
+        assertEquals(RuleSet.Variant.Abapa, test.variant)
+        assertFalse(AppSettings(dir).instantMoves)
+        assertEquals(RuleSet.Variant.NamNam, AppSettings(dir).variant, "the override is not saved")
+    }
+
+    @Test
+    fun `a damaged settings file is treated as no file`() {
+        val dir = folder()
+        for (text in listOf("", "{", "[]", """{"animationSpeed":"quick","soundEnabled":"yes","rulesVariant":"chess","preferredDifficulty":42}""")) {
+            File(dir, "settings.json").writeText(text)
+            val settings = AppSettings(dir)
+            assertEquals(AppSettings.AnimationSpeed.Normal, settings.animationSpeed, text)
+            assertTrue(settings.soundEnabled, text)
+            assertEquals(RuleSet.Variant.NamNam, settings.variant, text)
+            assertEquals(Difficulty.Beginner, settings.difficulty, text)
+        }
     }
 
     // endregion

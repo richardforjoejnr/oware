@@ -4,7 +4,6 @@ import com.richardforjoe.oware.ai.Difficulty
 import com.richardforjoe.oware.ai.Personality
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.Player
-import com.richardforjoe.oware.engine.RuleSet
 import java.io.File
 import java.io.IOException
 import kotlinx.serialization.SerializationException
@@ -16,14 +15,12 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
- * The game in progress and the player's choices (rules, level), kept as small files in the app's
- * own folder. A file that cannot be read (damaged, or written by a newer version) is treated as
+ * The game in progress, kept as a small file in the app's own folder (the player's choices are
+ * in `AppSettings`). A file that cannot be read (damaged, or written by a newer version) is treated as
  * no file: the app opens on Home instead of failing.
  */
 class GameStore(private val folder: File) {
     private val gameFile get() = File(folder, "game.json")
-    private val rulesFile get() = File(folder, "rules.txt")
-    private val levelFile get() = File(folder, "level.txt")
 
     /**
      * Written as `{"mode": …, "match": …}`. The match is the same JSON a phone sends another
@@ -82,20 +79,9 @@ class GameStore(private val folder: File) {
         gameFile.delete()
     }
 
-    var variant: RuleSet.Variant
-        get() = read(rulesFile)?.trim()?.let { RuleSet.Variant.fromRawValue(it) } ?: RuleSet.Variant.Abapa
-        set(value) = write(rulesFile, value.rawValue)
-
-    /** The level chosen on Home. Novice until one is chosen, as on iOS. */
-    var difficulty: Difficulty
-        get() = read(levelFile)?.trim()?.toIntOrNull()?.let { Difficulty.fromRawValue(it) }?.menuLevel ?: Difficulty.Beginner
-        set(value) = write(levelFile, value.rawValue.toString())
-
     /** Everything this app has saved (`resetState`, for tests). */
     fun reset() {
         gameFile.delete()
-        rulesFile.delete()
-        levelFile.delete()
     }
 
     private fun read(file: File): String? = try {
