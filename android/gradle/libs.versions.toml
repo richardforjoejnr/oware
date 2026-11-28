@@ -1,0 +1,10 @@
+# Every version in one file.
+[versions]
+kotlin = "2.4.21"
+serialization-json = "1.8.0"
+
+[libraries]
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization-json" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

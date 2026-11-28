@@ -33,6 +33,25 @@ The Android app uses the identifiers listed at the top of `e2e/helpers/board.ts`
 flows already pass (`fastAnimations`, `rules`), read from intent extras by one `LaunchOptions`
 class, as on iOS.
 
+## Swift tests and their Kotlin twins
+
+Every Swift test file has a Kotlin test that matches it, or a reason it has none. A step is not
+finished while a row it owns says *owed*. Kotlin tests are in
+`android/engines/oware-engine/src/test`.
+
+| Swift test (`packages/OwareEngine/Tests`) | Kotlin | State |
+|---|---|---|
+| `OwareVectorsTests/RulesVectorTests` | `RulesVectorTest`: positions, games and matches from `shared/vectors/oware` | Done (step 2). The `ai.json` half is step 3 |
+| `OwareEngineTests/FingerprintTests` | `RuleInvariantTest` (the pinned opening); every fingerprint in the vectors | Done |
+| `OwareAITests/FuzzTests` (random movers) | `RuleInvariantTest`: 400 random games under ten rule sets | Done; the computer-player movers join in step 3 |
+| `OwareEngineTests/OwareMatchTests` | `RulesVectorTest` (`matches.json`) and `RuleInvariantTest` (unreadable text, old matches, round trip) | Done for what the vectors hold; the Swift file's remaining cases are owed (step 2) |
+| `OwareEngineTests/GameStateTests`, `NamNamTests`, `NamNamRoundTests` | The rules they check are in `positions.json`, one named case for each | Hand-written twins owed (step 2) |
+| `OwareEngineTests/RuleInvariantTests` | Part in `RuleInvariantTest` | The rest owed (step 2) |
+| `OwareEngineTests/AbapaReferenceTests`, `NamNamReferenceTests` | None yet: a second, plain implementation played against the engine | Owed (step 2) |
+| `OwareEngineTests/CorruptSaveTests` | None: Android saves are its own format | With the saves, step 5 |
+| `OwareEngineTests/MovePreviewTests` | None: `MovePreview` and `GameRecord` are not ported yet | With the board, step 5 |
+| `OwareAITests/*` (search, levels, balance, puzzles, Nam-Nam) | None yet | Step 3 |
+
 ## The board on Android
 
 ```
