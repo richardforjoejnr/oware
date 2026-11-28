@@ -1,0 +1,12 @@
+# Part of a flow, not a flow of its own: taps house ${HOUSE} unless the game is over.
+# (Once the game-over card is up, a tap where a house was would land on Play again or Home.)
+appId: com.richardforjoe.oware
+---
+- runFlow:
+    when:
+      notVisible:
+        id: "game-over-title"
+    commands:
+      - tapOn:
+          id: "house-${HOUSE}"
+          retryTapIfNoChange: false

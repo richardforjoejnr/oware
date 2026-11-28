@@ -1,0 +1,24 @@
+# Part of a flow, not a flow of its own: in a riddle not yet solved, tries house ${HOUSE}.
+# A wrong answer says so and is put back with Reset; a house that cannot be played changes nothing.
+appId: com.richardforjoe.oware
+---
+- runFlow:
+    when:
+      visible:
+        id: "puzzle-goal"
+    commands:
+      - tapOn:
+          id: "house-${HOUSE}"
+          retryTapIfNoChange: false
+      - runFlow:
+          when:
+            visible:
+              id: "btn-retry"
+          commands:
+            - assertVisible:
+                id: "turn-indicator"
+                text: "Not that one. Try again."
+            - tapOn:
+                id: "btn-retry"
+            - assertNotVisible:
+                id: "btn-retry"

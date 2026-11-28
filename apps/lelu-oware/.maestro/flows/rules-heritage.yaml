@@ -1,0 +1,70 @@
+# Rules & heritage: the page leads with the rules the app is set to (Abapa here, then Nam-Nam
+# after a restart with the other rules), and the Heritage tab has the story of the game.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there). (The tabs are `heritage-tab-rules`
+# and `heritage-tab-heritage` here; the iPhone app's are `tab-rules` and `tab-heritage`.)
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- assertVisible: "Oware · Abapa rules · a game of Ghana"
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-heritage"
+- tapOn:
+    id: "btn-heritage"
+- assertVisible:
+    id: "heritage-tab-rules"
+    selected: true
+- assertVisible: "How to play"
+- assertVisible: "Abapa, the rules this app is set to. Change them in Settings."
+# The other rules follow, further down.
+- scrollUntilVisible:
+    element: "Nam-Nam"
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: "heritage-tab-heritage"
+    direction: UP
+- tapOn:
+    id: "heritage-tab-heritage"
+- assertVisible:
+    id: "heritage-tab-heritage"
+    selected: true
+- assertVisible: "Ɔware"
+- assertNotVisible: "How to play"
+- scrollUntilVisible:
+    element: "Akwaaba: welcome. Medaase: thank you. Ayekoo: well done. Nana: an elder, a title of respect."
+    timeout: 60000
+- back
+- assertVisible:
+    id: "home-title"
+
+# With Nam-Nam, the page leads with Nam-Nam.
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: namnam
+- assertVisible: "Oware · Nam-Nam rules · a game of Ghana"
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-heritage"
+- tapOn:
+    id: "btn-heritage"
+- assertVisible: "How to play"
+- assertVisible: "Nam-Nam, the rules this app is set to. Change them in Settings."
+- tapOn:
+    id: "btn-back"
+- assertVisible:
+    id: "home-title"

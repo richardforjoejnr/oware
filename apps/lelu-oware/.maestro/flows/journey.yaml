@@ -1,0 +1,94 @@
+# The Journey: the map with no stars yet, the first chapter open and the second locked, and the
+# first match started; Home then offers to go back to it. Then the match is resigned from the End
+# game flag: lost, no stars, and back to the map.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there).
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- assertVisible: "across Ghana"
+- tapOn:
+    id: "btn-journey"
+- assertVisible:
+    id: "journey-title"
+    text: "Journey"
+- assertVisible:
+    id: "journey-stars"
+    text: "0 ★"
+- assertVisible:
+    id: "opponent-kumasi-1"
+# Chapter 2 is locked until Kumasi is beaten.
+- assertNotVisible:
+    id: "opponent-bonwire-1"
+- tapOn:
+    id: "opponent-kumasi-1"
+- assertVisible:
+    id: "house-A1"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Your move"
+    timeout: 10000
+# The first opponent's name is on the far strip, and its level cannot be changed.
+- assertVisible: "Kofi.*"
+- assertNotVisible:
+    id: "btn-mode-title"
+# A move, and the opponent's reply.
+- tapOn:
+    id: "house-A3"
+- extendedWaitUntil:
+    visible:
+      id: "btn-undo"
+      enabled: true
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Your move"
+    timeout: 10000
+# Home offers the match again.
+- tapOn:
+    id: "btn-home"
+- assertVisible:
+    id: "btn-continue"
+- tapOn:
+    id: "btn-continue"
+- assertVisible: "Kofi.*"
+- assertVisible:
+    id: "btn-undo"
+    enabled: true
+# Resign from the flag: asked first (Keep playing leaves the match as it is), then the match is
+# lost, with no stars and no next opponent, and the map is a tap away.
+- tapOn:
+    id: "btn-end-game"
+- assertVisible:
+    id: "btn-resign"
+- tapOn:
+    id: "btn-confirm-cancel"
+- assertNotVisible:
+    id: "btn-resign"
+- tapOn:
+    id: "btn-end-game"
+- tapOn:
+    id: "btn-resign"
+- extendedWaitUntil:
+    visible:
+      id: "game-over-title"
+      text: "You lose.*"
+    timeout: 10000
+- assertVisible:
+    id: "journey-result-stars"
+- assertNotVisible:
+    id: "btn-next-opponent"
+- tapOn:
+    id: "btn-journey-overlay"
+- assertVisible:
+    id: "journey-stars"
+    text: "0 ★"

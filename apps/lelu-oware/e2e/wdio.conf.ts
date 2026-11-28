@@ -1,15 +1,27 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 
+// Which app the suite drives: the iPhone app on a simulator (the default) or the Android app on an
+// emulator (`OWARE_PLATFORM=android`). The specs are the same; helpers/board.ts is the only place
+// that knows how a control is found on each.
+const ANDROID = (process.env.OWARE_PLATFORM ?? "ios").toLowerCase() === "android";
+
 // Path to the simulator build produced by `make e2e-build` (or the CI job).
 const APP_PATH =
   process.env.OWARE_APP_PATH ??
   path.resolve(__dirname, "../build/Build/Products/Debug-iphonesimulator/Oware.app");
 
-// Reuse the same simulator-picking logic as the Makefile / CI.
-const DEVICE_NAME =
-  process.env.OWARE_SIM_NAME ??
-  execSync(path.resolve(__dirname, "../../../scripts/pick-simulator.sh")).toString().trim();
+// Android: the APK Gradle builds (`./gradlew :apps:lelu-oware:assembleRelease` in android/).
+const APK_PATH =
+  process.env.OWARE_APK_PATH ??
+  path.resolve(__dirname, "../../../android/apps/lelu-oware/build/outputs/apk/release/lelu-oware-release.apk");
+
+// Reuse the same simulator-picking logic as the Makefile / CI. (Not asked on Android: that run is
+// on Linux, where there is no Xcode.)
+const DEVICE_NAME = ANDROID
+  ? ""
+  : (process.env.OWARE_SIM_NAME ??
+    execSync(path.resolve(__dirname, "../../../scripts/pick-simulator.sh")).toString().trim());
 
 // Resolve the simulator UDID (booted one preferred). Passing `appium:udid` makes the
 // XCUITest driver attach to exactly this simulator and skip its own
@@ -31,7 +43,51 @@ function resolveSimulatorUdid(name: string): string | undefined {
     return undefined;
   }
 }
-const DEVICE_UDID = resolveSimulatorUdid(DEVICE_NAME);
+const DEVICE_UDID = ANDROID ? undefined : resolveSimulatorUdid(DEVICE_NAME);
+
+const IOS_CAPABILITIES = {
+  platformName: "iOS",
+  "appium:automationName": "XCUITest",
+  "appium:deviceName": DEVICE_NAME,
+  ...(DEVICE_UDID ? { "appium:udid": DEVICE_UDID } : {}),
+  "appium:app": APP_PATH,
+  "appium:newCommandTimeout": 240,
+  "appium:wdaLaunchTimeout": 240_000,
+  "appium:wdaConnectionTimeout": 240_000,
+  // The simulator is booted before the suite, but Appium checks again and gives up after 2 min
+  // by default, which a busy hosted runner can exceed.
+  "appium:simulatorStartupTimeout": 300_000,
+  "appium:showXcodeLog": Boolean(process.env.CI),
+  "appium:autoAcceptAlerts": true,
+  "appium:noReset": false,
+  "appium:processArguments": { args: ["--reset-state", "--fast-animations", "--rules=abapa"] },
+};
+
+// The emulator is started before the suite (`OWARE_ANDROID_UDID`, e.g. emulator-5554; without it
+// Appium takes the only device attached).
+const ANDROID_CAPABILITIES = {
+  platformName: "Android",
+  "appium:automationName": "UiAutomator2",
+  ...(process.env.OWARE_ANDROID_UDID ? { "appium:udid": process.env.OWARE_ANDROID_UDID } : {}),
+  "appium:app": APK_PATH,
+  "appium:appPackage": "com.richardforjoe.oware",
+  "appium:appActivity": ".MainActivity",
+  "appium:newCommandTimeout": 240,
+  // A hosted runner's emulator can be slow to install the helper apps and to answer the first time.
+  "appium:adbExecTimeout": 120_000,
+  "appium:androidInstallTimeout": 180_000,
+  "appium:uiautomator2ServerInstallTimeout": 120_000,
+  "appium:uiautomator2ServerLaunchTimeout": 120_000,
+  "appium:appWaitDuration": 60_000,
+  "appium:autoGrantPermissions": true,
+  // As on iOS: every spec file starts from a freshly cleared app.
+  "appium:noReset": false,
+  // The launch arguments, as the intent extras `LaunchOptions` reads (MainActivity.kt): the same
+  // three as `processArguments` above.
+  "appium:optionalIntentArguments": "--ez resetState true --ez fastAnimations true --es rules abapa",
+  // Compose's test tags are resource ids without the package in front ("house-A1"); do not add it.
+  "appium:settings[disableIdLocatorAutocompletion]": true,
+};
 
 export const config: WebdriverIO.Config = {
   runner: "local",
@@ -40,7 +96,7 @@ export const config: WebdriverIO.Config = {
   logLevel: "info",
   waitforTimeout: 10_000,
   // Session creation includes building WebDriverAgent with xcodebuild, which can take
-  // several minutes on hosted CI runners.
+  // several minutes on hosted CI runners. (Android: installing the app and the driver's helpers.)
   connectionRetryTimeout: 600_000,
   connectionRetryCount: 1,
   // A spec file that fails is run once more on a fresh session. Tests are independent of each other,
@@ -58,25 +114,16 @@ export const config: WebdriverIO.Config = {
   // On CI the full Appium log (with xcodebuild's own output for WebDriverAgent, see showXcodeLog)
   // goes to e2e/logs/wdio-appium.log; the workflow prints its errors and uploads it when a run fails.
   services: [
-    ["appium", { args: { relaxedSecurity: true }, ...(process.env.CI ? { logPath: path.resolve(__dirname, "logs") } : {}) }],
+    [
+      "appium",
+      {
+        args: { relaxedSecurity: true },
+        ...(process.env.CI ? { logPath: path.resolve(__dirname, "logs") } : {}),
+        // Android only (the iOS run is as it was): on a machine busy with an emulator Appium can
+        // take longer than the default half minute to start, and every spec then fails unstarted.
+        ...(ANDROID ? { appiumStartTimeout: 180_000 } : {}),
+      },
+    ],
   ],
-  capabilities: [
-    {
-      platformName: "iOS",
-      "appium:automationName": "XCUITest",
-      "appium:deviceName": DEVICE_NAME,
-      ...(DEVICE_UDID ? { "appium:udid": DEVICE_UDID } : {}),
-      "appium:app": APP_PATH,
-      "appium:newCommandTimeout": 240,
-      "appium:wdaLaunchTimeout": 240_000,
-      "appium:wdaConnectionTimeout": 240_000,
-      // The simulator is booted before the suite, but Appium checks again and gives up after 2 min
-      // by default, which a busy hosted runner can exceed.
-      "appium:simulatorStartupTimeout": 300_000,
-      "appium:showXcodeLog": Boolean(process.env.CI),
-      "appium:autoAcceptAlerts": true,
-      "appium:noReset": false,
-      "appium:processArguments": { args: ["--reset-state", "--fast-animations", "--rules=abapa"] },
-    },
-  ],
+  capabilities: [ANDROID ? ANDROID_CAPABILITIES : IOS_CAPABILITIES],
 };

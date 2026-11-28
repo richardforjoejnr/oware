@@ -1,0 +1,105 @@
+# A game is kept when the app is closed: two moves into Pass & Play the app is stopped and opened
+# again; Home leads with Continue, and the game is where it was left, with its move still to take
+# back. And when Android ends the app while it is in the background, it comes back in the game.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there).
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- assertNotVisible:
+    id: "btn-continue"
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-pass-play"
+- tapOn:
+    id: "btn-pass-play"
+- tapOn:
+    id: "house-A1"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "B to move"
+    timeout: 8000
+- tapOn:
+    id: "house-B1"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "A to move"
+    timeout: 8000
+# A1 is empty now: tapping it is refused, which shows the position is the one after two moves.
+- tapOn:
+    id: "house-A1"
+- assertVisible:
+    id: "hint"
+    text: "Empty house"
+
+# Closed from the game, and opened again.
+- stopApp
+- launchApp:
+    stopApp: false
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- assertVisible:
+    id: "home-title"
+- assertVisible:
+    id: "btn-continue"
+- assertVisible: "Pass & Play"
+# With a game to go back to, the other button starts a new one.
+- assertVisible: "New game"
+- tapOn:
+    id: "btn-continue"
+- assertVisible:
+    id: "turn-indicator"
+    text: "A to move"
+- tapOn:
+    id: "house-A1"
+- assertVisible:
+    id: "hint"
+    text: "Empty house"
+# The moves are still there to take back, one at a time.
+- tapOn:
+    id: "btn-undo"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "B to move"
+    timeout: 8000
+
+# Android ends the app while it is in the background (as it does when memory runs short). Opened
+# again, it is where it was: in the game, not on Home.
+- pressKey: Home
+- killApp
+- launchApp:
+    stopApp: false
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "B to move"
+    timeout: 15000
+- assertVisible:
+    id: "btn-undo"
+    enabled: true
+- tapOn:
+    id: "btn-undo"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "A to move"
+    timeout: 8000
+- assertVisible:
+    id: "btn-undo"
+    enabled: false

@@ -1,0 +1,108 @@
+# Settings are kept: the rules, the sowing speed, sound, haptics and house names are changed, the
+# app is closed and opened again, and each is as it was left. The level chosen on Home is kept too.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there). (No `rules` is passed at launch here:
+# it would stand in for the setting. The identifiers of the Settings rows are Android's.)
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+# As shipped: Nam-Nam, against Novice.
+- assertVisible: "Oware · Nam-Nam rules · a game of Ghana"
+- assertVisible: "against Novice"
+- tapOn:
+    id: "btn-level"
+- tapOn:
+    id: "level-grandmaster"
+- assertVisible: "against Grandmaster"
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-settings"
+- tapOn:
+    id: "btn-settings"
+- assertVisible:
+    id: "setting-rules-nam-nam"
+    checked: true
+- assertVisible:
+    id: "setting-speed-normal"
+    checked: true
+- assertVisible:
+    id: "setting-sound"
+    checked: true
+- tapOn:
+    id: "setting-rules-abapa"
+- tapOn:
+    id: "setting-speed-fast"
+- tapOn:
+    id: "setting-sound"
+- scrollUntilVisible:
+    element:
+      id: "setting-house-labels"
+- assertVisible:
+    id: "setting-haptics"
+    checked: true
+- tapOn:
+    id: "setting-haptics"
+- assertVisible:
+    id: "setting-house-labels"
+    checked: false
+- tapOn:
+    id: "setting-house-labels"
+- assertVisible:
+    id: "setting-house-labels"
+    checked: true
+- scrollUntilVisible:
+    element:
+      id: "app-version"
+- assertVisible: "Lelu Oware · Abapa rules"
+- back
+- assertVisible: "Oware · Abapa rules · a game of Ghana"
+
+# Closed, and opened again from the icon.
+- stopApp
+- launchApp:
+    stopApp: false
+    arguments:
+      fastAnimations: true
+- assertVisible: "Oware · Abapa rules · a game of Ghana"
+- assertVisible: "against Grandmaster"
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-settings"
+- tapOn:
+    id: "btn-settings"
+- assertVisible:
+    id: "setting-rules-abapa"
+    checked: true
+- assertVisible:
+    id: "setting-speed-fast"
+    checked: true
+- assertVisible:
+    id: "setting-sound"
+    checked: false
+- scrollUntilVisible:
+    element:
+      id: "setting-house-labels"
+- assertVisible:
+    id: "setting-haptics"
+    checked: false
+- assertVisible:
+    id: "setting-house-labels"
+    checked: true
+- scrollUntilVisible:
+    element:
+      id: "btn-settings-done"
+    direction: UP
+- tapOn:
+    id: "btn-settings-done"
+- assertVisible:
+    id: "home-title"
