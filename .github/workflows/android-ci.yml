@@ -124,6 +124,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_9
+          # The runner has about 7 GB free; the profile's own data partition would not fit.
+          disk-size: 3072M
+          emulator-boot-timeout: 300
           disable-animations: true
           script: |
             adb install android/apps/lelu-oware/build/outputs/apk/release/lelu-oware-release.apk
