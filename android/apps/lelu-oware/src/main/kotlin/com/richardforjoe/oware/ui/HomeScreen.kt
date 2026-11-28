@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.testTag
@@ -124,6 +125,12 @@ fun HomeScreen(
     onPuzzles: () -> Unit = {},
     onLearn: () -> Unit = {},
     onHeritage: () -> Unit = {},
+    /** Play online, first under More; null leaves it out. */
+    onOnline: (() -> Unit)? = null,
+    /** Under Play online while it cannot be used ("resting just now · tap to check again"). */
+    onlineNote: String? = null,
+    /** An online game from before the app was closed: the Rejoin card (`RejoinCard`). */
+    rejoinCard: @Composable () -> Unit = {},
     onDifficulty: (Difficulty) -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
@@ -162,6 +169,7 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(12.dp))
 
+            rejoinCard()
             if (continueTitle != null) {
                 WoodPlank("Continue", continueTitle, TestTags.CONTINUE, prominent = true, onClick = onContinue)
                 WoodPlank("New game", "against ${difficulty.displayName}", TestTags.PLAY_AI, onClick = onPlayComputer)
@@ -188,8 +196,16 @@ fun HomeScreen(
             WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, onClick = onPuzzles)
             WoodPlank("Learn", "the five-minute lesson", TestTags.LEARN, onClick = onLearn)
 
-            WoodPlank("More", if (more) "show less" else "two players, the rules, settings", TestTags.MORE) { more = !more }
+            val moreLine = if (onOnline != null) "online, two players, rules" else "two players, the rules, settings"
+            WoodPlank("More", if (more) "show less" else moreLine, TestTags.MORE) { more = !more }
             if (more) {
+                if (onOnline != null) {
+                    // Greyed out while the relay is down or resting; a tap asks again.
+                    WoodPlank(
+                        "Play online", onlineNote ?: "a friend, anywhere", TestTags.Online.OPEN,
+                        Modifier.alpha(if (onlineNote != null) 0.55f else 1f), onClick = onOnline,
+                    )
+                }
                 WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, onClick = onPassPlay)
                 WoodPlank("Rules & heritage", "how it is played", TestTags.HERITAGE, onClick = onHeritage)
                 WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, onClick = onSettings)

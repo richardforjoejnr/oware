@@ -1,4 +1,4 @@
-package com.richardforjoe.matchkit.oware
+package com.richardforjoe.oware.game.online
 
 import com.richardforjoe.matchkit.JsonCoder
 import com.richardforjoe.matchkit.Unreadable
@@ -21,11 +21,13 @@ import kotlinx.serialization.json.put
 /**
  * What two phones playing Oware send each other inside the room's messages
  * (`shared/vectors/room-v2/README.md`, "Lelu Oware"): the twin of `OwareTable` and `TableIntent`
- * in `apps/lelu-oware/Oware/Sources/Game/RemoteGame.swift`, with their JSON.
+ * in `apps/lelu-oware/Oware/Sources/Game/RemoteGame.swift`, with their JSON. `RoomVectorTest`
+ * holds both to the examples the iOS app is held to.
  *
- * It lives in the kit's tests to prove the kit's generic room types carry the Oware examples
- * with the Kotlin engine's `OwareMatch`. The Android app will need the same two types and coders
- * beside its own `OwareRoomRules`; they can move there as they are.
+ * What the phones share: the match, who has asked for another game (a rematch starts only once
+ * both have asked; the other player may say not now, and a request nobody answers lapses), each
+ * player's sowing speed (both phones sow at the slower), and the start handshake: nobody moves
+ * until both phones have acknowledged the same opening.
  */
 data class OwareTable(
     val match: OwareMatch,
@@ -44,6 +46,12 @@ data class OwareTable(
     /** A phone replayed the opening differently (another version of the game): no game. */
     val isOutOfStep: Boolean = false,
 ) {
+    /** The speed both phones sow at: the slower of the two, once both are known. */
+    val sharedPace: Double? get() = paces.values.minOrNull()
+
+    /** Both phones hold the same opening and are ready: moves may be played. */
+    val isStarted: Boolean get() = ready.size == Player.entries.size && !isOutOfStep
+
     companion object {
         /** A new table on the host, stamped with the opening's fingerprint. */
         fun opening(match: OwareMatch, paces: Map<Player, Double> = emptyMap()) =

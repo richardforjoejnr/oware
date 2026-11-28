@@ -116,10 +116,26 @@ fun GameScreen(
     nextJourneyMatch: (GameMode.JourneyMatch) -> GameMode.JourneyMatch? = { null },
     onJourney: () -> Unit = onHome,
 ) {
-    val fastAnimations = settings.instantMoves
+    // On two phones both sow at the slower phone's speed, so the boards stay together.
+    val speed = session.sharedPace ?: settings.effectiveSpeed
+    val fastAnimations = speed >= AppSettings.AnimationSpeed.Instant.rawValue
     // A faster setting shortens each step; the design's 140 ms is Normal.
-    val stepMs = (SOW_STEP_MS / settings.effectiveSpeed).toLong().coerceAtLeast(1)
-    BackHandler(onBack = onHome)
+    val stepMs = (SOW_STEP_MS / speed).toLong().coerceAtLeast(1)
+    // Leaving a game on two phones says goodbye to the other phone, so it is asked first.
+    val confirmLeave = remember { mutableStateOf(false) }
+    val confirmResign = remember { mutableStateOf(false) }
+    val leaveGame = {
+        session.leaveNearbyGame()
+        onHome()
+    }
+    val goHome: () -> Unit = {
+        if (session.remoteGame != null && !session.state.isOver) {
+            confirmLeave.value = true
+        } else {
+            leaveGame()
+        }
+    }
+    BackHandler(onBack = goHome)
 
     // What the board shows: the position, or the steps of the move just played, one at a time.
     var picture by remember { mutableStateOf(BoardPicture.of(session.state)) }
@@ -138,6 +154,7 @@ fun GameScreen(
         shown = session.state
         busy = false
     }
+    if (session.remoteGame != null) RemoteBoardPace(session, shown, busy)
 
     // The computer's turn: once the board has caught up with the position, it thinks off the
     // main thread, never for less than a moment, and plays.
@@ -163,6 +180,8 @@ fun GameScreen(
         GameMode.PassAndPlay -> "Player B" to "Player A"
         is GameMode.VersusAI -> if (mode.humanPlays == Player.South) mode.title to "You" else "You" to mode.title
         is GameMode.JourneyMatch -> mode.title to "You"
+        // Whoever made the game is gold (south) on both phones; the plates say You on this phone's side.
+        is GameMode.Remote -> if (mode.game.mySide == Player.South) mode.game.opponentName to "You" else "You" to mode.game.opponentName
     }
 
     Box(Modifier.fillMaxSize().background(Theme.woodDark)) {
@@ -179,7 +198,7 @@ fun GameScreen(
                     Modifier.testTag(TestTags.MODE_TITLE)
                 },
             ) {
-                Chip("Home", TestTags.HOME, "Home", onClick = onHome)
+                Chip("Home", TestTags.HOME, "Home", onClick = goHome)
             }
             if (levels && mode is GameMode.VersusAI) {
                 LevelRow(mode.difficulty, TestTags::gameLevel, Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 12.dp)) {
@@ -201,8 +220,12 @@ fun GameScreen(
                     val note = session.message ?: roundNote(session)
                     if (note != null) BasicText(note, Modifier.testTag(TestTags.HINT), style = Theme.caption())
                 }
+                // On two phones there is no hint and no undo: Resign instead.
+                if (mode is GameMode.Remote) {
+                    Chip("Resign", TestTags.Online.END_GAME, "End game", enabled = session.canEndGame && !busy) { confirmResign.value = true }
+                }
                 // Nyansapo, the wisdom knot: what the strong engine would play, lit for a moment.
-                Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy) {
+                if (mode !is GameMode.Remote) Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy) {
                     val position = session.state
                     val thinking = session.hintThinking()
                     if (thinking != null) {
@@ -215,9 +238,10 @@ fun GameScreen(
                     }
                 }
                 // Sankofa, go back and fetch it: take the move back.
-                Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy) { session.undo() }
+                if (mode !is GameMode.Remote) Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy) { session.undo() }
             }
         }
+        if (mode is GameMode.Remote) RemoteGameLayer(session, confirmLeave, confirmResign, onLeave = leaveGame)
 
         val title = session.gameOverTitle
         if (title != null && !busy) {
@@ -249,6 +273,8 @@ fun GameScreen(
                         }
                         WoodPlank("Play again", mode.title, TestTags.PLAY_AGAIN, prominent = stars == 0) { session.playAgain() }
                         WoodPlank("Journey", "the map", "btn-journey-overlay", onClick = onJourney)
+                    } else if (mode is GameMode.Remote) {
+                        RematchCard(session, onHome = leaveGame)
                     } else {
                         WoodPlank(
                             "Play again", if (mode is GameMode.VersusAI) "against ${mode.difficulty.displayName}" else "the other player starts",
