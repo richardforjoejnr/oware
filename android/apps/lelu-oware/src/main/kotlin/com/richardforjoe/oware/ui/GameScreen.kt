@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.richardforjoe.oware.board.BoardView
 import com.richardforjoe.oware.board.sideColor
@@ -110,6 +111,9 @@ private fun PlayerStrip(player: Player, name: String, toMove: Boolean, modifier:
             "$name · ${if (player == Player.South) "gold" else "red"}",
             Modifier.weight(1f),
             style = Theme.body(16).copy(color = if (toMove) Theme.bone else Theme.ivoryDim),
+            // One line beside the controls; a long name is cut with a dot-dot-dot, not wrapped.
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         content()
     }
