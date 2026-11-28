@@ -29,6 +29,10 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "RELAY_URL_DEV", "\"$relayDev\"")
         buildConfigField("String", "RELAY_URL_PROD", "\"$relayProd\"")
+        // The app's id on Google Play, once it is there (PLAY_STORE_ID in the environment). Empty
+        // until then, which hides Rate Lelu Oware after a win and makes the one on Home an email,
+        // as APP_STORE_ID does on iOS.
+        buildConfigField("String", "PLAY_STORE_ID", "\"${System.getenv("PLAY_STORE_ID") ?: ""}\"")
     }
 
     signingConfigs {
@@ -108,7 +112,8 @@ tasks.withType<Test>().configureEach {
     // The one check against the real relay's dev stage runs only when asked for (OnlineLiveTest).
     inputs.property("relayLive", System.getenv("LELU_RELAY_LIVE") ?: "")
     inputs.files(
-        listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift")
+        listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift", "Support/Links.swift",
+            "Support/RiddleReminder.swift", "Screens/SettingsView.swift", "Screens/HomeView.swift")
             .map { rootProject.file("../apps/lelu-oware/Oware/Sources/$it") },
     )
     // The shared colours and timings are an input to ThemeTokensTest.

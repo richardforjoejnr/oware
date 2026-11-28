@@ -30,22 +30,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.richardforjoe.oware.R
+import com.richardforjoe.oware.game.SplashSchedule
 import kotlinx.coroutines.delay
 
-/** How long the carved map is shown on a fresh start: inside the 1.2–1.8 s the design allows. */
-const val SPLASH_MS = 1400L
+/** How long the carved map is shown on the first start of the day: inside the 1.2–1.8 s the design allows. */
+const val SPLASH_MS = SplashSchedule.FULL_MS
 
 /**
  * The carved map of Ghana with the game's name, for a moment on a fresh start, as on iOS. With
  * the phone's animations removed the name is simply there.
  */
 @Composable
-fun SplashScreen(calm: Boolean, onFinished: () -> Unit) {
+fun SplashScreen(calm: Boolean, durationMs: Long = SPLASH_MS, onFinished: () -> Unit) {
     var titleShown by remember { mutableStateOf(calm) }
     val titleAlpha by animateFloatAsState(if (titleShown) 1f else 0f, tween(if (calm) 0 else 500), label = "splash title")
     LaunchedEffect(Unit) {
         titleShown = true
-        delay(SPLASH_MS)
+        delay(durationMs)
         onFinished()
     }
     Box(Modifier.fillMaxSize().background(Theme.night)) {

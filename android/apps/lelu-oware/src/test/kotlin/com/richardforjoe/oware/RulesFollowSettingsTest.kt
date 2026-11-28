@@ -2,8 +2,12 @@ package com.richardforjoe.oware
 
 import com.richardforjoe.oware.engine.GameState
 import com.richardforjoe.oware.engine.MoveEvent
+import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.Player
 import com.richardforjoe.oware.engine.RuleSet
+import com.richardforjoe.oware.game.GameMode
+import com.richardforjoe.oware.game.GameSession
+import com.richardforjoe.oware.game.SavedGame
 import com.richardforjoe.oware.game.Tutorial
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,6 +133,22 @@ class RulesFollowSettingsTest {
         assertEquals(Tutorial.steps, abapa)
         assertEquals(7, abapa.size)
         assertEquals(GameState.initial(RuleSet.abapa), Tutorial.position(abapa[0], RuleSet.Variant.Abapa))
+    }
+
+    @Test
+    fun `Play again and the next opponent keep the rules`() {
+        val session = GameSession(SavedGame(OwareMatch(rules = RuleSet.namNam), GameMode.JourneyMatch(chapter = 0, opponent = 0), 1uL))
+        assertEquals(RuleSet.Variant.NamNam, session.state.rules.variant)
+        session.playAgain() // Play again
+        assertEquals(RuleSet.Variant.NamNam, session.state.rules.variant)
+        assertEquals(GameMode.JourneyMatch(0, 0), session.mode)
+        session.newGame(GameMode.JourneyMatch(chapter = 0, opponent = 1)) // Next opponent
+        assertEquals(RuleSet.Variant.NamNam, session.state.rules.variant)
+        val abapa = GameSession(RuleSet.abapa)
+        abapa.playAgain()
+        assertEquals(RuleSet.Variant.Abapa, abapa.state.rules.variant)
+        abapa.newGame(GameMode.PassAndPlay)
+        assertEquals(RuleSet.abapa, abapa.rules)
     }
 
     @Test

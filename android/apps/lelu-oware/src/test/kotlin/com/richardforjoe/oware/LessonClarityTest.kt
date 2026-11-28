@@ -1,7 +1,9 @@
 package com.richardforjoe.oware
 
+import com.richardforjoe.oware.board.BoardLayout
 import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.oware.game.Tutorial
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,6 +45,37 @@ class LessonClarityTest {
             val first = Tutorial.steps(variant)[0].prompt
             assertTrue("A1 to A6" in first && "B1 to B6" in first, "$variant")
             assertTrue("how many seeds" in first, "$variant: says what the numbers mean")
+        }
+    }
+
+    @Test
+    fun `house names sit beside their houses without covering the counts`() {
+        for ((width, height) in listOf(390f to 700f, 844f to 360f)) {
+            val layout = BoardLayout(width, height)
+            for (house in 0 until 12) {
+                val name = layout.nameLabelPoint(house)
+                val count = layout.countLabelPoint(house, withName = true)
+                val centre = layout.houseCenter(house)
+                assertTrue(hypot(name.x - count.x, name.y - count.y) > layout.houseRadius * 0.5f, "$width × $height house $house")
+                assertTrue(hypot(name.x - centre.x, name.y - centre.y) < layout.houseRadius * 2, "name stays by its house")
+                assertTrue(name.x in -1f..width + 1 && name.y in -1f..height + 1, "$width × $height house $house name on the board")
+            }
+        }
+    }
+
+    /** Not in the iOS tests: the name goes before the count, and the count stays where it was when no names are shown. */
+    @Test
+    fun `a name is above its count on an upright phone and to its left on a wide board, with North nearest too`() {
+        for (bottom in com.richardforjoe.oware.engine.Player.entries) {
+            val upright = BoardLayout(390f, 700f, bottom)
+            val wide = BoardLayout(844f, 360f, bottom)
+            for (house in 0 until 12) {
+                assertTrue(upright.nameLabelPoint(house).y < upright.countLabelPoint(house, withName = true).y)
+                assertEquals(upright.nameLabelPoint(house).x, upright.countLabelPoint(house, withName = true).x)
+                assertTrue(wide.nameLabelPoint(house).x < wide.countLabelPoint(house, withName = true).x)
+                assertEquals(wide.nameLabelPoint(house).y, wide.countLabelPoint(house, withName = true).y)
+                assertEquals(upright.countLabelPoint(house), upright.countLabelPoint(house, withName = false))
+            }
         }
     }
 

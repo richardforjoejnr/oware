@@ -143,6 +143,8 @@ fun HomeScreen(
     onlineNote: String? = null,
     /** An online game from before the app was closed: the Rejoin card (`RejoinCard`). */
     rejoinCard: @Composable () -> Unit = {},
+    /** Rate Lelu Oware, last under More; null leaves it out. */
+    onFeedback: (() -> Unit)? = null,
     onDifficulty: (Difficulty) -> Unit,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
@@ -219,6 +221,7 @@ fun HomeScreen(
                 WoodPlank("Pass & Play", "two players, one board", TestTags.PASS_PLAY, icon = R.drawable.wood_people, onClick = onPassPlay)
                 WoodPlank("Rules & heritage", "how it is played", TestTags.HERITAGE, icon = R.drawable.wood_info, onClick = onHeritage)
                 WoodPlank("Settings", "sound, speed, board", TestTags.SETTINGS, icon = R.drawable.wood_gear, onClick = onSettings)
+                if (onFeedback != null) WoodPlank("Rate Lelu Oware", "a review helps others find it", "btn-feedback", icon = R.drawable.wood_star, onClick = onFeedback)
             }
             Spacer(Modifier.height(20.dp))
             BasicText(versionLine, style = Theme.caption().copy(textAlign = TextAlign.Center))

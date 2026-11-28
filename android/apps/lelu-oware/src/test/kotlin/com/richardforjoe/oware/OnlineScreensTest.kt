@@ -493,7 +493,8 @@ class OnlineScreensTest {
         tag(TestTags.Online.GONE).assertDoesNotExist()
         assertTrue(p.host.mode is GameMode.VersusAI)
         tag(TestTags.UNDO).assertIsDisplayed()
-        tag(TestTags.Online.END_GAME).assertDoesNotExist()
+        // An ordinary game now: it has the End game flag every ordinary game has, as on iOS.
+        tag(TestTags.Online.END_GAME).assert(named("End game")).assertIsDisplayed()
 
         val q = two()
         compose.runOnUiThread { }
