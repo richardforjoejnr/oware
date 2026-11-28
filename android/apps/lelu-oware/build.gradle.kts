@@ -75,5 +75,7 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // The list of identifiers the iOS end-to-end tests use is an input to TestTagsTest.
     inputs.file(rootProject.file("../apps/lelu-oware/e2e/helpers/board.ts"))
+    // The shared colours and timings are an input to ThemeTokensTest.
+    inputs.file(rootProject.file("../shared/tokens/tokens.json"))
     testLogging { events("failed") }
 }
