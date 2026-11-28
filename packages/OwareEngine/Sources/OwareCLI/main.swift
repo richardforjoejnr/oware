@@ -1,12 +1,14 @@
 import Foundation
 import OwareEngine
 import OwareAI
+import OwareVectors
 
 // Minimal terminal tool for exercising the engine and AI without Xcode.
 //
 //   swift run oware selfplay [--games N] [--south LEVEL] [--north LEVEL] [--seed S]
 //   swift run oware play [--level LEVEL]          # you are south (A), type A1…A6
 //   swift run oware replay "A1 B3 A6 ..."          # print the board after each move
+//   swift run -c release oware vectors [--out DIR] # write the rules vectors (shared/vectors/oware)
 
 func level(_ name: String?) -> Difficulty {
     guard let name else { return .player }
@@ -106,6 +108,17 @@ case "puzzles":
         print("  \(kind.title): \(set.puzzles(of: kind).count)")
     }
 
+case "vectors":
+    // Run from packages/OwareEngine. Only after a rule change that is meant: the files are what the
+    // Kotlin engine is held to (shared/vectors/oware/README.md).
+    let out = URL(fileURLWithPath: option("--out", in: args) ?? "../../shared/vectors/oware", isDirectory: true)
+    try! FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+    for file in RulesVectors.files() {
+        let text = file.json.text()
+        try! Data(text.utf8).write(to: out.appendingPathComponent(file.name))
+        print("wrote \(file.name) (\(text.utf8.count / 1024) KB)")
+    }
+
 default:
-    print("commands: selfplay | play | replay | puzzles"); exit(1)
+    print("commands: selfplay | play | replay | puzzles | vectors"); exit(1)
 }

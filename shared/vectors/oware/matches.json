@@ -1,0 +1,917 @@
+{
+  "about": "OwareMatch as it travels between phones. See README.md in this folder.",
+  "reading": [
+    {
+      "name": "a new match",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": []
+      },
+      "expect": {
+        "starter": "south",
+        "game": 1,
+        "state": {
+          "houses": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+          "stores": [0, 0],
+          "toMove": "south",
+          "moveNumber": 0,
+          "territory": "AAAAAABBBBBB",
+          "round": 1,
+          "roundHistory": [],
+          "positionCounts": { "4,4,4,4,4,4,4,4,4,4,4,4|A": 1 },
+          "outcome": null
+        },
+        "fingerprint": "2de35c20d63699b4"
+      }
+    },
+    {
+      "name": "four moves in",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0, 7]
+      },
+      "expect": {
+        "starter": "south",
+        "game": 1,
+        "state": {
+          "houses": [0, 6, 1, 6, 6, 6, 5, 0, 5, 1, 6, 6],
+          "stores": [0, 0],
+          "toMove": "south",
+          "moveNumber": 4,
+          "territory": "AAAAAABBBBBB",
+          "round": 1,
+          "roundHistory": [],
+          "positionCounts": {
+            "0,6,1,6,6,6,5,0,5,1,6,6|A": 1,
+            "0,6,1,6,6,6,5,4,4,0,5,5|B": 1,
+            "4,4,0,5,5,5,5,4,4,4,4,4|B": 1,
+            "4,4,4,4,4,4,4,4,4,4,4,4|A": 1,
+            "5,5,0,5,5,5,5,4,4,0,5,5|A": 1
+          },
+          "outcome": null
+        },
+        "fingerprint": "778cc0d68c5c03a0"
+      }
+    },
+    {
+      "name": "nam-nam, the first rematch, north starts",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "namNam",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 1,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 2,
+        "houses": [7, 2, 9]
+      },
+      "expect": {
+        "starter": "north",
+        "game": 2,
+        "state": {
+          "houses": [8, 8, 0, 3, 1, 8, 8, 0, 0, 0, 8, 0],
+          "stores": [4, 0],
+          "toMove": "south",
+          "moveNumber": 3,
+          "territory": "AAAAAABBBBBB",
+          "round": 1,
+          "roundHistory": [],
+          "positionCounts": {
+            "4,4,4,4,4,4,4,4,4,4,4,4|B": 1,
+            "6,6,6,0,1,6,6,2,7,1,6,1|A": 1,
+            "7,7,1,2,0,8,8,0,0,2,7,2|B": 1,
+            "8,8,0,3,1,8,8,0,0,0,8,0|A": 1
+          },
+          "outcome": null
+        },
+        "fingerprint": "74469a60e6233476"
+      }
+    },
+    {
+      "name": "a player resigned: the other wins",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0, 7],
+        "resignedBy": 1
+      },
+      "expect": {
+        "starter": "south",
+        "game": 1,
+        "state": {
+          "houses": [0, 6, 1, 6, 6, 6, 5, 0, 5, 1, 6, 6],
+          "stores": [0, 0],
+          "toMove": "south",
+          "moveNumber": 4,
+          "territory": "AAAAAABBBBBB",
+          "round": 1,
+          "roundHistory": [],
+          "positionCounts": {
+            "0,6,1,6,6,6,5,0,5,1,6,6|A": 1,
+            "0,6,1,6,6,6,5,4,4,0,5,5|B": 1,
+            "4,4,0,5,5,5,5,4,4,4,4,4|B": 1,
+            "4,4,4,4,4,4,4,4,4,4,4,4|A": 1,
+            "5,5,0,5,5,5,5,4,4,0,5,5|A": 1
+          },
+          "outcome": { "winner": "south", "reason": "agreement" }
+        },
+        "fingerprint": "9f8c97ede4549dd2"
+      }
+    },
+    {
+      "name": "version 1, from before rematches: south starts, game 1",
+      "match": {
+        "version": 1,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "houses": [2, 9]
+      },
+      "expect": {
+        "starter": "south",
+        "game": 1,
+        "state": {
+          "houses": [5, 5, 0, 5, 5, 5, 5, 4, 4, 0, 5, 5],
+          "stores": [0, 0],
+          "toMove": "south",
+          "moveNumber": 2,
+          "territory": "AAAAAABBBBBB",
+          "round": 1,
+          "roundHistory": [],
+          "positionCounts": { "4,4,0,5,5,5,5,4,4,4,4,4|B": 1, "4,4,4,4,4,4,4,4,4,4,4,4|A": 1, "5,5,0,5,5,5,5,4,4,0,5,5|A": 1 },
+          "outcome": null
+        },
+        "fingerprint": "1a94966d4dd55eca"
+      }
+    },
+    {
+      "name": "a house that is empty when its turn comes",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 2]
+      },
+      "expect": { "refused": "illegalMove", "ply": 2, "house": 2 }
+    },
+    {
+      "name": "a house that belongs to the other player",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 3]
+      },
+      "expect": { "refused": "illegalMove", "ply": 1, "house": 3 }
+    },
+    {
+      "name": "a house that is not on the board",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 12]
+      },
+      "expect": { "refused": "illegalMove", "ply": 1, "house": 12 }
+    },
+    {
+      "name": "a newer format than this engine knows",
+      "match": {
+        "version": 3,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0, 7]
+      },
+      "expect": { "refused": "newerFormat", "version": 3 }
+    }
+  ],
+  "requests": [
+    {
+      "name": "south plays a legal house on their turn",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 0, "ply": 2 },
+      "expect": { "game": 1, "starter": 0, "houses": [2, 9, 0], "sameMatchID": true }
+    },
+    {
+      "name": "an older app sends no turn number: the move is played",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 0 },
+      "expect": { "game": 1, "starter": 0, "houses": [2, 9, 0], "sameMatchID": true }
+    },
+    {
+      "name": "north plays when it is south's turn",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "north",
+      "intent": { "type": "play", "house": 7, "ply": 2 },
+      "expect": { "refused": "notYourTurn" }
+    },
+    {
+      "name": "a move made for an earlier turn (a copy that arrived late)",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 0, "ply": 1 },
+      "expect": { "refused": "notThisTurn", "expected": 2, "got": 1 }
+    },
+    {
+      "name": "an empty house",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 2, "ply": 2 },
+      "expect": { "refused": "illegalMove", "ply": 2, "house": 2 }
+    },
+    {
+      "name": "a house that is not on the board",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 12, "ply": 2 },
+      "expect": { "refused": "illegalMove", "ply": 2, "house": 12 }
+    },
+    {
+      "name": "south resigns",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "resign" },
+      "expect": { "game": 1, "starter": 0, "houses": [2, 9], "sameMatchID": true, "resignedBy": 0 }
+    },
+    {
+      "name": "north resigns when it is south's turn",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "north",
+      "intent": { "type": "resign" },
+      "expect": { "game": 1, "starter": 0, "houses": [2, 9], "sameMatchID": true, "resignedBy": 1 }
+    },
+    {
+      "name": "a move after a player resigned",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9],
+        "resignedBy": 0
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 0, "ply": 2 },
+      "expect": { "refused": "gameIsOver" }
+    },
+    {
+      "name": "resigning a game that is over",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9],
+        "resignedBy": 0
+      },
+      "from": "north",
+      "intent": { "type": "resign" },
+      "expect": { "refused": "gameIsOver" }
+    },
+    {
+      "name": "a rematch asked for before the game ended",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "from": "south",
+      "intent": { "type": "rematch" },
+      "expect": { "refused": "gameNotOver" }
+    },
+    {
+      "name": "a rematch after a player resigned: the other player starts game 2",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9],
+        "resignedBy": 0
+      },
+      "from": "north",
+      "intent": { "type": "rematch" },
+      "expect": { "game": 2, "starter": 1, "houses": [], "sameMatchID": false }
+    },
+    {
+      "name": "a rematch after a game played to its end",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [
+          1, 6, 5, 7, 1, 6, 0, 10, 4, 9, 3, 8, 3, 7, 4, 6, 5, 7, 0, 10, 2, 6, 3, 8, 0, 9, 5, 11, 4, 8, 3, 9,
+          4, 11, 5, 6, 0, 10, 0, 7, 4, 8, 5, 10, 1, 11, 1, 6, 5, 6, 2, 7, 3, 6, 4, 10, 0, 9, 2, 10, 0, 8, 3,
+          9, 4, 6, 1, 10, 2, 7, 5, 6, 0, 7, 1, 8, 2, 9, 3, 11
+        ]
+      },
+      "from": "south",
+      "intent": { "type": "rematch" },
+      "expect": { "game": 2, "starter": 1, "houses": [], "sameMatchID": false }
+    },
+    {
+      "name": "a move after a game played to its end",
+      "match": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [
+          1, 6, 5, 7, 1, 6, 0, 10, 4, 9, 3, 8, 3, 7, 4, 6, 5, 7, 0, 10, 2, 6, 3, 8, 0, 9, 5, 11, 4, 8, 3, 9,
+          4, 11, 5, 6, 0, 10, 0, 7, 4, 8, 5, 10, 1, 11, 1, 6, 5, 6, 2, 7, 3, 6, 4, 10, 0, 9, 2, 10, 0, 8, 3,
+          9, 4, 6, 1, 10, 2, 7, 5, 6, 0, 7, 1, 8, 2, 9, 3, 11
+        ]
+      },
+      "from": "south",
+      "intent": { "type": "play", "house": 0, "ply": 80 },
+      "expect": { "refused": "gameIsOver" }
+    }
+  ],
+  "replacing": [
+    {
+      "name": "the same game, one move further",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "supersedes": true
+    },
+    {
+      "name": "the same copy again",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "supersedes": false
+    },
+    {
+      "name": "an older copy",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "supersedes": false
+    },
+    {
+      "name": "the same moves with a resignation",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9],
+        "resignedBy": 1
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "supersedes": true
+    },
+    {
+      "name": "a move after the copy held says a player resigned",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9],
+        "resignedBy": 1
+      },
+      "supersedes": false
+    },
+    {
+      "name": "another line of play from the same start",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 8, 0]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "supersedes": false
+    },
+    {
+      "name": "another match with the same game number",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "supersedes": false
+    },
+    {
+      "name": "the rematch",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 1,
+        "matchID": "0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+        "game": 2,
+        "houses": []
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "supersedes": true
+    },
+    {
+      "name": "an earlier game, after the rematch began",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 1,
+        "matchID": "0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D",
+        "game": 2,
+        "houses": []
+      },
+      "supersedes": false
+    },
+    {
+      "name": "other rules",
+      "candidate": {
+        "version": 2,
+        "rules": {
+          "variant": "namNam",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9, 0]
+      },
+      "current": {
+        "version": 2,
+        "rules": {
+          "variant": "abapa",
+          "grandSlam": "forfeitCapture",
+          "mustFeed": true,
+          "winningSeeds": 25,
+          "repetitionLimit": 3,
+          "maxRounds": 20
+        },
+        "starter": 0,
+        "matchID": "6F1E2D3C-4B5A-4978-8A69-5B4C3D2E1F00",
+        "game": 1,
+        "houses": [2, 9]
+      },
+      "supersedes": false
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+name: Shared vectors
+
+# The rules vectors in shared/vectors/oware (and later shared/vectors/ludo): every engine that
+# plays the game is tested against them. Today that is the Swift engine; the Kotlin engine for
+# Android joins this workflow when it exists (docs/ANDROID.md §5.7).
+#
+# Linux only. A change to the vectors must never start a macOS job: the wire examples
+# (shared/vectors/room-v2, relay-v1) are Lelu Oware's CI's business, not this workflow's.
+on:
+  pull_request:
+    paths:
+      - shared/vectors/oware/**
+      - shared/vectors/ludo/**
+      - .github/workflows/shared-vectors.yml
+  push:
+    branches: [main]
+    paths:
+      - shared/vectors/oware/**
+      - shared/vectors/ludo/**
+      - .github/workflows/shared-vectors.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shared-vectors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oware-swift:
+    name: Oware rules, Swift engine
+    uses: ./.github/workflows/reusable-swift-package.yml
+    with:
+      package-path: packages/OwareEngine
+      runner: linux
