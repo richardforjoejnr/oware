@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -211,7 +213,12 @@ fun GameScreen(session: GameSession, settings: AppSettings, onHome: () -> Unit) 
 
         val title = session.gameOverTitle
         if (title != null && !busy) {
-            Box(Modifier.fillMaxSize().background(Theme.night.copy(alpha = 0.82f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+            // Touches stop here, so the board under the card cannot be played. (Not `clickable`: that
+            // would fold the title and score into one unnamed control for TalkBack.)
+            Box(
+                Modifier.fillMaxSize().background(Theme.night.copy(alpha = 0.82f)).pointerInput(Unit) { detectTapGestures { } },
+                contentAlignment = Alignment.Center,
+            ) {
                 Column(
                     Modifier.widthIn(max = 360.dp).padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
