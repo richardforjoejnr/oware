@@ -19,3 +19,4 @@ dependencyResolutionManagement {
 rootProject.name = "lelu-android"
 
 include(":engines:oware-engine")
+include(":apps:lelu-oware")

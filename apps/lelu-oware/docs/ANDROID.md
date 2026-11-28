@@ -33,6 +33,41 @@ The Android app uses the identifiers listed at the top of `e2e/helpers/board.ts`
 flows already pass (`fastAnimations`, `rules`), read from intent extras by one `LaunchOptions`
 class, as on iOS.
 
+## Builds for friends (an APK installed by hand)
+
+The owner chose this first (2026-11-28): no Google Play account is needed, and friends can try the
+app as soon as there is something to play. Google Play's testing tracks come later (shared plan §6).
+
+**What the build is today:** two players on one phone (Pass & Play), Abapa or Nam-Nam, undo, and
+the game kept when the app is closed. The board is drawn in code. Not in it yet: the computer,
+sound and touch, the carved wood and seeds of the iPhone app, the Journey, riddles and online play.
+
+**Where the APK comes from:** every run of *Android CI* (a PR that touches `android/`, a push to
+`main`, or Actions ▸ Android CI ▸ Run workflow) builds `lelu-oware-android-<number>.apk` and keeps
+it for 30 days under the run's *Artifacts*. The number is the build number shown on Home, and a
+higher number installs over a lower one.
+
+**Sending it:** the repository is private, so friends cannot download from GitHub. Fetch the newest
+build to `~/Downloads` with `scripts/android-friends-apk.sh` (or `scripts/android-friends-apk.sh
+<branch>`), then send the file: WhatsApp, email or a shared folder all work.
+
+**What a friend does:**
+
+1. Open the `.apk` file on the phone (from WhatsApp or Files).
+2. The phone asks to allow that app to install unknown apps: allow it, then go back.
+3. Tap Install. If Play Protect asks, choose *Install anyway* (it does not know the app yet).
+4. For a newer build, open the new file and tap Update. The game in progress is kept.
+
+**The key (the owner runs this once, before the first build is sent):**
+`scripts/android-friends-key.sh` makes the *friends key*, keeps it on the Mac in `~/.lelu/android`
+and puts it in two repository secrets. From then on every build is signed with it and installs
+over the one before. **Until it is run, each build is signed with a throwaway key**, and a friend
+would have to remove the app before installing the next build. Keep a copy of the key. It is not
+the Google Play key; when the app is on Play, friends remove this build once and install from there.
+
+**Not checked on a real phone yet.** Every build so far has run only in the emulator (Android 17,
+a Pixel). The first friend to install it is the first real-phone test.
+
 ## Swift tests and their Kotlin twins
 
 Every Swift test file has a Kotlin test that matches it, or a reason it has none. A step is not

@@ -1,0 +1,77 @@
+// Lelu Oware for Android (docs/ANDROID.md). Compose only, no native code.
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+// The key the builds for friends are signed with, from the environment (CI: GitHub secrets;
+// scripts/android-friends-key.sh makes it). Every build signed with the same key installs over
+// the one before. Without it the build is signed with this machine's debug key instead.
+val friendsKeystore: String? = System.getenv("FRIENDS_KEYSTORE")
+
+android {
+    namespace = "com.richardforjoe.oware"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "com.richardforjoe.oware"
+        minSdk = 26
+        targetSdk = 36
+        // CI numbers each build; a later build always has a higher number, so it installs over an earlier one.
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        if (friendsKeystore != null) {
+            create("friends") {
+                storeFile = file(friendsKeystore)
+                storePassword = System.getenv("FRIENDS_KEYSTORE_PASSWORD")
+                keyAlias = "friends"
+                keyPassword = System.getenv("FRIENDS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("friends") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    lint {
+        warningsAsErrors = false
+        abortOnError = true
+    }
+}
+
+dependencies {
+    implementation(project(":engines:oware-engine"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.activity.compose)
+
+    testImplementation(kotlin("test-junit5"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    // The list of identifiers the iOS end-to-end tests use is an input to TestTagsTest.
+    inputs.file(rootProject.file("../apps/lelu-oware/e2e/helpers/board.ts"))
+    testLogging { events("failed") }
+}
