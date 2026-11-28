@@ -1,8 +1,8 @@
 name: Shared vectors
 
 # The rules vectors in shared/vectors/oware (and later shared/vectors/ludo): every engine that
-# plays the game is tested against them. Today that is the Swift engine; the Kotlin engine for
-# Android joins this workflow when it exists (docs/ANDROID.md §5.7).
+# plays the game is tested against them: the Swift engine and the Kotlin engine for Android
+# (docs/ANDROID.md §5.7).
 #
 # Linux only. A change to the vectors must never start a macOS job: the wire examples
 # (shared/vectors/room-v2, relay-v1) are Lelu Oware's CI's business, not this workflow's.
@@ -33,3 +33,17 @@ jobs:
     with:
       package-path: packages/OwareEngine
       runner: linux
+
+  oware-kotlin:
+    name: Oware rules, Kotlin engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :engines:oware-engine:test --console=plain
