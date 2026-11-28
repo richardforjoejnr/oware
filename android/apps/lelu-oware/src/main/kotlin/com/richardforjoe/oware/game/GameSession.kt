@@ -11,10 +11,12 @@ import com.richardforjoe.oware.engine.GameOutcome
 import com.richardforjoe.oware.engine.GameState
 import com.richardforjoe.oware.engine.Move
 import com.richardforjoe.oware.engine.MoveError
+import com.richardforjoe.oware.engine.MoveEvent
 import com.richardforjoe.oware.engine.MoveException
 import com.richardforjoe.oware.engine.MoveResult
 import com.richardforjoe.oware.engine.OwareMatch
 import com.richardforjoe.oware.engine.Player
+import com.richardforjoe.oware.engine.RoundResult
 import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.matchkit.Refusal
 import com.richardforjoe.matchkit.RoomEvent
@@ -27,10 +29,49 @@ import com.richardforjoe.oware.game.online.RemoteGame
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.random.Random
 
-/** A game as it is saved: the match, who is playing whom, and the seed for the computer's slips. */
-data class SavedGame(val match: OwareMatch, val mode: GameMode = GameMode.PassAndPlay, val aiSeed: ULong = 0uL)
+/**
+ * A game as it is saved: the match, who is playing whom, and the seed for the computer's slips.
+ *
+ * `stops` are the times both players agreed to stop (Stop here and count, End this round): each
+ * is how many moves had been played when they did. A match holds only the houses played, and two
+ * phones never stop this way, so the stops are kept beside it.
+ */
+data class SavedGame(
+    val match: OwareMatch,
+    val mode: GameMode = GameMode.PassAndPlay,
+    val aiSeed: ULong = 0uL,
+    val stops: List<Int> = emptyList(),
+) {
+    /**
+     * The position at the opening and after each move and each stop, replayed through the rules.
+     * Throws (`MoveException`, `IllegalArgumentException`) if the rules do not allow the game.
+     */
+    fun positions(): List<GameState> {
+        var position = GameState.initial(rules = match.rules, sideToMove = match.starter)
+        val out = mutableListOf(position)
+        for (ply in 0..match.houses.size) {
+            repeat(stops.count { it == ply }) {
+                position = position.endingByAgreement().first
+                out += position
+            }
+            if (ply < match.houses.size) {
+                position = position.applying(Move(position.sideToMove, match.houses[ply])).state
+                out += position
+            }
+        }
+        return out
+    }
+
+    /** The position now: the last of [positions], lost by whoever resigned. */
+    fun state(): GameState {
+        val last = positions().last()
+        val loser = match.resignedBy
+        return if (loser != null && !last.isOver) last.copy(outcome = GameOutcome.Win(loser.opponent, GameEndReason.Agreement)) else last
+    }
+}
 
 /**
  * One game on this phone: two players taking turns, or one player against the computer. The twin
@@ -64,7 +105,18 @@ class GameSession(
     var aiSeed: ULong = saved.aiSeed
         private set
 
-    var state: GameState by mutableStateOf(saved.match.state())
+    /** When both players agreed to stop, as `SavedGame.stops`. */
+    var stops: List<Int> = saved.stops
+        private set
+
+    var state: GameState by mutableStateOf(saved.state())
+        private set
+
+    /** Set once this game's result has been told to `onFinished`; cleared when a new game starts. */
+    private var resultRecorded = state.isOver
+
+    /** Nam-Nam: what the round just ended did to the houses, for the screen to show for a few seconds. */
+    var roundMessage: String? by mutableStateOf(null)
         private set
 
     /** The move just played, for the board to animate. Null after an undo or a new game. */
@@ -82,7 +134,7 @@ class GameSession(
     var hintHouse: Int? by mutableStateOf(null)
 
     val rules: RuleSet get() = match.rules
-    val saved: SavedGame get() = SavedGame(match, mode, aiSeed)
+    val saved: SavedGame get() = SavedGame(match, mode, aiSeed, stops)
 
     /** True when a person on this phone is to move. */
     val humanToMove: Boolean
@@ -98,10 +150,13 @@ class GameSession(
 
     /** Against the computer, there is something to take back once you have moved. */
     val canUndo: Boolean
-        get() = when (val ai = mode.aiSide) {
+        get() {
             // No undo on two phones.
-            null -> mode !is GameMode.Remote && match.houses.isNotEmpty()
-            else -> match.houses.isNotEmpty() && positions().dropLast(1).any { it.sideToMove != ai }
+            if (mode is GameMode.Remote) return false
+            val before = positions()
+            if (before.size < 2) return false
+            val ai = mode.aiSide ?: return true
+            return before.dropLast(1).any { it.sideToMove != ai }
         }
 
     /** Hints are offered when it is your move. Never on two phones. */
@@ -178,23 +233,49 @@ class GameSession(
         lastResult = result
         message = null
         hintHouse = null
+        noteRound(result.events, result.state)
         onChange(saved)
-        if (result.state.isOver) onFinished(this)
+        if (result.state.isOver) finish()
         return result
     }
 
+    /** Nam-Nam: a round ended in these events, so say what it did to the houses. */
+    private fun noteRound(events: List<MoveEvent>, after: GameState) {
+        val round = events.filterIsInstance<MoveEvent.RoundOver>().lastOrNull()?.result ?: return
+        roundMessage = describe(round, after.roundHistory.dropLast(1).lastOrNull(), mode)
+    }
+
     /**
-     * Take back a move. Against the computer, its replies go too: back to a position where it is
-     * your turn (in Nam-Nam the computer can move twice running).
+     * The game has ended: tell `onFinished`, once per game. Undoing past the end and finishing
+     * again is the same game and is not told twice, as on iOS (`recordResult`).
+     */
+    private fun finish() {
+        if (resultRecorded) return
+        resultRecorded = true
+        onFinished(this)
+    }
+
+    /**
+     * Take back a move (or a stop both players agreed to). Against the computer, its replies go
+     * too: back to a position where it is your turn (in Nam-Nam the computer can move twice
+     * running). A resignation is taken back with the move before it, as on iOS.
      */
     fun undo() {
         if (!canUndo) return
         val ai = mode.aiSide
         val before = positions()
-        var keep = match.houses.size - 1
+        var keep = before.size - 2
         if (ai != null) while (keep > 0 && before[keep].sideToMove == ai) keep -= 1
-        match = match.copy(houses = match.houses.take(keep))
-        state = match.state()
+        // What was done, in order: a house sown from, or null for a stop.
+        val done = buildList {
+            for (ply in 0..match.houses.size) {
+                repeat(stops.count { it == ply }) { add(null) }
+                if (ply < match.houses.size) add(match.houses[ply])
+            }
+        }.take(keep)
+        stops = done.indices.filter { done[it] == null }.map { index -> done.take(index).count { it != null } }
+        match = match.copy(houses = done.filterNotNull(), resignedBy = null)
+        state = saved.state()
         lastResult = null
         message = null
         hintHouse = null
@@ -208,6 +289,9 @@ class GameSession(
         if (mode is GameMode.Remote) return
         val starter = if (mode == GameMode.PassAndPlay) match.starter.opponent else match.starter
         match = OwareMatch(rules = match.rules, starter = starter, game = match.game + 1)
+        stops = emptyList()
+        resultRecorded = false
+        roundMessage = null
         aiSeed = Random.nextLong().toULong()
         state = match.state()
         lastResult = null
@@ -222,6 +306,9 @@ class GameSession(
         leaveRemote()
         this.mode = mode
         match = OwareMatch(rules = match.rules, game = 1)
+        stops = emptyList()
+        resultRecorded = false
+        roundMessage = null
         aiSeed = Random.nextLong().toULong()
         state = match.state()
         lastResult = null
@@ -350,8 +437,14 @@ class GameSession(
      */
     val bottomSide: Player get() = remoteGame?.mySide ?: Player.South
 
-    /** A short name for whoever is on the other phone. */
-    val opponentName: String get() = remoteGame?.opponentName ?: ""
+    /** A short name for whoever the person on this phone is playing, as on iOS. */
+    val opponentName: String
+        get() = when (val mode = mode) {
+            is GameMode.VersusAI -> mode.difficulty.displayName
+            GameMode.PassAndPlay -> if (state.sideToMove == Player.South) "B" else "A"
+            is GameMode.JourneyMatch -> mode.journeyOpponent?.name ?: "Journey"
+            is GameMode.Remote -> mode.game.opponentName
+        }
 
     /** The phone in charge has sent moves the board has not shown yet. */
     val isBehind: Boolean get() = mode is GameMode.Remote && latestMatch.let { it != null && it != match }
@@ -384,14 +477,54 @@ class GameSession(
     /** Asked what to do about the silence, Keep waiting is one of the answers. */
     val canKeepWaiting: Boolean get() = offersComputer && keepsSeatWhileWaiting && !opponentLeft && !gameEnded
 
-    /** A game on two phones that a player may resign. */
-    val canEndGame: Boolean get() = mode is GameMode.Remote && isStarted && !state.isOver
+    /**
+     * A game in progress that a player may end (resign or agree to stop). The screen also waits
+     * until the seeds have stopped moving: the result would be drawn under the move.
+     */
+    val canEndGame: Boolean get() = (mode.isResumable || (mode is GameMode.Remote && isStarted)) && !state.isOver
 
-    /** You resign: the other player wins, on both phones. */
-    fun resign() {
-        val link = link ?: return
+    /** Stopping by agreement needs both players at one board; on two phones there is Resign. */
+    val canAgreeToStop: Boolean get() = mode.isResumable && canEndGame
+
+    /**
+     * `player` resigns (otherwise: you against the computer, or whoever is to move in Pass &
+     * Play). Resigning ends the whole game (in Nam-Nam, not just the round): the other side wins.
+     * On two phones you resign, and the other player wins on both.
+     */
+    fun resign(player: Player? = null) {
         if (!canEndGame) return
-        link.scope.launch { link.send(OwareIntent.Resign) }
+        if (mode is GameMode.Remote) {
+            val link = link ?: return
+            link.scope.launch { link.send(OwareIntent.Resign) }
+            return
+        }
+        val loser = player ?: mode.aiSide?.opponent ?: state.sideToMove
+        match = match.copy(resignedBy = loser)
+        state = state.copy(outcome = GameOutcome.Win(loser.opponent, GameEndReason.Agreement))
+        lastResult = null
+        message = null
+        hintHouse = null
+        isThinking = false
+        onChange(saved)
+        finish()
+    }
+
+    /**
+     * Both sides stop here and each keeps the seeds on their own side. Abapa: the game ends and
+     * the scores decide it. Nam-Nam: the round ends and houses are shared out as usual.
+     */
+    fun agreeToStop() {
+        if (!canAgreeToStop) return
+        val (ended, events) = state.endingByAgreement()
+        stops = stops + match.houses.size
+        state = ended
+        noteRound(events, ended)
+        lastResult = null
+        message = null
+        hintHouse = null
+        isThinking = false
+        onChange(saved)
+        if (ended.isOver) finish()
     }
 
     /**
@@ -433,6 +566,8 @@ class GameSession(
         settleAhead()
         val table = link.table
         table?.match?.let { match = it }
+        stops = emptyList()
+        roundMessage = null
         latestMatch = match
         hostMatch = match
         state = runCatching { match.state() }.getOrDefault(state)
@@ -711,6 +846,7 @@ class GameSession(
                 state = result.state
                 lastResult = result
                 message = null
+                noteRound(result.events, result.state)
                 return true
             }
         }
@@ -719,20 +855,19 @@ class GameSession(
         lastResult = null
         message = null
         hintHouse = null
+        roundMessage = null
         return true
     }
 
     // endregion
 
-    /** The position before each move: index 0 is the opening, index n the position after n moves. */
-    private fun positions(): List<GameState> {
-        var position = GameState.initial(rules = match.rules, sideToMove = match.starter)
-        val out = mutableListOf(position)
-        for (house in match.houses) {
-            position = position.applying(Move(position.sideToMove, house)).state
-            out += position
-        }
-        return out
+    /** The position at the opening and after each move and each stop (`SavedGame.positions`). */
+    private fun positions(): List<GameState> = saved.positions()
+
+    /** TalkBack's way of looking ahead: where the last seed from `house` lands and what it takes. Null if it cannot be sown. */
+    fun previewDescription(house: Int): String? {
+        if (house !in 0 until GameState.HOUSE_COUNT) return null
+        return state.preview(Move(state.owner(house), house))?.let { previewDescription(it) }
     }
 
     private fun explain(error: MoveError, house: Int): String? = when (error) {
@@ -762,6 +897,80 @@ class GameSession(
                 who + reasonSuffix(outcome.reason)
             }
             is GameOutcome.Draw -> "Draw" + reasonSuffix(outcome.reason)
+        }
+
+        /**
+         * What TalkBack says once a move has finished on the board: who played where, what was
+         * taken, how a round or the game ended, and whose turn it is. The iOS app's words.
+         */
+        fun announcement(move: Move, events: List<MoveEvent>, after: GameState, mode: GameMode, opponentName: String): String {
+            fun name(player: Player): String = when {
+                mode == GameMode.PassAndPlay -> player.label
+                player == mode.otherSide -> opponentName
+                else -> "You"
+            }
+            val taken = IntArray(2)
+            for (event in events) if (event is MoveEvent.Capture) taken[event.by.rawValue] += event.seeds
+            val mover = move.player
+            val parts = mutableListOf("${name(mover)} played ${move.notation}")
+            if (taken[mover.rawValue] > 0) parts[0] += " and took ${taken[mover.rawValue]} seeds"
+            if (taken[mover.opponent.rawValue] > 0) parts += "${name(mover.opponent)} got ${taken[mover.opponent.rawValue]}"
+            events.filterIsInstance<MoveEvent.RoundOver>().lastOrNull()?.let {
+                parts += describe(it.result, after.roundHistory.dropLast(1).lastOrNull(), mode)
+            }
+            val outcome = after.outcome
+            when {
+                outcome != null -> parts += describe(outcome, mode)
+                mode is GameMode.VersusAI || mode is GameMode.JourneyMatch -> if (after.sideToMove != mode.aiSide) parts += "Your move"
+                mode == GameMode.PassAndPlay -> parts += "${after.sideToMove.label} to move"
+                mode is GameMode.Remote -> parts += if (after.sideToMove == mode.game.mySide) "Your move" else "${mode.game.opponentName}'s turn"
+            }
+            return parts.joinToString(". ") + "."
+        }
+
+        /** Spoken for the "Preview this move" action. */
+        fun previewDescription(preview: MovePreview): String {
+            val landing = Move(preview.move.player, preview.landingHouse).notation
+            val taking = if (preview.capturedSeeds > 0) "takes ${preview.capturedSeeds} seeds" else "takes nothing"
+            val forfeit = if (preview.grandSlamForfeited) ", but the grand slam is forfeited" else ""
+            return "${preview.move.notation}: last seed lands in $landing, $taking$forfeit."
+        }
+
+        /**
+         * "Round 1: you 28, them 20 — you gain 1 house, now 7". The round's seeds and what they
+         * did to the houses, measured against the round before: houses are refilled from each
+         * round's seeds, so winning a round can still cost a house.
+         */
+        fun describe(round: RoundResult, previous: RoundResult?, mode: GameMode): String {
+            fun houses(result: RoundResult?, player: Player): Int = when {
+                result == null -> 6
+                player == Player.South -> result.southHouses
+                else -> result.northHouses
+            }
+            fun change(n: Int) = "${abs(n)} house${if (abs(n) == 1) "" else "s"}"
+            if (mode == GameMode.PassAndPlay) {
+                val before = houses(previous, Player.South)
+                val after = houses(round, Player.South)
+                val moved = after - before
+                val what = if (moved == 0) "houses stay as they were" else if (moved > 0) "A takes ${change(moved)}" else "B takes ${change(moved)}"
+                return "Round ${round.round}: A ${round.southSeeds}, B ${round.northSeeds} — $what. A $after, B ${12 - after}"
+            }
+            val you = mode.otherSide?.opponent ?: Player.South
+            val mine = if (you == Player.South) round.southSeeds else round.northSeeds
+            val theirs = if (you == Player.South) round.northSeeds else round.southSeeds
+            val before = houses(previous, you)
+            val after = houses(round, you)
+            val moved = after - before
+            val what = when {
+                // Houses come from this round's seeds, four each: winning the round is not enough to
+                // keep them all. Say why, or a won round that costs a house looks like a mistake.
+                moved < 0 && mine > theirs -> "$before houses need ${before * 4} seeds: now $after"
+                moved > 0 && mine < theirs -> "$before houses need only ${before * 4}: now $after"
+                moved == 0 -> "you keep $after houses"
+                moved > 0 -> "you gain ${change(moved)}, now $after"
+                else -> "you lose ${change(moved)}, now $after"
+            }
+            return "Round ${round.round}: you $mine, them $theirs — $what"
         }
 
         private fun reasonSuffix(reason: GameEndReason): String = when (reason) {

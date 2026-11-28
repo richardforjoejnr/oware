@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -36,6 +38,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -52,6 +55,8 @@ import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.oware.game.AppSettings
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
+import com.richardforjoe.oware.game.BoardUse
+import com.richardforjoe.oware.game.ReviewMoments
 import com.richardforjoe.oware.game.GameSession
 import com.richardforjoe.oware.game.GameMode
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +69,12 @@ const val MINIMUM_THINK_MS = 650L
 
 /** How long a hint stays lit. */
 const val HINT_SHOWN_MS = 2200L
+
+/** How long the words about a Nam-Nam round just ended stay up, as on iOS. */
+const val ROUND_MESSAGE_MS = 6000L
+
+/** How long after a result the rating question waits, as on iOS. */
+const val REVIEW_ASK_MS = 1500L
 
 
 /** A round chip with a word on it: Home and Undo. At least 48 dp, as Android asks. */
@@ -116,6 +127,10 @@ fun GameScreen(
     /** Journey: the match after this one, if there is one to go on to. */
     nextJourneyMatch: (GameMode.JourneyMatch) -> GameMode.JourneyMatch? = { null },
     onJourney: () -> Unit = onHome,
+    /** The high points worth asking for a rating at; with [onRate], the game-over card offers Rate Lelu Oware at one. */
+    review: ReviewMoments? = null,
+    /** Opens the app's page on Google Play; null while it has none. */
+    onRate: (() -> Unit)? = null,
 ) {
     // On two phones both sow at the slower phone's speed, so the boards stay together.
     // A faster setting shortens every pause; Normal is the iOS board's own pace.
@@ -124,6 +139,7 @@ fun GameScreen(
     // Leaving a game on two phones says goodbye to the other phone, so it is asked first.
     val confirmLeave = remember { mutableStateOf(false) }
     val confirmResign = remember { mutableStateOf(false) }
+    val view = LocalView.current
     val leaveGame = {
         session.leaveNearbyGame()
         onHome()
@@ -144,6 +160,8 @@ fun GameScreen(
     var shown by remember { mutableStateOf(session.state) }
     LaunchedEffect(session.state) {
         val result = session.lastResult
+        // The move this effect is about to show, if the position changed by one.
+        val moved = result?.takeIf { it.state == session.state && shown != session.state }
         if (result != null && result.state == session.state && shown != session.state && !fastAnimations) {
             busy = true
             val pause = BoardSteps.pauses(result)
@@ -159,8 +177,25 @@ fun GameScreen(
         picture = BoardPicture.of(session.state)
         shown = session.state
         busy = false
+        // TalkBack is told what the move did once it has been shown, in the iOS app's words.
+        if (moved != null) {
+            @Suppress("DEPRECATION")
+            view.announceForAccessibility(GameSession.announcement(moved.move, moved.events, moved.state, session.mode, session.opponentName))
+        }
     }
     if (session.remoteGame != null) RemoteBoardPace(session, shown, busy)
+
+    // Nam-Nam: what the round just ended did to the houses, shown for six seconds as on iOS.
+    val roundAtStart = remember { session.roundMessage }
+    var roundShown by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(session.roundMessage) {
+        val said = session.roundMessage
+        if (said != null && said != roundAtStart) {
+            roundShown = said
+            delay(ROUND_MESSAGE_MS)
+        }
+        roundShown = null
+    }
 
     // The computer's turn: once the board has caught up with the position, it thinks off the
     // main thread, never for less than a moment, and plays.
@@ -227,6 +262,9 @@ fun GameScreen(
                 // On your own phone your row is the near one, whichever side you play.
                 bottomSide = session.bottomSide,
                 countsHouses = state.rules.variant == RuleSet.Variant.NamNam,
+                showCounts = settings.labelsHouses(BoardUse.Game.countsSeeds),
+                showHouseNames = settings.labelsHouses(BoardUse.Game.namesHouses),
+                onPreview = { house -> session.previewDescription(house)?.let { @Suppress("DEPRECATION") view.announceForAccessibility(it) } },
             )
             PlayerStrip(near, if (near == Player.South) southName else northName, toMove = !state.isOver && state.sideToMove == near) {
                 Column(horizontalAlignment = Alignment.End) {
@@ -235,12 +273,16 @@ fun GameScreen(
                         Modifier.testTag(TestTags.TURN_INDICATOR).semantics { liveRegion = LiveRegionMode.Polite },
                         style = Theme.body(17).copy(color = Theme.goldLight),
                     )
-                    val note = session.message ?: roundNote(session)
+                    val note = session.message ?: roundShown ?: roundNote(session)
                     if (note != null) BasicText(note, Modifier.testTag(TestTags.HINT), style = Theme.caption())
                 }
                 // On two phones there is no hint and no undo: Resign instead.
                 if (mode is GameMode.Remote) {
                     Chip("Resign", TestTags.Online.END_GAME, "End game", enabled = session.canEndGame && !busy) { confirmResign.value = true }
+                }
+                // End the game or the round: beside your name, as on iOS. A flag, for Resign and Stop.
+                if (mode !is GameMode.Remote && !state.isOver) {
+                    Chip("⚑", TestTags.Online.END_GAME, "End game", enabled = session.canEndGame && !busy) { confirmResign.value = true }
                 }
                 // Nyansapo, the wisdom knot: what the strong engine would play, lit for a moment.
                 if (mode !is GameMode.Remote) Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy, glyph = Adinkra.Nyansapo) {
@@ -260,6 +302,12 @@ fun GameScreen(
             }
         }
         if (mode is GameMode.Remote) RemoteGameLayer(session, confirmLeave, confirmResign, onLeave = leaveGame)
+        if (mode !is GameMode.Remote) {
+            val canEnd = session.canEndGame && !busy
+            // The computer started sowing (or the game ended) while the question was open: it closes.
+            LaunchedEffect(canEnd) { if (!canEnd) confirmResign.value = false }
+            if (confirmResign.value && canEnd) EndGameCard(session) { confirmResign.value = false }
+        }
 
         val title = session.gameOverTitle
         if (title != null && !busy) {
@@ -270,7 +318,8 @@ fun GameScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
-                    Modifier.widthIn(max = 360.dp).padding(28.dp),
+                    // Scrolls when the card is taller than the screen (a phone on its side, large text).
+                    Modifier.widthIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
@@ -300,6 +349,16 @@ fun GameScreen(
                         ) { session.playAgain() }
                         WoodPlank("Home", "back to the start", TestTags.HOME_OVERLAY, onClick = onHome)
                     }
+                    // A high point (3rd win, a finished chapter): ask for a rating, once the result
+                    // has sunk in. Never in a test run.
+                    var rate by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        if (review == null || onRate == null || settings.testMode || !review.takePending()) return@LaunchedEffect
+                        delay(REVIEW_ASK_MS)
+                        rate = true
+                        review.asked()
+                    }
+                    if (rate && onRate != null) WoodPlank("Rate Lelu Oware", "a review helps others find it", "btn-rate", onClick = onRate)
                 }
             }
         }

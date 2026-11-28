@@ -48,12 +48,17 @@ import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.oware.game.AppSettings
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
+import com.richardforjoe.oware.game.BoardUse
+import com.richardforjoe.oware.game.RiddleReminder
 import com.richardforjoe.oware.game.PuzzleAttempt
 import com.richardforjoe.oware.game.PuzzleLibrary
 import com.richardforjoe.oware.game.Tutorial
 import com.richardforjoe.oware.game.attempt
 import com.richardforjoe.oware.game.turnDescription
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** A word to tap, in the line under the board (Next, Reset): gold when it is the thing to do. */
 @Composable
@@ -123,8 +128,11 @@ fun RiddleScreen(
     settings: AppSettings,
     onNext: (Puzzle) -> Unit,
     onAll: () -> Unit,
+    /** The morning note: told when the daily riddle is solved, and offered once under it. */
+    reminder: RiddleReminder? = null,
 ) {
     BackHandler(onBack = onAll)
+    val scope = rememberCoroutineScope()
     // A new riddle starts everything afresh.
     key(puzzle.id) {
         var state by remember { mutableStateOf(puzzle.state) }
@@ -146,10 +154,18 @@ fun RiddleScreen(
                         result = move
                         state = move.state
                         attempt = puzzle.attempt(move.move)
-                        if (attempt == PuzzleAttempt.Solved) library.markSolved(puzzle)
+                        if (attempt == PuzzleAttempt.Solved) {
+                            val daily = library.isDaily(puzzle)
+                            library.markSolved(puzzle)
+                            if (daily && reminder != null) {
+                                reminder.dailySolved(PuzzleLibrary.dayNumber())
+                                reminder.reschedule(solvedToday = true, streak = library.currentStreak())
+                            }
+                        }
                     }
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Ananse"))
+            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Ananse"),
+                showCounts = settings.labelsHouses(BoardUse.Riddle.countsSeeds), showHouseNames = settings.labelsHouses(BoardUse.Riddle.namesHouses))
             Column(
                 Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -177,6 +193,21 @@ fun RiddleScreen(
                             }
                         }
                     }
+                }
+                // Once, after daily riddles on two different days: a morning note, if they want one.
+                if (reminder != null && attempt == PuzzleAttempt.Solved && !busy && library.isDaily(puzzle) && reminder.shouldOffer) {
+                    SmallButton("Remind me each morning", "btn-riddle-reminder") {
+                        scope.launch {
+                            reminder.turnOn(solvedToday = true, streak = library.currentStreak())
+                            if (reminder.isOn) {
+                                note = "A note at 9 am when the next riddle is ready."
+                                delay(3000)
+                                note = null
+                            }
+                        }
+                    }
+                    // Offered once: when it goes (tapped, next riddle, or leaving), it is not offered again.
+                    DisposableEffect(Unit) { onDispose { reminder.offerShown() } }
                 }
             }
         }
@@ -216,7 +247,8 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
                         done = true
                     }
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Nana"))
+            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Nana"),
+                showCounts = settings.labelsHouses(BoardUse.Lesson.countsSeeds), showHouseNames = settings.labelsHouses(BoardUse.Lesson.namesHouses))
             Column(
                 Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 24.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

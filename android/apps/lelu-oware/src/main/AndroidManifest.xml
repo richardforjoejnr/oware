@@ -4,6 +4,12 @@
     <!-- Play online talks to the relay (docs/ONLINE_PLAY.md). Nothing else leaves the phone. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The morning riddle note, only if the player turns it on (Settings, or the offer under a
+         solved daily riddle): asked for at that moment, never at launch. The alarm for it is set
+         again after the phone restarts. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- A game: Android 16 then keeps the orientation each screen asks for on tablets. -->
     <application
         android:allowBackup="false"
@@ -44,5 +50,16 @@
                 <data android:scheme="https" android:host="leluoware.com" android:pathPrefix="/lelu-oware/join" />
             </intent-filter>
         </activity>
+
+        <!-- Shows the riddle note when its alarm goes off; sets the alarm again after a restart
+             or an update. Only this app and Android itself can reach it. -->
+        <receiver
+            android:name=".reminder.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

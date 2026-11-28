@@ -27,8 +27,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
@@ -70,6 +72,10 @@ private val passAndPlayNames = listOf("Player A", "Player B")
  * @param sideNames what the plaques say, South's then North's ("You", "Computer").
  * @param countsHouses Nam-Nam: the plaques also say how many houses each side holds.
  * @param bottomSide the player nearest you: South unless you play North on your own phone (a game on two phones).
+ * @param showCounts the number of seeds is written by each house: in the lesson and the riddles, and in
+ *   games when Settings asks (`AppSettings.labelsHouses`). The stores always show the score.
+ * @param showHouseNames each house's name (A1…B6) is written by it: in the lesson, and when Settings asks.
+ * @param onPreview TalkBack's "Preview this move" for a house: says where its last seed would land.
  */
 @Composable
 fun BoardView(
@@ -81,6 +87,9 @@ fun BoardView(
     sideNames: List<String> = passAndPlayNames,
     countsHouses: Boolean = false,
     bottomSide: Player = Player.South,
+    showCounts: Boolean = false,
+    showHouseNames: Boolean = false,
+    onPreview: ((Int) -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val scope = rememberCoroutineScope()
@@ -119,7 +128,7 @@ fun BoardView(
         val sprites = remember(layout, resources) { BoardSprites.make(resources, layout, density.density) }
         val labels = remember(layout, density) { BoardLabels(layout, density) }
         Canvas(Modifier.fillMaxSize()) {
-            drawBoard(layout, sprites, labels, measurer, picture, toMove, sideNames, countsHouses) { lift[it].value }
+            drawBoard(layout, sprites, labels, measurer, picture, toMove, sideNames, countsHouses, showCounts, showHouseNames) { lift[it].value }
         }
 
         for (player in Player.entries) {
@@ -165,6 +174,9 @@ fun BoardView(
                     .semantics {
                         contentDescription = name
                         stateDescription = "${picture.houses[house]} seeds"
+                        if (onPreview != null && house in playable) {
+                            customActions = listOf(CustomAccessibilityAction("Preview this move") { onPreview(house); true })
+                        }
                     }
                     // No ripple: the lift is the answer to a touch.
                     .clickable(
@@ -196,6 +208,9 @@ private class BoardLabels(layout: BoardLayout, private val density: Density) {
     /** iOS draws the counts in Georgia; here the same serif the titles use, in its text cut. */
     val count = TextStyle(fontFamily = Theme.serifText, fontWeight = FontWeight.Medium, fontSize = size(layout.cell * 0.2f), color = Color(0xE6F5E6C7))
     val countShadow = count.copy(color = Color(0xD9140A05))
+
+    /** A house's name: iOS draws it in bold Georgia, in brass. */
+    val name = TextStyle(fontFamily = Theme.serifText, fontWeight = FontWeight.Bold, fontSize = size(layout.cell * 0.18f), color = Color(0xFFF2BD38))
     val store = count.copy(fontSize = size(layout.cell * 0.3f), color = Color(0xE6EDE3D1))
 
     // The plaques are carved pieces, lettered to fit them: their type follows the plaque, not the reader's setting.
@@ -215,7 +230,8 @@ private class BoardLabels(layout: BoardLayout, private val density: Density) {
  */
 private fun DrawScope.drawBoard(
     layout: BoardLayout, sprites: BoardSprites, labels: BoardLabels, measurer: TextMeasurer,
-    picture: BoardPicture, toMove: Player?, sideNames: List<String>, countsHouses: Boolean, lift: (Int) -> Float,
+    picture: BoardPicture, toMove: Player?, sideNames: List<String>, countsHouses: Boolean,
+    showCounts: Boolean, showHouseNames: Boolean, lift: (Int) -> Float,
 ) {
     drawImage(sprites.slab)
 
@@ -286,19 +302,30 @@ private fun DrawScope.drawBoard(
         rotate((look / 8 % 360).toFloat(), center) { drawCentered(sprites.seeds[look % 8], center) }
     }
 
-    // Counts beside their houses, and at the outer end of each trough. Nothing is written for none.
-    for (house in 0 until 12) {
-        if (picture.houses[house] <= 0) continue
-        val at = layout.countLabelPoint(house)
-        val text = measurer.measure(picture.houses[house].toString(), labels.count)
-        // Kept on the board: on a short, wide board the outer counts would otherwise run off it.
-        val topLeft = Offset(
-            (at.x - text.size.width / 2f).coerceIn(0f, max(0f, size.width - text.size.width)),
-            (at.y - text.size.height / 2f).coerceIn(0f, max(0f, size.height - text.size.height)),
-        )
-        drawText(measurer.measure(picture.houses[house].toString(), labels.countShadow), topLeft = topLeft + Offset(0.7f, 0.9f) * labels.point)
-        drawText(text, topLeft = topLeft)
+    // Kept on the board: on a short, wide board the outer labels would otherwise run off it.
+    fun onBoard(at: BoardLayout.Point, width: Int, height: Int) = Offset(
+        (at.x - width / 2f).coerceIn(0f, max(0f, size.width - width)),
+        (at.y - height / 2f).coerceIn(0f, max(0f, size.height - height)),
+    )
+    // Names (A1…B6) beside their houses, when asked for: the lesson, or the player's setting.
+    if (showHouseNames) {
+        for (house in 0 until 12) {
+            val text = measurer.measure("${if (house < 6) "A" else "B"}${house % 6 + 1}", labels.name)
+            drawText(text, topLeft = onBoard(layout.nameLabelPoint(house), text.size.width, text.size.height))
+        }
     }
+    // Counts beside their houses, when asked for: the lesson, the riddles, or the player's setting.
+    // Nothing is written for none.
+    if (showCounts) {
+        for (house in 0 until 12) {
+            if (picture.houses[house] <= 0) continue
+            val text = measurer.measure(picture.houses[house].toString(), labels.count)
+            val topLeft = onBoard(layout.countLabelPoint(house, withName = showHouseNames), text.size.width, text.size.height)
+            drawText(measurer.measure(picture.houses[house].toString(), labels.countShadow), topLeft = topLeft + Offset(0.7f, 0.9f) * labels.point)
+            drawText(text, topLeft = topLeft)
+        }
+    }
+    // The score, at the outer end of each trough: always.
     for (player in Player.entries) {
         val count = picture.stores[player.rawValue]
         if (count <= 0) continue
