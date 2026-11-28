@@ -86,5 +86,11 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // The list of identifiers the iOS end-to-end tests use is an input to TestTagsTest.
     inputs.file(rootProject.file("../apps/lelu-oware/e2e/helpers/board.ts"))
+    // The riddles and the words are the iOS app's: PuzzleLibraryTest and WordsMatchIosTest read them.
+    inputs.dir(rootProject.file("../apps/lelu-oware/Oware/Resources/Puzzles"))
+    inputs.files(
+        listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift")
+            .map { rootProject.file("../apps/lelu-oware/Oware/Sources/$it") },
+    )
     testLogging { events("failed") }
 }

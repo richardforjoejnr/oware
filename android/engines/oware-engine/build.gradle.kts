@@ -29,5 +29,7 @@ tasks.test {
     useJUnitPlatform()
     // The vectors are an input: a change to them runs the tests again.
     inputs.dir(rootProject.file("../shared/vectors/oware"))
+    // So are the riddles the iOS app ships, which PuzzleTest reads.
+    inputs.dir(rootProject.file("../apps/lelu-oware/Oware/Resources/Puzzles"))
     testLogging { events("failed") }
 }
