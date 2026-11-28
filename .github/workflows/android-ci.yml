@@ -9,11 +9,15 @@ on:
   pull_request:
     paths:
       - android/**
+      - shared/vectors/room-v2/**
+      - shared/vectors/relay-v1/**
       - .github/workflows/android-ci.yml
   push:
     branches: [main]
     paths:
       - android/**
+      - shared/vectors/room-v2/**
+      - shared/vectors/relay-v1/**
       - .github/workflows/android-ci.yml
   # Actions ▸ Android CI ▸ Run workflow: a build for friends from any branch.
   workflow_dispatch:
@@ -40,12 +44,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Oware rules against shared/vectors/oware
         run: ./gradlew :engines:oware-engine:test --console=plain
+      - name: Rooms and the relay against shared/vectors/room-v2 and relay-v1
+        run: ./gradlew :kits:match-kit:test --console=plain
       - name: Test report
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-engine-test-report
-          path: android/engines/*/build/reports/tests
+          path: |
+            android/engines/*/build/reports/tests
+            android/kits/*/build/reports/tests
 
   # Lelu Oware's app: its unit tests, lint, and the APK friends install by hand
   # (apps/lelu-oware/docs/ANDROID.md ▸ Builds for friends). The APK is on the run's page under
