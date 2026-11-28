@@ -92,5 +92,7 @@ tasks.withType<Test>().configureEach {
         listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift")
             .map { rootProject.file("../apps/lelu-oware/Oware/Sources/$it") },
     )
+    // The shared colours and timings are an input to ThemeTokensTest.
+    inputs.file(rootProject.file("../shared/tokens/tokens.json"))
     testLogging { events("failed") }
 }
