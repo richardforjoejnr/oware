@@ -48,6 +48,17 @@ object BoardSteps {
         }
     }
 
+    /**
+     * How far into a step its sound and touch belong, in milliseconds at Normal speed, as on iOS:
+     * a seed clicks when it lands, not when the hand sets off, and a capture sounds when the
+     * marked house's seeds leave. A lift is heard at once.
+     */
+    fun feedbackAfter(event: MoveEvent?, sows: Int): Long = when (event) {
+        is MoveEvent.Sow -> sowTiming(sows).let { (step, drop) -> ((step * 0.7 + drop * 0.9) * 1000).toLong() }
+        is MoveEvent.Capture -> 600
+        else -> 0
+    }
+
     /** How many seeds a move sows. */
     fun sows(result: MoveResult): Int = result.events.count { it is MoveEvent.Sow }
 

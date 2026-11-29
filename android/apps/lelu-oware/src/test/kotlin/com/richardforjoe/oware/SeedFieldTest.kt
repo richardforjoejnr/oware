@@ -293,6 +293,29 @@ class SeedFieldTest {
     }
 
     @Test
+    fun `a seed is heard when it lands and a capture when its seeds leave, never after the step is over`() {
+        for (sows in listOf(1, 4, 12, 30)) {
+            val (step, drop) = BoardSteps.sowTiming(sows)
+            val lands = ((step * 0.7 + drop) * 1000).toLong()
+            val heard = BoardSteps.feedbackAfter(MoveEvent.Sow(3, 2), sows)
+            assertTrue(heard in (lands - 20)..lands, "$sows seeds: heard at $heard ms, lands at $lands ms")
+        }
+        assertEquals(600, BoardSteps.feedbackAfter(MoveEvent.Capture(7, 2, Player.South), 4))
+        assertEquals(0, BoardSteps.feedbackAfter(MoveEvent.PickUp(0, 4), 4))
+        assertEquals(0, BoardSteps.feedbackAfter(MoveEvent.Relay(5, 3), 4))
+        assertEquals(0, BoardSteps.feedbackAfter(null, 4))
+        val session = GameSession(RuleSet.namNam)
+        val random = Random(5)
+        repeat(60) {
+            if (session.state.isOver) return@repeat
+            val legal = session.state.legalMoves()
+            val result = session.play(legal[random.nextInt(legal.size)].absoluteIndex)!!
+            val pause = BoardSteps.pauses(result)
+            for (event in result.events) assertTrue(BoardSteps.feedbackAfter(event, BoardSteps.sows(result)) <= pause(event), "$event is heard after its step")
+        }
+    }
+
+    @Test
     fun `a puff where a seed lands spreads and fades away`() {
         val field = SeedField()
         val session = GameSession(RuleSet.abapa)

@@ -106,8 +106,12 @@ private fun movePictures(state: GameState, lastResult: MoveResult?, settings: Ap
             for ((step, event) in BoardSteps.withEvents(shown, lastResult)) {
                 picture = step
                 motion = event?.let { BoardMotion(it, speed, sows) }
+                // The sound and the touch come when the thing happens: a seed lands, the seeds leave.
+                val whole = (pause(event) / speed).toLong()
+                val before = minOf((BoardSteps.feedbackAfter(event, sows) / speed).toLong(), whole)
+                delay(before)
                 if (event != null) feedback.on(event)
-                delay((pause(event) / speed).toLong())
+                delay(whole - before)
             }
         }
         motion = null
