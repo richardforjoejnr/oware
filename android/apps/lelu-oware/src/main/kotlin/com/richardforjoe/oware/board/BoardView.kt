@@ -4,6 +4,14 @@ import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -75,6 +83,7 @@ private val passAndPlayNames = listOf("Player A", "Player B")
  * @param showCounts the number of seeds is written by each house: in the lesson and the riddles, and in
  *   games when Settings asks (`AppSettings.labelsHouses`). The stores always show the score.
  * @param showHouseNames each house's name (A1…B6) is written by it: in the lesson, and when Settings asks.
+ * @param motion what the move being shown is doing in this picture, for the seeds to act out; none at rest.
  * @param onPreview TalkBack's "Preview this move" for a house: says where its last seed would land.
  */
 @Composable
@@ -90,6 +99,7 @@ fun BoardView(
     showCounts: Boolean = false,
     showHouseNames: Boolean = false,
     onPreview: ((Int) -> Unit)? = null,
+    motion: BoardMotion? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val scope = rememberCoroutineScope()
@@ -121,14 +131,30 @@ fun BoardView(
     ) {
         val density = LocalDensity.current
         val resources = LocalResources.current
+        val context = LocalContext.current
         val layout = remember(constraints.maxWidth, constraints.maxHeight, bottomSide) {
             BoardLayout(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), bottomSide)
         }
         // Scaled and baked once for this size of board, as iOS bakes its slab.
         val sprites = remember(layout, resources) { BoardSprites.make(resources, layout, density.density) }
         val labels = remember(layout, density) { BoardLabels(layout, density) }
+        // The seeds, each a thing of its own, acting out the move. They are brought up to date
+        // wherever they are next needed, to move or to be drawn (a step is acted out once).
+        val calm = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+        val field = remember(calm) { SeedField(calm) }
+        var frame by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(picture, motion, layout) {
+            field.show(picture, motion, layout)
+            try {
+                while (field.isMoving) withFrameNanos { field.advance(it); frame = it }
+            } finally {
+                field.pause()
+            }
+        }
         Canvas(Modifier.fillMaxSize()) {
-            drawBoard(layout, sprites, labels, measurer, picture, toMove, sideNames, countsHouses, showCounts, showHouseNames) { lift[it].value }
+            frame   // read, so each frame of a move is drawn
+            field.show(picture, motion, layout)
+            drawBoard(layout, sprites, labels, measurer, picture, field, toMove, sideNames, countsHouses, showCounts, showHouseNames) { lift[it].value }
         }
 
         for (player in Player.entries) {
@@ -230,7 +256,7 @@ private class BoardLabels(layout: BoardLayout, private val density: Density) {
  */
 private fun DrawScope.drawBoard(
     layout: BoardLayout, sprites: BoardSprites, labels: BoardLabels, measurer: TextMeasurer,
-    picture: BoardPicture, toMove: Player?, sideNames: List<String>, countsHouses: Boolean,
+    picture: BoardPicture, field: SeedField, toMove: Player?, sideNames: List<String>, countsHouses: Boolean,
     showCounts: Boolean, showHouseNames: Boolean, lift: (Int) -> Float,
 ) {
     drawImage(sprites.slab)
@@ -287,19 +313,41 @@ private fun DrawScope.drawBoard(
         }
     }
 
-    // Seeds: where each rests, and which of the eight nickernuts it is, turned which way.
+    // Seeds, as the iOS scene layers them: rings of light under the seeds at rest (every shadow
+    // under every seed), and over them all the seeds in the hand or in the air.
     val r = layout.seedRadius
-    val seeds = buildList {
-        for (house in 0 until 12) for (k in 0 until max(0, picture.houses[house])) add(Triple(layout.seedSlot(house, k), house, k))
-        for (player in Player.entries) for (k in 0 until max(0, picture.stores[player.rawValue])) add(Triple(layout.storeSlot(player, k), 12 + player.rawValue, k))
+    for (ring in field.rings) {
+        val center = Offset(ring.x, ring.y)
+        if (ring.isPuff) {
+            drawCircle(Color.White.copy(alpha = ring.alpha), r * 0.9f * ring.spread, center, style = Stroke(labels.point))
+        } else {
+            val radius = layout.houseRadius
+            drawOval(
+                Color(0x99190D05).copy(alpha = 0.6f * ring.alpha), Offset(center.x - radius, center.y - radius * 0.86f),
+                Size(radius * 2, radius * 1.72f), style = Stroke(2 * labels.point),
+            )
+        }
     }
-    for ((slot, _, _) in seeds) {
-        drawOval(Color.Black.copy(alpha = 0.42f), Offset(slot.x - r + r * 0.18f, slot.y - r * 0.85f + r * 0.22f), Size(r * 2.0f, r * 1.7f))
+    fun shadow(seed: SeedField.Seed) {
+        // Lifted, the shadow slides away and fades: that is what reads as height.
+        val dx = r * (0.18f + 0.72f * seed.lift)
+        val dy = r * (0.22f + 0.88f * seed.lift)
+        drawOval(Color.Black.copy(alpha = 0.42f * (1f - 0.78f * seed.lift)), Offset(seed.x - r + dx, seed.y - r * 0.85f + dy), Size(r * 2.0f, r * 1.7f))
     }
-    for ((slot, place, k) in seeds) {
-        val look = seedLook(place, k)
-        val center = Offset(slot.x, slot.y)
-        rotate((look / 8 % 360).toFloat(), center) { drawCentered(sprites.seeds[look % 8], center) }
+    fun body(seed: SeedField.Seed) {
+        val center = Offset(seed.x, seed.y)
+        val size = seed.scale * (1f + 0.18f * seed.lift)
+        withTransform({
+            scale(size, size * seed.squash, center)
+            rotate(seed.turn, center)
+        }) { drawCentered(sprites.seeds[seed.sprite], center) }
+    }
+    val resting = field.resting
+    for (seed in resting) shadow(seed)
+    for (seed in resting) body(seed)
+    for (seed in field.flying) {
+        shadow(seed)
+        body(seed)
     }
 
     // Kept on the board: on a short, wide board the outer labels would otherwise run off it.
@@ -337,14 +385,4 @@ private fun DrawScope.drawBoard(
 
 private fun DrawScope.drawCentered(image: ImageBitmap, center: Offset, alpha: Float = 1f) {
     drawImage(image, Offset(center.x - image.width / 2f, center.y - image.height / 2f), alpha = alpha)
-}
-
-/**
- * Which seed sprite a seed is and how it is turned. iOS picks both at random each time it draws;
- * here they follow from where the seed lies, so a seed looks the same from one frame to the next.
- */
-private fun seedLook(place: Int, k: Int): Int {
-    var h = (place * 73 + k + 1) * -1640531535
-    h = h xor (h ushr 15)
-    return h and 0x7FFFFFFF
 }

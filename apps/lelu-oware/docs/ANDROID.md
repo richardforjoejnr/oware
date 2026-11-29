@@ -44,9 +44,11 @@ app as soon as there is something to play. Google Play's testing tracks come lat
 undo; two players on one phone; the Journey with its chapters, opponents and stars; Ananse's
 riddles with a new one each day; the five-minute lesson; rules and heritage; Settings. Abapa or
 Nam-Nam. The carved board, seeds, icons and sounds of the iPhone app, and Source Serif 4 for the
-text. The game is kept when the app is closed. Not in it yet: Play online (being built), the
-riddle reminder, the other board looks, seeds that fly from house to house (they appear in place),
-and house names by the houses.
+text. The game is kept when the app is closed. Since then: Play online, the riddle reminder, house
+names by the houses, and (2026-11-29) seeds that move as on the iPhone: a hand lifts a house's
+seeds, carries them round and lets one fall into each house, and captured seeds fly to the store
+(`board/SeedField.kt`, with the timings of `BoardScene.play`; the phone's "Remove animations"
+setting calms it as Reduce Motion does on iOS). Not in it yet: the other board looks.
 
 **Where the APK comes from:** every run of *Android CI* (a PR that touches `android/`, a push to
 `main`, or Actions ▸ Android CI ▸ Run workflow) builds `lelu-oware-android-<number>.apk` and keeps
@@ -129,7 +131,7 @@ example in `shared/vectors/room-v2` and `relay-v1`, `RoomTests`, `RoomSaveTests`
 |---|---|---|
 | `GameFlowTests`, `EndGameTests`, `RoundMessageTests`, `RulesFollowSettingsTests` | `GameFlowTest`, `GameFlowScreenTest`, `EndGameTest`, `RoundMessageTest`, `RulesFollowSettingsTest`, `GameSessionTest`, `ComputerGameTest` | Undoing the computer's own opening (not offered on Android yet) |
 | `AppSettingsTests`, `AppVersionTests`, `LinksTests`, `SplashScheduleTests`, `OwareAppTests` | Same names with `Test`, `LaunchOptionsTest` | The iOS-only preferences repair; Game Center, tips |
-| `AccessibilityTests`, `ThemeContrastTests`, `AdinkraIconsTests`, `BoardLayoutTests`, `BoardSceneTimingTests`, `SoundPlayerTests` | `AccessibilityTest`, `ThemeContrastTest`, `ThemeTokensTest`, `AdinkraIconsTest`, `BoardLayoutTest`, `SoundAndTouchTest` | "A board does not start the audio engine" (Android loads sounds with the game screen) |
+| `AccessibilityTests`, `ThemeContrastTests`, `AdinkraIconsTests`, `BoardLayoutTests`, `BoardSceneTimingTests`, `SoundPlayerTests` | `AccessibilityTest`, `ThemeContrastTest`, `ThemeTokensTest`, `AdinkraIconsTest`, `BoardLayoutTest`, `SoundAndTouchTest`, and `SeedFieldTest` for the seeds' movement (iOS has no test of that) | "A board does not start the audio engine" (Android loads sounds with the game screen) |
 | `LessonClarityTests`, `RiddleStreakTests`, `RiddleReminderTests`, `ReviewMomentsTests` | Same names with `Test`, `PuzzleLibraryTest`, `JourneyTest`, `WordsMatchIosTest` | |
 | `RoomVectorTests`, `ReadyHandshakeTests`, `RematchTests`, `RemoteGameTests`, `OnlinePairTests`, `OnlineThoroughTests`, `OnlineRejoinTests`, `OnlineHealthTests`, `RecentPlayersTests`, `InvitationsTests` | `online/` tests, `OnlineScreensTest` | Being asked to play again and blocking (no push on Android); the Settings switches Android does not have; a few long-run cases listed in the test files |
 | `PlayerEventsTests`, `TipStoreTests`, `FeatureTableTests`, `Nearby*Tests` | None | No analytics, tips, feature table or nearby play on Android |
