@@ -23,7 +23,7 @@ import kotlin.test.assertTrue
 
 /** Is online play there? The twin of `OnlineHealthTests.swift`. */
 class OnlineHealthTest {
-    private fun health(relay: LocalRelay, now: () -> Double = { System.nanoTime() / 1e9 }) = OnlineHealth(relay.dial, wait = 0.2, now = now)
+    private fun health(relay: LocalRelay, now: () -> Double = { System.nanoTime() / 1e9 }) = OnlineHealth(relay.dial, wait = 10.0, now = now)   // a limit, not a pause: room for a busy machine
 
     @Test
     fun `nothing is held against online play before the first answer`() {

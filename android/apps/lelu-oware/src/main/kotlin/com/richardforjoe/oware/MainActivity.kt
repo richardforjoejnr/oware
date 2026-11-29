@@ -38,6 +38,15 @@ import com.richardforjoe.oware.game.GameSession
 import com.richardforjoe.oware.game.SavedGame
 import kotlin.random.Random
 import com.richardforjoe.oware.game.GameStore
+import com.richardforjoe.oware.game.AppChannel
+import com.richardforjoe.oware.game.AppVersion
+import com.richardforjoe.oware.game.GameResults
+import com.richardforjoe.oware.game.KeptValues
+import com.richardforjoe.oware.game.Links
+import com.richardforjoe.oware.game.ReviewMoments
+import com.richardforjoe.oware.game.RiddleReminder
+import com.richardforjoe.oware.game.SplashSchedule
+import com.richardforjoe.oware.reminder.AndroidReminderScheduling
 import com.richardforjoe.oware.ui.GameScreen
 import com.richardforjoe.oware.ui.HomeScreen
 import com.richardforjoe.oware.ui.SettingsScreen
@@ -80,13 +89,19 @@ class LaunchOptions(intent: Intent?) {
     private fun number(name: String): Int? = extras?.let { @Suppress("DEPRECATION") it.get(name) }?.toString()?.toIntOrNull()
     val relayURL: String? = if (BuildConfig.DEBUG) extras?.getString("relayURL") else null
     val onlineDemo: Boolean = BuildConfig.DEBUG && flag("onlineDemo")
-    val demoScript = DemoPlayer.Script(resignAfter = number("demoResignAfter"), dropAfter = number("demoDropAfter"))
+    val demoScript = DemoPlayer.Script(
+        resignAfter = if (BuildConfig.DEBUG) number("demoResignAfter") else null,
+        dropAfter = if (BuildConfig.DEBUG) number("demoDropAfter") else null,
+    )
 }
 
 class MainActivity : ComponentActivity() {
     /** An invitation link that arrives while the app is open (`onNewIntent`). */
     private var openLink: ((String) -> Unit)? = null
     private var online: OnlineApp? = null
+
+    /** The riddle reminder is scheduled again each time the app comes to the front, so it skips a day already done. */
+    private var rescheduleReminder: (() -> Unit)? = null
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -97,6 +112,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         online?.let { it.scope.launch { it.health.check() } }
+        rescheduleReminder?.invoke()
     }
 
     @OptIn(ExperimentalComposeUiApi::class)
@@ -112,6 +128,7 @@ class MainActivity : ComponentActivity() {
             store.reset()
             progressStore.reset()
             AppSettings(filesDir).reset()
+            KeptValues.reset(filesDir)
             OnlineApp.reset(filesDir)
         }
         // Play online: made once for the app, so a game goes on when Android makes this screen again.
@@ -130,11 +147,25 @@ class MainActivity : ComponentActivity() {
         // "Remove animations" in the phone's own settings: moves are then shown at once.
         val animationsRemoved = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
-        /** A Journey game played to its end earns its stars, once. */
-        fun finished(session: GameSession) {
-            val mode = session.mode
-            if (mode is GameMode.JourneyMatch) progress.recordResult(session.state, mode.chapter, mode.opponent)
+        // The morning riddle note, the high points worth asking for a rating at, and where to rate.
+        val reminder = RiddleReminder(KeptValues(filesDir, KeptValues.REMINDER), AndroidReminderScheduling(this), settings.testMode)
+        rescheduleReminder = { reminder.reschedule(library.dailySolved, library.currentStreak()) }
+        val results = GameResults(progress, ReviewMoments(KeptValues(filesDir, KeptValues.REVIEW), BuildConfig.VERSION_NAME))
+        val playListing = Links.writeReview(BuildConfig.PLAY_STORE_ID)
+
+        /** Opens a web page, Google Play or an email; a phone with nothing to open it with stays where it is. */
+        fun open(link: String) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
         }
+        // Decided once per launch: the full opening on the first launch of the day, a short one after.
+        val splashMs = if (savedInstanceState == null && !settings.testMode && !options.resetState) {
+            SplashSchedule.durationForThisLaunch(KeptValues(filesDir, KeptValues.SPLASH))
+        } else {
+            SplashSchedule.SHORT_MS
+        }
+
+        /** A game played to its end earns its Journey stars and counts towards a rating question, once. */
+        fun finished(session: GameSession) = results.finished(session)
 
         /** The Journey match after `match`: the next opponent, or the first of the next chapter, as on iOS. */
         fun nextJourneyMatch(match: GameMode.JourneyMatch): GameMode.JourneyMatch? =
@@ -151,7 +182,7 @@ class MainActivity : ComponentActivity() {
                 // A game on two phones still going on is the game to show.
                 mutableStateOf(online.session.takeIf { it.link != null } ?: store.load()?.let { GameSession(it, store::save, ::finished) })
             }
-            val version = "Test build ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+            val version = AppVersion.label(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), AppChannel.current(BuildConfig.DEBUG))
 
             // An invitation whose game would take this phone out of one with someone who is there.
             var invitationToConfirm by remember { mutableStateOf<String?>(null) }
@@ -201,8 +232,9 @@ class MainActivity : ComponentActivity() {
                             screen = "home"
                         },
                         nextJourneyMatch = ::nextJourneyMatch, onJourney = { screen = "journey" },
+                        review = results.review, onRate = playListing?.let { link -> { open(link) } },
                     )
-                    screen == "splash" -> SplashScreen(calm = animationsRemoved) { if (screen == "splash") screen = "home" }
+                    screen == "splash" -> SplashScreen(calm = animationsRemoved, durationMs = splashMs) { if (screen == "splash") screen = "home" }
                     screen == "online" -> OnlineScreen(
                         online.play, settings, online.name,
                         onShare = { startActivity(invitationIntent(it)) },
@@ -215,6 +247,7 @@ class MainActivity : ComponentActivity() {
                             library.variant = settings.variant
                             screen = "home"
                         },
+                        reminder = reminder, riddleToday = { library.dailySolved to library.currentStreak() },
                     )
                     screen == "journey" -> JourneyScreen(progress, onBack = { screen = "home" }) { chapter, opponent ->
                         start(GameMode.JourneyMatch(chapter, opponent))
@@ -223,7 +256,7 @@ class MainActivity : ComponentActivity() {
                         riddleId = it.id
                         screen = "riddle"
                     }
-                    screen == "riddle" && riddle != null -> RiddleScreen(riddle, library, settings, onNext = { riddleId = it.id }, onAll = { screen = "puzzles" })
+                    screen == "riddle" && riddle != null -> RiddleScreen(riddle, library, settings, onNext = { riddleId = it.id }, onAll = { screen = "puzzles" }, reminder = reminder)
                     screen == "lesson" -> LessonScreen(
                         settings.variant, settings,
                         // The lesson ends in a first game against the gentlest level, as on iOS.
@@ -256,6 +289,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onlineNote = online.health.note,
                         rejoinCard = { RejoinCard(online.play, settings.effectiveSpeed) },
+                        onFeedback = {
+                            open(Links.feedback(BuildConfig.PLAY_STORE_ID, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), "Android ${android.os.Build.VERSION.RELEASE}", android.os.Build.MODEL))
+                        },
                         onDifficulty = settings::chooseDifficulty,
                     )
                 }

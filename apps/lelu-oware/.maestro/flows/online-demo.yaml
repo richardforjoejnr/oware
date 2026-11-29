@@ -1,0 +1,127 @@
+# Play online against the demo player (`onlineDemo`: a relay and a second phone inside the app;
+# nothing leaves this one): the lobby, a game started, Ama joins, both Ready, a move and her
+# answer, Resign, and a rematch that starts the next game. The online twin of nearby-demo.yaml.
+#
+# Android, debug build only (tags `android`, `debug-build`): a release build does not listen to
+# `onlineDemo`, so no other app can switch it on. Run and seen to pass on Android. Not yet run on
+# the iPhone app, where the iOS workspace (config.yaml) leaves it out (the tags are explained there).
+appId: com.richardforjoe.oware
+tags:
+  - android
+  - debug-build
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+      onlineDemo: true
+- tapOn:
+    id: "btn-more"
+- scrollUntilVisible:
+    element:
+      id: "btn-online"
+- tapOn:
+    id: "btn-online"
+# The lobby.
+- assertVisible:
+    id: "nearby-title"
+    text: "Play online"
+- assertVisible:
+    id: "recent-empty"
+- assertNotVisible:
+    id: "online-code-field"
+- tapOn:
+    id: "btn-start-online"
+# Ama joins a moment later: Ready to play.
+- extendedWaitUntil:
+    visible:
+      id: "btn-ready"
+    timeout: 15000
+- assertVisible:
+    id: "nearby-title"
+    text: "Ready to play"
+- assertVisible:
+    id: "nearby-game-note"
+    text: "Abapa.*"
+- extendedWaitUntil:
+    visible: "Ama, red side, Ready"
+    timeout: 15000
+- tapOn:
+    id: "btn-ready"
+# The game: you made it, so you move first.
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Your turn"
+    timeout: 15000
+- assertVisible: "Ama · red"
+# No hint and no undo on two phones.
+- assertNotVisible:
+    id: "btn-undo"
+- assertNotVisible:
+    id: "btn-hint"
+- tapOn:
+    id: "house-A1"
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Ama's turn"
+    timeout: 15000
+# Her move comes back through the relay.
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Your turn"
+    timeout: 20000
+# Resign: asked first, and Keep playing leaves the game as it is.
+- tapOn:
+    id: "btn-end-game"
+- assertVisible:
+    id: "confirm-message"
+    text: "Resigning gives the game to Ama."
+- tapOn:
+    id: "btn-confirm-cancel"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Your turn"
+- tapOn:
+    id: "btn-end-game"
+- tapOn:
+    id: "btn-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "game-over-title"
+    timeout: 15000
+- assertVisible:
+    id: "game-over-title"
+    text: "You lose.*"
+# Ama asks for a rematch; yes starts the next game.
+- extendedWaitUntil:
+    visible:
+      id: "rematch-request"
+      text: "Ama wants a rematch"
+    timeout: 15000
+- tapOn:
+    id: "btn-rematch"
+- extendedWaitUntil:
+    notVisible:
+      id: "game-over-title"
+    timeout: 15000
+# The other player starts the next game: Ama.
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Your turn"
+    timeout: 20000
+# Leaving a game on two phones is asked first.
+- tapOn:
+    id: "btn-home"
+- assertVisible:
+    id: "confirm-card"
+- tapOn:
+    id: "btn-confirm"
+- assertVisible:
+    id: "home-title"
+- assertNotVisible:
+    id: "btn-rejoin"

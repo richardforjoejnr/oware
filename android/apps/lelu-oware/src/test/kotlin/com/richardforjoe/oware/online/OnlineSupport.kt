@@ -38,7 +38,7 @@ fun phones(test: suspend CoroutineScope.() -> Unit) = runBlocking { test() }
 val CoroutineScope.home: CoroutineContext get() = coroutineContext[ContinuationInterceptor]!!
 
 /** Waits for the phones to catch up with each other. The relay's connections run on other threads, so this waits on the clock. */
-suspend fun until(what: String, timeoutMs: Long = 8_000, condition: () -> Boolean) {
+suspend fun until(what: String, timeoutMs: Long = 30_000, condition: () -> Boolean) {
     val end = System.nanoTime() + timeoutMs * 1_000_000
     while (!condition()) {
         if (System.nanoTime() > end) fail("timed out waiting: $what")

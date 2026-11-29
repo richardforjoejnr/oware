@@ -37,7 +37,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.richardforjoe.oware.engine.RuleSet
+import androidx.compose.runtime.rememberCoroutineScope
 import com.richardforjoe.oware.game.AppSettings
+import com.richardforjoe.oware.game.Links
+import com.richardforjoe.oware.game.RiddleReminder
+import kotlinx.coroutines.launch
 
 /** A switch drawn in the house style: brass when on. The whole row is the control. */
 @Composable
@@ -89,7 +93,7 @@ fun <T> SettingChoice(title: String, tag: String, options: List<Pair<T, String>>
 
 /**
  * Settings, over Home, as on iOS: the same rows with the same words, less the ones Android does
- * not have yet (board themes, online play, the riddle reminder, usage stats).
+ * not have yet (board themes, online play, usage stats).
  */
 @Composable
 fun SettingsScreen(
@@ -99,8 +103,13 @@ fun SettingsScreen(
     versionLine: String,
     onLink: (String) -> Unit,
     onClose: () -> Unit,
+    /** The morning riddle note; null leaves its switch out. */
+    reminder: RiddleReminder? = null,
+    /** Whether today's riddle is solved, and the streak, for the note that is scheduled when the switch goes on. */
+    riddleToday: () -> Pair<Boolean, Int> = { false to 0 },
 ) {
     BackHandler(onBack = onClose)
+    val scope = rememberCoroutineScope()
     Box(
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Theme.ember, Theme.night))).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter,
@@ -140,13 +149,30 @@ fun SettingsScreen(
                 "A1…B6 and the number by each house. Always shown in the lesson and riddles; the stores always show the score.",
                 settings::chooseHouseLabels,
             )
+            if (reminder != null) {
+                SettingToggle(
+                    "Daily riddle reminder", "setting-riddle-reminder", reminder.isOn,
+                    if (reminder.denied) {
+                        "Notifications are off for Lelu Oware. Turn them on in the phone's Settings app, under Notifications."
+                    } else {
+                        "A note at 9 am when today's riddle is ready, skipped once you've solved it."
+                    },
+                ) { on ->
+                    if (on) {
+                        val (solved, streak) = riddleToday()
+                        scope.launch { reminder.turnOn(solvedToday = solved, streak = streak) }
+                    } else {
+                        reminder.turnOff()
+                    }
+                }
+            }
 
             BasicText("Lelu Oware · ${if (settings.variant == RuleSet.Variant.NamNam) "Nam-Nam" else "Abapa"} rules", style = Theme.caption())
             BasicText(versionLine, Modifier.testTag("app-version"), style = Theme.caption(12))
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 for ((label, tag, url) in listOf(
-                    Triple("Privacy policy", "link-privacy", "https://leluoware.com/lelu-oware/privacy"),
-                    Triple("Support", "link-support", "https://leluoware.com/lelu-oware/support"),
+                    Triple("Privacy policy", "link-privacy", Links.PRIVACY),
+                    Triple("Support", "link-support", Links.SUPPORT),
                 )) {
                     Box(
                         Modifier.defaultMinSize(minHeight = 48.dp).testTag(tag).clickable(role = Role.Button) { onLink(url) },

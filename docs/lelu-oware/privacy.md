@@ -117,6 +117,17 @@ being shown. Deleting the app ends it too: the record expires
 by itself. To have a record deleted sooner, write to the address under Contact. Playing online
 needs none of this: a link always works.
 
+## On Android
+
+The Android app follows this policy, with less in it:
+
+- It collects **no usage statistics** and has no Game Center.
+- It has no Play nearby.
+- **Play online** works as described above. An Android phone sends no notification token, so it
+  cannot be asked to "Play again" by another player.
+- Your games, settings, Journey stars and solved riddles stay on your phone, in the app's own
+  storage. They are not included in device backups.
+
 ## Newsletter
 
 The app never asks for your email. If you sign up for news on our

@@ -149,13 +149,30 @@ data class BoardLayout(val width: Float, val height: Float, val bottomSide: Play
         }
     }
 
-    /** Where a house's seed count is drawn: outside the house, away from the board's centre. */
-    fun countLabelPoint(house: Int): Point {
+    /**
+     * Where a house's seed count is drawn: outside the house, away from the board's centre. With
+     * house names shown, the count makes room for the name beside it.
+     */
+    fun countLabelPoint(house: Int, withName: Boolean = false): Point {
         val c = houseCenter(house)
         val outward = if (Player.South.owns(near(house))) labelOffset else -labelOffset
+        val shift = if (withName) houseRadius * 0.34f else 0f
         return when (orientation) {
-            Orientation.Horizontal -> Point(c.x, c.y + outward)
-            Orientation.Vertical -> Point(c.x + outward, c.y)
+            Orientation.Horizontal -> Point(c.x + shift, c.y + outward)
+            Orientation.Vertical -> Point(c.x + outward, c.y + shift)
+        }
+    }
+
+    /**
+     * Where a house's name (A1…B6) is drawn: on the same outer side as its count, just before it
+     * (above it on a phone held upright, to its left when the board lies wide).
+     */
+    fun nameLabelPoint(house: Int): Point {
+        val count = countLabelPoint(house)
+        val shift = houseRadius * 0.34f
+        return when (orientation) {
+            Orientation.Horizontal -> Point(count.x - shift, count.y)
+            Orientation.Vertical -> Point(count.x, count.y - shift)
         }
     }
 

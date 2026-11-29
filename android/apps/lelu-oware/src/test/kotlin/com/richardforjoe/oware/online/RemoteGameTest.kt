@@ -576,9 +576,12 @@ class RematchTest {
         until("asked") { p.guest.canAnswerRematch }
         pass(40.0, p)
         p.guest.declineRematch()
-        until("declined") { p.host.rematchNote != null }
+        // On both phones, so that Ama's phone is not still showing the first request when the
+        // second is waited for below (asking is sent in the background, and the clock must not be
+        // moved on before the phone in charge has taken the request and started its minute).
+        until("declined") { p.host.rematchNote != null && !p.guest.canAnswerRematch }
         p.host.requestRematch()
-        until("asked again") { p.guest.canAnswerRematch }
+        until("asked again") { p.host.rematchAsked == setOf(Player.South) && p.host.rematchNote == null && p.guest.canAnswerRematch }
         pass(40.0, p)
         settle()
         assertEquals(setOf(Player.South), p.host.rematchAsked, "40 s into the second request, not 80 s into the first")

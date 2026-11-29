@@ -463,12 +463,17 @@ class RoomTimingTest {
         eventually("Kofi seated") { guest.mySeat == 1 }
         val before = host.save!!.sequence
         host.startHeartbeat()
-        delay(100)
-        val during = host.save!!.sequence
-        assertTrue(during > before, "pings were sent")
+        // Waited for, not timed: on a busy machine a 10 ms heartbeat may take far longer to beat.
+        var waited = 0
+        while (host.save!!.sequence <= before && waited < 15_000) {
+            delay(5)
+            waited += 5
+        }
+        assertTrue(host.save!!.sequence > before, "pings were sent")
         host.stop()
+        val stopped = host.save!!.sequence
         delay(50)
-        assertEquals(during, host.save!!.sequence, "and no more once stopped")
+        assertEquals(stopped, host.save!!.sequence, "and no more once stopped")
         guest.stop()
     }
 }

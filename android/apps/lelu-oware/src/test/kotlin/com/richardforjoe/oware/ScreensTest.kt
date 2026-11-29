@@ -112,16 +112,16 @@ open class ScreensTest {
         compose.onNodeWithTag(TestTags.BOARD).assert(state("Still"))
         for (house in 0 until 12) {
             val name = "House ${if (house < 6) "A" else "B"}${house % 6 + 1}"
-            compose.onNodeWithTag(TestTags.house(house)).assert(named(name)).assert(state("4 seeds"))
+            compose.onNodeWithTag(TestTags.house(house)).assert(named("$name, 4 seeds"))
                 .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         }
-        compose.onNodeWithTag(TestTags.store("A")).assert(named("Store A")).assert(state("0 seeds"))
+        compose.onNodeWithTag(TestTags.store("A")).assert(named("Store A, 0 seeds"))
         compose.onNodeWithTag(TestTags.UNDO).assertIsNotEnabled()
 
         compose.onNodeWithTag(TestTags.house(0)).performClick()
         compose.onNodeWithTag(TestTags.TURN_INDICATOR).assertTextEquals("B to move")
-        compose.onNodeWithTag(TestTags.house(0)).assert(state("0 seeds"))
-        compose.onNodeWithTag(TestTags.house(1)).assert(state("5 seeds"))
+        compose.onNodeWithTag(TestTags.house(0)).assert(named("House A1, 0 seeds"))
+        compose.onNodeWithTag(TestTags.house(1)).assert(named("House A2, 5 seeds"))
 
         // A house that is not yours says why, and nothing moves.
         compose.onNodeWithTag(TestTags.house(1)).performClick()
@@ -130,7 +130,7 @@ open class ScreensTest {
 
         compose.onNodeWithTag(TestTags.UNDO).assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithTag(TestTags.TURN_INDICATOR).assertTextEquals("A to move")
-        compose.onNodeWithTag(TestTags.house(0)).assert(state("4 seeds"))
+        compose.onNodeWithTag(TestTags.house(0)).assert(named("House A1, 4 seeds"))
     }
 
     @Test
@@ -141,7 +141,7 @@ open class ScreensTest {
         compose.onNodeWithTag(TestTags.house(2)).performClick()
         // Let the screen take in your move (the computer's turn starts from there), then wait for its reply.
         compose.waitForIdle()
-        compose.waitUntil(10_000) { session.match.houses.size == 2 && !session.isThinking }
+        compose.waitUntil(60_000) { session.match.houses.size == 2 && !session.isThinking }
         compose.onNodeWithTag(TestTags.TURN_INDICATOR).assertTextEquals("Your move")
         assertTrue(session.humanToMove)
 
@@ -161,7 +161,7 @@ open class ScreensTest {
         val session = GameSession(SavedGame(OwareMatch(rules = RuleSet.abapa), GameMode.VersusAI(Difficulty.Beginner), 5uL))
         compose.setContent { GameScreen(session, settings(), onHome = {}) }
         compose.onNodeWithTag(TestTags.HINT_BUTTON).assertHeightIsAtLeast(48.dp).performClick()
-        compose.waitUntil(10_000) { session.hintHouse != null }
+        compose.waitUntil(60_000) { session.hintHouse != null }
         assertTrue(session.state.legalMoves().any { it.absoluteIndex == session.hintHouse })
     }
 

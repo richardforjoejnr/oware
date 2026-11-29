@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 /**
  * The relay as the lobby sees it: start a game (a room with a code) or join one by its code.
@@ -163,7 +164,13 @@ class OnlineNetwork(
         wasSeated = false
         val transport = OnlineTransport(entry, install, dial ?: this.dial, retryDelays)
         this.transport = transport
-        watcher = scope.launch { for (status in transport.statuses) took(status, entry) }
+        // Not in this turn: on the main thread a coroutine starts at once, and a relay that had
+        // answered already would be heard before the lobby has finished setting up (the answer
+        // went nowhere, and "Rejoining…" stayed up). After `yield` the lobby's turn has ended.
+        watcher = scope.launch {
+            yield()
+            for (status in transport.statuses) took(status, entry)
+        }
         declineWatcher?.cancel()
         declineWatcher = scope.launch { for (player in transport.declines) onDeclined?.invoke(player) }
         return transport

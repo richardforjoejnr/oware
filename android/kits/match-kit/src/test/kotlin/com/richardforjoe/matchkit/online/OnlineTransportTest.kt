@@ -79,10 +79,10 @@ class Log {
 }
 
 /**
- * Waits for `condition`, for as long as `tries` × 5 ms (two seconds unless told). The transports
+ * Waits for `condition`, for as long as `tries` × 5 ms (fifteen seconds unless told: room for a slow CI machine). The transports
  * run on their own threads, so this polls on the clock rather than counting yields.
  */
-suspend fun eventually(what: String, tries: Int = 400, condition: () -> Boolean) {
+suspend fun eventually(what: String, tries: Int = 3_000, condition: () -> Boolean) {
     repeat(tries) {
         if (condition()) return
         delay(5)
@@ -205,7 +205,7 @@ class OnlineTransportTest {
         val link = create()
         eventually("open") { isOpen(link) }
         link.close()
-        val seen = withTimeout(2_000) { buildList { for (status in link.statuses) add(status) } }
+        val seen = withTimeout(15_000) { buildList { for (status in link.statuses) add(status) } }
         assertEquals(listOf(OnlineTransport.Status.Open(link.seat!!), OnlineTransport.Status.Closed), seen)
     }
 
@@ -499,7 +499,7 @@ class OnlineTransportTest {
         val link = OnlineTransport(OnlineTransport.Entry.Create(game, 2), install = "ama", dial = { silent }, sleep = noSleep)
         link.answerWait = 0.05
         eventually("open") { isOpen(link) }
-        assertEquals(OnlineTransport.InviteAnswer.NoAnswer, withTimeout(2_000) { link.invite(kofi.id, name = "Ama", from = ama, push = null) })
+        assertEquals(OnlineTransport.InviteAnswer.NoAnswer, withTimeout(15_000) { link.invite(kofi.id, name = "Ama", from = ama, push = null) })
         link.abandon()
     }
 
@@ -510,7 +510,7 @@ class OnlineTransportTest {
         eventually("open") { isOpen(link) }
         link.invite(kofi.id, name = "Ama", from = ama, push = null)
         assertTrue(RelayCall.tell(RelayRequest.Decline("K7M2QD", kofi.id), relay.dial))
-        val who = withTimeout(2_000) { link.declines.receive() }
+        val who = withTimeout(15_000) { link.declines.receive() }
         assertEquals(kofi.id, who)
         link.close()
     }

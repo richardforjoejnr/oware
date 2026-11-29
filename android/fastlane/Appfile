@@ -1,0 +1,4 @@
+# Lelu Oware on Google Play. The key is a Google Cloud service account's JSON key, given access to
+# the app in Play Console (apps/lelu-oware/docs/ANDROID.md ▸ Google Play from CI).
+json_key_file(ENV["PLAY_JSON_KEY_FILE"])
+package_name("com.richardforjoe.oware")

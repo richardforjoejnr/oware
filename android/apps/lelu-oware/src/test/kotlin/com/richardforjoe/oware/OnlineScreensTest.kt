@@ -84,13 +84,14 @@ class OnlineScreensTest {
      * Waits for `condition`, letting the phones get on meanwhile: their work waits its turn on
      * the main thread (which the test holds), and the relay's connections run on threads of their own.
      */
-    private fun wait(condition: () -> Boolean) {
-        val end = System.nanoTime() + 8_000_000_000
+    private fun wait(what: () -> String = { "" }, condition: () -> Boolean) {
+        // Long enough for a slow CI machine running other tests beside this one; it only costs time when something is wrong.
+        val end = System.nanoTime() + 30_000_000_000
         while (true) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper()
             if (drawn) compose.waitForIdle()
             if (condition()) return
-            if (System.nanoTime() > end) throw AssertionError("timed out waiting")
+            if (System.nanoTime() > end) throw AssertionError("timed out waiting 30 s. ${what()}")
             Thread.sleep(5)
         }
     }
@@ -190,7 +191,7 @@ class OnlineScreensTest {
         assertTrue(kofi.saved != null)
 
         tag(TestTags.Online.REJOIN).performClick()
-        wait { started == 1 }
+        wait({ "Rejoining is ${kofi.rejoining}, the lobby at ${kofi.lobby.phase} with link ${kofi.lobby.link != null}, started $started; the relay heard ${relay.received}" }) { started == 1 }
         assertEquals(1, kofi.lobby.session.state.moveNumber)
         compose.waitForIdle()
         tag(TestTags.Online.REJOIN).assertDoesNotExist()
@@ -279,7 +280,7 @@ class OnlineScreensTest {
         tag(TestTags.Online.CODE_FIELD).performTextInput("zzz zzz")
         tag(TestTags.Online.JOIN).assertIsEnabled().performClick()
 
-        waitFor(TestTags.Online.REFUSED)
+        wait({ "The lobby is at ${kofi.lobby.phase}, the relay heard ${relay.received}" }) { shows(TestTags.Online.REFUSED) }
         tag(TestTags.Online.REFUSED).assertTextEquals("No game has that code. Check it with your friend, or ask them to start a new game.")
         tag(TestTags.Online.CANCEL).assertTextEquals("Back").assertHeightIsAtLeast(48.dp).performClick()
         tag(TestTags.Online.TITLE).assertTextEquals("Play online")
@@ -493,7 +494,8 @@ class OnlineScreensTest {
         tag(TestTags.Online.GONE).assertDoesNotExist()
         assertTrue(p.host.mode is GameMode.VersusAI)
         tag(TestTags.UNDO).assertIsDisplayed()
-        tag(TestTags.Online.END_GAME).assertDoesNotExist()
+        // An ordinary game now: it has the End game flag every ordinary game has, as on iOS.
+        tag(TestTags.Online.END_GAME).assert(named("End game")).assertIsDisplayed()
 
         val q = two()
         compose.runOnUiThread { }

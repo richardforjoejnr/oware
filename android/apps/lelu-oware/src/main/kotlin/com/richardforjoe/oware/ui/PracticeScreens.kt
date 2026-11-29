@@ -48,12 +48,17 @@ import com.richardforjoe.oware.engine.RuleSet
 import com.richardforjoe.oware.game.AppSettings
 import com.richardforjoe.oware.game.BoardPicture
 import com.richardforjoe.oware.game.BoardSteps
+import com.richardforjoe.oware.game.BoardUse
+import com.richardforjoe.oware.game.RiddleReminder
 import com.richardforjoe.oware.game.PuzzleAttempt
 import com.richardforjoe.oware.game.PuzzleLibrary
 import com.richardforjoe.oware.game.Tutorial
 import com.richardforjoe.oware.game.attempt
 import com.richardforjoe.oware.game.turnDescription
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** A word to tap, in the line under the board (Next, Reset): gold when it is the thing to do. */
 @Composable
@@ -66,13 +71,13 @@ fun SmallButton(title: String, tag: String, prominent: Boolean = false, onClick:
 
 /** The top of a screen you can leave: Back on the left, a title in the middle, something on the right. */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
+fun TopBar(title: String, onBack: () -> Unit, titleTag: String? = null, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(48.dp).testTag(TestTags.BACK).semantics { contentDescription = "Back" }.clickable(role = Role.Button, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) { BasicText("‹", style = Theme.title(28).copy(color = Theme.ivoryDim)) }
-        BasicText(title, Modifier.weight(1f).padding(horizontal = 8.dp), style = Theme.body(16).copy(color = Theme.ivoryDim, textAlign = TextAlign.Center))
+        BasicText(title, Modifier.weight(1f).padding(horizontal = 8.dp).then(if (titleTag != null) Modifier.testTag(titleTag) else Modifier), style = Theme.body(16).copy(color = Theme.ivoryDim, textAlign = TextAlign.Center))
         Box(Modifier.defaultMinSize(minWidth = 48.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
     }
 }
@@ -123,8 +128,11 @@ fun RiddleScreen(
     settings: AppSettings,
     onNext: (Puzzle) -> Unit,
     onAll: () -> Unit,
+    /** The morning note: told when the daily riddle is solved, and offered once under it. */
+    reminder: RiddleReminder? = null,
 ) {
     BackHandler(onBack = onAll)
+    val scope = rememberCoroutineScope()
     // A new riddle starts everything afresh.
     key(puzzle.id) {
         var state by remember { mutableStateOf(puzzle.state) }
@@ -146,10 +154,18 @@ fun RiddleScreen(
                         result = move
                         state = move.state
                         attempt = puzzle.attempt(move.move)
-                        if (attempt == PuzzleAttempt.Solved) library.markSolved(puzzle)
+                        if (attempt == PuzzleAttempt.Solved) {
+                            val daily = library.isDaily(puzzle)
+                            library.markSolved(puzzle)
+                            if (daily && reminder != null) {
+                                reminder.dailySolved(PuzzleLibrary.dayNumber())
+                                reminder.reschedule(solvedToday = true, streak = library.currentStreak())
+                            }
+                        }
                     }
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Ananse"))
+            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Ananse"),
+                showCounts = settings.labelsHouses(BoardUse.Riddle.countsSeeds), showHouseNames = settings.labelsHouses(BoardUse.Riddle.namesHouses))
             Column(
                 Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 20.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,6 +194,21 @@ fun RiddleScreen(
                         }
                     }
                 }
+                // Once, after daily riddles on two different days: a morning note, if they want one.
+                if (reminder != null && attempt == PuzzleAttempt.Solved && !busy && library.isDaily(puzzle) && reminder.shouldOffer) {
+                    SmallButton("Remind me each morning", "btn-riddle-reminder") {
+                        scope.launch {
+                            reminder.turnOn(solvedToday = true, streak = library.currentStreak())
+                            if (reminder.isOn) {
+                                note = "A note at 9 am when the next riddle is ready."
+                                delay(3000)
+                                note = null
+                            }
+                        }
+                    }
+                    // Offered once: when it goes (tapped, next riddle, or leaving), it is not offered again.
+                    DisposableEffect(Unit) { onDispose { reminder.offerShown() } }
+                }
             }
         }
     }
@@ -203,7 +234,8 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
         val picture = if (glowing != null && !busy) moving.copy(active = glowing) else moving
 
         Column(Modifier.fillMaxSize().background(Theme.woodDark).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
-            TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack)
+            // The step's name is the lesson's turn line, as on iOS ("Step 2 of 7 · Sowing").
+            TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack, titleTag = TestTags.TURN_INDICATOR)
             BoardView(picture, if (done || busy) emptySet() else setOfNotNull(glowing), busy, onHouse = { house ->
                 val blocked = Tutorial.reasonHouseIsBlocked(house, state, index, done, variant)
                 if (blocked != null) {
@@ -216,7 +248,8 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
                         done = true
                     }
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Nana"))
+            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Nana"),
+                showCounts = settings.labelsHouses(BoardUse.Lesson.countsSeeds), showHouseNames = settings.labelsHouses(BoardUse.Lesson.namesHouses))
             Column(
                 Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 24.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,

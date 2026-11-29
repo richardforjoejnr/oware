@@ -1,0 +1,134 @@
+# A game against the computer from Home to its end: choose a level on Home, a move and its reply,
+# a hint, undo, a harder level in the middle of the game, then play on until someone has won, and
+# Play again.
+#
+# Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
+# iOS workspace (config.yaml) leaves it out (the tags are explained there).
+# The houses are tapped without looking (Maestro cannot read how many seeds a house holds on
+# Android): an empty house only says "Empty house", and the game goes on.
+appId: com.richardforjoe.oware
+tags:
+  - android
+---
+- launchApp:
+    clearState: true
+    arguments:
+      fastAnimations: true
+      rules: abapa
+- assertVisible:
+    id: "home-title"
+- assertNotVisible:
+    id: "btn-continue"
+# The level, chosen on Home.
+- tapOn:
+    id: "btn-level"
+- tapOn:
+    id: "level-novice"
+- assertVisible: "against Novice"
+- tapOn:
+    id: "btn-play-ai"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Your move"
+- assertVisible: ".*vs Novice.*"
+# Nothing to take back yet.
+- assertVisible:
+    id: "btn-undo"
+    enabled: false
+# A move, and the computer's reply.
+- tapOn:
+    id: "house-A3"
+- extendedWaitUntil:
+    visible:
+      id: "btn-undo"
+      enabled: true
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "turn-indicator"
+      text: "Your move"
+    timeout: 10000
+# A hint lights a house; the game is as it was.
+- tapOn:
+    id: "btn-hint"
+- assertVisible:
+    id: "turn-indicator"
+    text: "Your move"
+# Undo takes back the reply and the move: the opening again, with nothing to take back.
+- tapOn:
+    id: "btn-undo"
+- extendedWaitUntil:
+    visible:
+      id: "btn-undo"
+      enabled: false
+    timeout: 8000
+- assertVisible:
+    id: "turn-indicator"
+    text: "Your move"
+# A harder level in the middle of the game.
+- tapOn:
+    id: "house-A3"
+- extendedWaitUntil:
+    visible:
+      id: "btn-undo"
+      enabled: true
+    timeout: 10000
+- tapOn:
+    id: "btn-mode-title"
+- tapOn:
+    id: "game-level-strategist"
+- assertVisible:
+    id: "hint"
+    text: "Now playing against Strategist"
+- assertVisible: ".*vs Strategist.*"
+# Play on to the end.
+- repeat:
+    times: 60
+    while:
+      notVisible:
+        id: "game-over-title"
+    commands:
+      - runFlow:
+          file: ../subflows/sow.yaml
+          env:
+            HOUSE: A6
+      - runFlow:
+          file: ../subflows/sow.yaml
+          env:
+            HOUSE: A5
+      - runFlow:
+          file: ../subflows/sow.yaml
+          env:
+            HOUSE: A4
+      - runFlow:
+          file: ../subflows/sow.yaml
+          env:
+            HOUSE: A3
+      - runFlow:
+          file: ../subflows/sow.yaml
+          env:
+            HOUSE: A2
+      - runFlow:
+          file: ../subflows/sow.yaml
+          env:
+            HOUSE: A1
+- assertVisible:
+    id: "game-over-title"
+- assertVisible:
+    id: "game-over-score"
+- takeScreenshot: computer-game-over
+# Play again: a new game against the level the last one ended on.
+- tapOn:
+    id: "btn-play-again"
+- assertNotVisible:
+    id: "game-over-title"
+- assertVisible: ".*vs Strategist.*"
+- assertVisible:
+    id: "btn-undo"
+    enabled: false
+# Home offers the game, and the level it was left on.
+- tapOn:
+    id: "btn-home"
+- assertVisible:
+    id: "btn-continue"
+- assertVisible: "vs Strategist"
