@@ -27,6 +27,9 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // TEST_CORES=2 runs the tests as a two-core CI machine would: how many threads there are
+    // changes the order things happen in, and so which races show.
+    System.getenv("TEST_CORES")?.let { jvmArgs("-XX:ActiveProcessorCount=$it") }
     // Tests must not lean on each other: every run takes them in a new order (as the iOS tests are
     // run). A failure prints the seed; pass -Djunit.jupiter.execution.order.random.seed=<seed> to repeat it.
     systemProperty("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer\$Random")

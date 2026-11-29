@@ -191,7 +191,7 @@ class OnlineScreensTest {
         assertTrue(kofi.saved != null)
 
         tag(TestTags.Online.REJOIN).performClick()
-        wait { started == 1 }
+        wait({ "Rejoining is ${kofi.rejoining}, the lobby at ${kofi.lobby.phase} with link ${kofi.lobby.link != null}, started $started; the relay heard ${relay.received}" }) { started == 1 }
         assertEquals(1, kofi.lobby.session.state.moveNumber)
         compose.waitForIdle()
         tag(TestTags.Online.REJOIN).assertDoesNotExist()
