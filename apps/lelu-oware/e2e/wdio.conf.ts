@@ -91,6 +91,9 @@ const ANDROID_CAPABILITIES = {
 
 export const config: WebdriverIO.Config = {
   runner: "local",
+  // On Linux, WebdriverIO would wrap each worker in a virtual display (xvfb-run) for browsers.
+  // A phone needs none, and the wrapper breaks the worker's line to the runner ("write EINVAL").
+  autoXvfb: false,
   specs: ["./specs/**/*.spec.ts"],
   maxInstances: 1,
   logLevel: "info",
