@@ -176,6 +176,13 @@ data class BoardLayout(val width: Float, val height: Float, val bottomSide: Play
         }
     }
 
+    /** Where the hand hovers while it lets a seed fall into `house`: half a cell towards the middle of the board. */
+    fun handPoint(house: Int): Point {
+        val c = houseCenter(house)
+        val shift = if (Player.South.owns(near(house))) -cell * 0.5f else cell * 0.5f
+        return if (vertical) Point(c.x + shift, c.y) else Point(c.x, c.y + shift)
+    }
+
     /** Resting spot for the k-th seed in a house (sunflower packing). */
     fun seedSlot(house: Int, k: Int): Point {
         val c = houseCenter(house)

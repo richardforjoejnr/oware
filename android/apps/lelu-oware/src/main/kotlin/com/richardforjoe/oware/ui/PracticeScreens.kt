@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.richardforjoe.oware.ai.Puzzle
+import com.richardforjoe.oware.board.BoardMotion
 import com.richardforjoe.oware.board.BoardView
 import com.richardforjoe.oware.engine.GameState
 import com.richardforjoe.oware.engine.Move
@@ -84,12 +85,15 @@ fun TopBar(title: String, onBack: () -> Unit, titleTag: String? = null, trailing
 
 /**
  * The board for a position that is not an ordinary game (a riddle, a lesson step): it shows the
- * position, and the move just played seed by seed. Returns the picture to draw and whether a move
- * is still being shown.
+ * position, and the move just played seed by seed.
  */
+/** The picture to draw, whether a move is still being shown, and what its seeds are doing. */
+private data class Moving(val picture: BoardPicture, val busy: Boolean, val motion: BoardMotion?)
+
 @Composable
-private fun movePictures(state: GameState, lastResult: MoveResult?, settings: AppSettings): Pair<BoardPicture, Boolean> {
+private fun movePictures(state: GameState, lastResult: MoveResult?, settings: AppSettings): Moving {
     var picture by remember { mutableStateOf(BoardPicture.of(state)) }
+    var motion by remember { mutableStateOf<BoardMotion?>(null) }
     var busy by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(state) }
     val speed = settings.effectiveSpeed
@@ -98,17 +102,24 @@ private fun movePictures(state: GameState, lastResult: MoveResult?, settings: Ap
         if (lastResult != null && lastResult.state == state && shown != state && !settings.instantMoves) {
             busy = true
             val pause = BoardSteps.pauses(lastResult)
+            val sows = BoardSteps.sows(lastResult)
             for ((step, event) in BoardSteps.withEvents(shown, lastResult)) {
                 picture = step
+                motion = event?.let { BoardMotion(it, speed, sows) }
+                // The sound and the touch come when the thing happens: a seed lands, the seeds leave.
+                val whole = (pause(event) / speed).toLong()
+                val before = minOf((BoardSteps.feedbackAfter(event, sows) / speed).toLong(), whole)
+                delay(before)
                 if (event != null) feedback.on(event)
-                delay((pause(event) / speed).toLong())
+                delay(whole - before)
             }
         }
+        motion = null
         picture = BoardPicture.of(state)
         shown = state
         busy = false
     }
-    return picture to busy
+    return Moving(picture, busy, motion)
 }
 
 private fun played(state: GameState, house: Int): MoveResult? = try {
@@ -139,12 +150,12 @@ fun RiddleScreen(
         var result by remember { mutableStateOf<MoveResult?>(null) }
         var attempt by remember { mutableStateOf<PuzzleAttempt?>(null) }
         var note by remember { mutableStateOf<String?>(null) }
-        val (picture, busy) = movePictures(state, result, settings)
+        val (picture, busy, motion) = movePictures(state, result, settings)
         val playable = if (attempt == null && !busy) state.legalMoves().map { it.absoluteIndex }.toSet() else emptySet()
 
         Column(Modifier.fillMaxSize().background(Theme.woodDark).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
             TopBar("Ananse · ${puzzle.kind.title}", onAll)
-            BoardView(picture, playable, busy, onHouse = { house ->
+            BoardView(picture, playable, busy, motion = motion, onHouse = { house ->
                 if (attempt == null) {
                     val move = played(state, house)
                     if (move == null) {
@@ -229,14 +240,14 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
         var result by remember { mutableStateOf<MoveResult?>(null) }
         var done by remember { mutableStateOf(Tutorial.startsDone(step)) }
         var note by remember { mutableStateOf<String?>(null) }
-        val (moving, busy) = movePictures(state, result, settings)
+        val (moving, busy, motion) = movePictures(state, result, settings)
         val glowing = Tutorial.highlightedHouse(step, done)
         val picture = if (glowing != null && !busy) moving.copy(active = glowing) else moving
 
         Column(Modifier.fillMaxSize().background(Theme.woodDark).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
             // The step's name is the lesson's turn line, as on iOS ("Step 2 of 7 · Sowing").
             TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack, titleTag = TestTags.TURN_INDICATOR)
-            BoardView(picture, if (done || busy) emptySet() else setOfNotNull(glowing), busy, onHouse = { house ->
+            BoardView(picture, if (done || busy) emptySet() else setOfNotNull(glowing), busy, motion = motion, onHouse = { house ->
                 val blocked = Tutorial.reasonHouseIsBlocked(house, state, index, done, variant)
                 if (blocked != null) {
                     note = blocked

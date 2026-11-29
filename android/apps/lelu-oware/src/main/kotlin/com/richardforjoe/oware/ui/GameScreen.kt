@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.richardforjoe.oware.board.BoardMotion
 import com.richardforjoe.oware.board.BoardView
 import com.richardforjoe.oware.board.sideColor
 import com.richardforjoe.oware.engine.Player
@@ -160,6 +161,8 @@ fun GameScreen(
     val feedback = rememberMoveFeedback(settings)
     // What the board shows: the position, or the steps of the move just played, one at a time.
     var picture by remember { mutableStateOf(BoardPicture.of(session.state)) }
+    // What that step is doing, for the seeds to act out.
+    var motion by remember { mutableStateOf<BoardMotion?>(null) }
     var busy by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(session.state) }
     LaunchedEffect(session.state) {
@@ -169,12 +172,19 @@ fun GameScreen(
         if (result != null && result.state == session.state && shown != session.state && !fastAnimations) {
             busy = true
             val pause = BoardSteps.pauses(result)
+            val sows = BoardSteps.sows(result)
             for ((step, event) in BoardSteps.withEvents(shown, result)) {
                 picture = step
+                motion = event?.let { BoardMotion(it, speed, sows) }
+                // The sound and the touch come when the thing happens: a seed lands, the seeds leave.
+                val whole = (pause(event) / speed).toLong()
+                val before = minOf((BoardSteps.feedbackAfter(event, sows) / speed).toLong(), whole)
+                delay(before)
                 if (event != null) feedback.on(event)
-                delay((pause(event) / speed).toLong())
+                delay(whole - before)
             }
         }
+        motion = null
         // The end of a game sounds whether or not the move was shown step by step, as on iOS.
         val ended = session.state.outcome
         if (ended != null && shown != session.state) feedback.gameOver(ended, session.mode.humanSide)
@@ -277,6 +287,7 @@ fun GameScreen(
                 countsHouses = state.rules.variant == RuleSet.Variant.NamNam,
                 showCounts = settings.labelsHouses(BoardUse.Game.countsSeeds),
                 showHouseNames = settings.labelsHouses(BoardUse.Game.namesHouses),
+                motion = motion,
                 onPreview = { house -> session.previewDescription(house)?.let { @Suppress("DEPRECATION") view.announceForAccessibility(it) } },
             )
             PlayerStrip(near, if (near == Player.South) southName else northName, toMove = !state.isOver && state.sideToMove == near) {

@@ -33,9 +33,7 @@ object BoardSteps {
      * moment. The last picture, the position after the move, has no pause.
      */
     fun pauses(result: MoveResult): (MoveEvent?) -> Long {
-        val sowCount = result.events.count { it is MoveEvent.Sow }
-        val step = minOf(0.16, maxOf(0.12, 2.0 / maxOf(sowCount, 1)))   // the hand's travel between houses
-        val drop = minOf(0.14, maxOf(0.11, step * 0.85))                // the seed's fall
+        val (step, drop) = sowTiming(sows(result))
         return { event ->
             val seconds = when (event) {
                 is MoveEvent.PickUp -> 0.3
@@ -48,6 +46,26 @@ object BoardSteps {
             }
             (seconds * 1000).toLong()
         }
+    }
+
+    /**
+     * How far into a step its sound and touch belong, in milliseconds at Normal speed, as on iOS:
+     * a seed clicks when it lands, not when the hand sets off, and a capture sounds when the
+     * marked house's seeds leave. A lift is heard at once.
+     */
+    fun feedbackAfter(event: MoveEvent?, sows: Int): Long = when (event) {
+        is MoveEvent.Sow -> sowTiming(sows).let { (step, drop) -> ((step * 0.7 + drop * 0.9) * 1000).toLong() }
+        is MoveEvent.Capture -> 600
+        else -> 0
+    }
+
+    /** How many seeds a move sows. */
+    fun sows(result: MoveResult): Int = result.events.count { it is MoveEvent.Sow }
+
+    /** The hand's travel between houses and a seed's fall, in seconds at Normal speed, for a move that sows `sows` seeds. */
+    fun sowTiming(sows: Int): Pair<Double, Double> {
+        val step = minOf(0.16, maxOf(0.12, 2.0 / maxOf(sows, 1)))
+        return step to minOf(0.14, maxOf(0.11, step * 0.85))
     }
 
     /** The same pictures, each with the event it shows; the last, the position after, has none. */
