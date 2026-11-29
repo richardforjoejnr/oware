@@ -101,39 +101,52 @@ Play Console.
 
 ## Swift tests and their Kotlin twins
 
-Every Swift test file has a Kotlin test that matches it, or a reason it has none. A step is not
-finished while a row it owns says *owed*. Kotlin tests are in
-`android/engines/oware-engine/src/test`.
+Every iOS test has an Android twin, or a reason it has none. Counts on 2026-11-29: engine 168,
+rooms and relay 103, app 423 (unit, screen and whole-app tests on the JVM), ten Maestro flows and
+the three Appium spec files on an emulator. Tests run in a new random order every time, none
+depends on how fast or busy the machine is, and a wait is always an upper limit that says what it
+saw when it runs out.
 
-| Swift test (`packages/OwareEngine/Tests`) | Kotlin | State |
+**Engine** (`packages/OwareEngine/Tests` → `android/engines/oware-engine/src/test`)
+
+| Swift | Kotlin | Not twinned |
 |---|---|---|
-| `OwareVectorsTests/RulesVectorTests` | `RulesVectorTest`: positions, games and matches from `shared/vectors/oware` | Done (step 2). The `ai.json` half is step 3 |
-| `OwareEngineTests/FingerprintTests` | `RuleInvariantTest` (the pinned opening); every fingerprint in the vectors | Done |
-| `OwareAITests/FuzzTests` (random movers) | `RuleInvariantTest`: 400 random games under ten rule sets | Done; the computer-player movers join in step 3 |
-| `OwareEngineTests/OwareMatchTests` | `RulesVectorTest` (`matches.json`) and `RuleInvariantTest` (unreadable text, old matches, round trip) | Done for what the vectors hold; the Swift file's remaining cases are owed (step 2) |
-| `OwareEngineTests/GameStateTests`, `NamNamTests`, `NamNamRoundTests` | The rules they check are in `positions.json`, one named case for each | Hand-written twins owed (step 2) |
-| `OwareEngineTests/RuleInvariantTests` | Part in `RuleInvariantTest` | The rest owed (step 2) |
-| `OwareEngineTests/AbapaReferenceTests`, `NamNamReferenceTests` | None yet: a second, plain implementation played against the engine | Owed (step 2) |
-| `OwareEngineTests/CorruptSaveTests` | None: Android saves are its own format | With the saves, step 5 |
-| `OwareEngineTests/MovePreviewTests` | None: `MovePreview` and `GameRecord` are not ported yet | With the board, step 5 |
-| `OwareAITests/SearchTests`, `BalanceTests`, `AIPlayerTests`, `FuzzTests` | `ComputerPlayerTest`: `ai.json`, the search against a plain one, the ladder of levels, the time budget | Done |
-| `OwareAITests/PuzzleTests` | `PuzzleTest`, on the shipped riddles | Done, less the tests of `PuzzleGenerator`, which is not ported (the riddle files are copied) |
-| `OwareAITests/NamNamAITests` | Covered in part by `ai.json` (Nam-Nam positions) and the ladder under Nam-Nam | Its named cases are owed |
+| `RulesVectorTests` | `RulesVectorTest`, `ComputerPlayerTest` (`ai.json`) | |
+| `GameStateTests` (33), `NamNamTests` (14), `NamNamRoundTests` (26) | `GameStateTest`, `NamNamTest`, `NamNamRoundTest`, same positions | The save tests save the match: Android never writes a position |
+| `RuleInvariantTests` (11), `FuzzTests` (1) | `RuleInvariantTest`, `FuzzTest` | Random games are this engine's own (same seeds, counts and checks) |
+| `AbapaReferenceTests` (2), `NamNamReferenceTests` (4) | The plain second implementations, ported from Swift | |
+| `OwareMatchTests` (16), `CorruptSaveTests` (6), `FingerprintTests` (3), `MovePreviewTests` (3) | Same names with `Test` | Damaged territory, move number and round: Android replays the moves and never reads them |
+| `AIPlayerTests` (10), `NamNamAITests` (4), `SearchTests` (4), `BalanceTests` (2) | `AIPlayerTest`, `NamNamAITest`, `SearchTest`, `ComputerPlayerTest` | Which move a slip picks (legal and repeatable is tested instead) |
+| `PuzzleTests` (5) | `PuzzleTest`, on the shipped riddles (3) | The two tests of `PuzzleGenerator`, which is not ported |
 
-App tests (`apps/lelu-oware/OwareTests` → `android/apps/lelu-oware/src/test`):
+**Rooms and the relay** (`packages/MatchKit/Tests` → `android/kits/match-kit/src/test`): every
+example in `shared/vectors/room-v2` and `relay-v1`, `RoomTests`, `RoomSaveTests`,
+`OnlineTransportTests`. Not twinned: `FramerTests` and `NearbyTests` (nearby play is not on Android).
 
-| Swift test | Kotlin | State |
+**App** (`apps/lelu-oware/OwareTests` → `android/apps/lelu-oware/src/test`)
+
+| Swift | Kotlin | Not twinned |
 |---|---|---|
-| `GameFlowTests`, `EndGameTests` (ordinary games) | `GameSessionTest`, `ComputerGameTest` | Done for turns, refusals, undo, endings, play again, hints, levels, saving. Resign and stop are owed |
-| `BoardLayoutTests` | `BoardLayoutTest` | Done |
-| `AppSettingsTests` | `GameSessionTest` (settings) | Done for what Android has |
-| `RiddleStreakTests`, `LessonClarityTests`, `RulesFollowSettingsTests` | `RiddleStreakTest`, `LessonClarityTest`, `RulesFollowSettingsTest`, `PuzzleLibraryTest`, `JourneyTest` | Done; the reasons for the few not ported are in each file |
-| `ThemeContrastTests` | `ThemeTokensTest` (colours match `shared/tokens`) | Contrast checks owed |
-| `SoundPlayerTests` | `SoundAndTouchTest` | Done for which sound goes with which event; nobody has heard them on a phone |
-| `AccessibilityTests`, UI tests | `ScreensTest`, `ContentScreensTest` (Robolectric: names, values, 48 dp, largest text, landscape) | Done for the screens Android has; TalkBack itself not tried |
-| `RoomVectorTests`, `Online*Tests`, `ReadyHandshakeTests`, `RematchTests`, `RemoteGameTests` | `kits/match-kit` tests; the app's online tests | Kit done; app being built |
-| `Nearby*Tests` | None | Nearby play is not planned on Android |
-| `TipStoreTests`, `ReviewMomentsTests`, `PlayerEventsTests`, `LinksTests`, `AppVersionTests`, `SplashScheduleTests`, `RiddleReminderTests`, `BoardSceneTimingTests`, `AdinkraIconsTests` | None yet | Owed with their features (tips, review prompt, analytics, the reminder), or not applicable (SpriteKit timing) |
+| `GameFlowTests`, `EndGameTests`, `RoundMessageTests`, `RulesFollowSettingsTests` | `GameFlowTest`, `GameFlowScreenTest`, `EndGameTest`, `RoundMessageTest`, `RulesFollowSettingsTest`, `GameSessionTest`, `ComputerGameTest` | Undoing the computer's own opening (not offered on Android yet) |
+| `AppSettingsTests`, `AppVersionTests`, `LinksTests`, `SplashScheduleTests`, `OwareAppTests` | Same names with `Test`, `LaunchOptionsTest` | The iOS-only preferences repair; Game Center, tips |
+| `AccessibilityTests`, `ThemeContrastTests`, `AdinkraIconsTests`, `BoardLayoutTests`, `BoardSceneTimingTests`, `SoundPlayerTests` | `AccessibilityTest`, `ThemeContrastTest`, `ThemeTokensTest`, `AdinkraIconsTest`, `BoardLayoutTest`, `SoundAndTouchTest` | "A board does not start the audio engine" (Android loads sounds with the game screen) |
+| `LessonClarityTests`, `RiddleStreakTests`, `RiddleReminderTests`, `ReviewMomentsTests` | Same names with `Test`, `PuzzleLibraryTest`, `JourneyTest`, `WordsMatchIosTest` | |
+| `RoomVectorTests`, `ReadyHandshakeTests`, `RematchTests`, `RemoteGameTests`, `OnlinePairTests`, `OnlineThoroughTests`, `OnlineRejoinTests`, `OnlineHealthTests`, `RecentPlayersTests`, `InvitationsTests` | `online/` tests, `OnlineScreensTest` | Being asked to play again and blocking (no push on Android); the Settings switches Android does not have; a few long-run cases listed in the test files |
+| `PlayerEventsTests`, `TipStoreTests`, `FeatureTableTests`, `Nearby*Tests` | None | No analytics, tips, feature table or nearby play on Android |
+
+**UI and end to end**
+
+| iOS | Android | Not twinned |
+|---|---|---|
+| `HomeScreenUITests` (15), `LandscapeUITests` (3), `FeedbackUITests` (2), `PrivacyConsentUITests` (2), `OnlineUITests` (9), the accessibility audit (4) | `WholeApp*Test`: the real activity, launched with the same options and driven by identifier | The riddle card, the tip jar, the usage-stats question, the Settings ▸ Play online switch |
+| `LaunchTimeUITests` | `.maestro/launch-time-android.sh`, on the emulator | |
+| `SupportMeUITests`, `Nearby*UITests` | None | Tips and nearby play |
+| Maestro `smoke.yaml` | The same file, unchanged | |
+| | Nine more flows (computer game, Journey, riddles, lesson, rules and heritage, settings kept, game kept, rotation, online demo), tagged `android` | They could run on iOS once its identifiers for Settings rows and the confirm card match |
+| Appium `game.spec.ts`, `home.spec.ts` | The same specs, `OWARE_PLATFORM=android` | |
+
+Run everything on an emulator with `apps/lelu-oware/e2e/run-android-emulator.sh`; CI runs it on
+Linux in the *Lelu Oware on an emulator* job, each flow and spec retried once.
 
 ## The board on Android
 
