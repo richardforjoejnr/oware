@@ -71,13 +71,13 @@ fun SmallButton(title: String, tag: String, prominent: Boolean = false, onClick:
 
 /** The top of a screen you can leave: Back on the left, a title in the middle, something on the right. */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
+fun TopBar(title: String, onBack: () -> Unit, titleTag: String? = null, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(48.dp).testTag(TestTags.BACK).semantics { contentDescription = "Back" }.clickable(role = Role.Button, onClick = onBack),
             contentAlignment = Alignment.Center,
         ) { BasicText("‹", style = Theme.title(28).copy(color = Theme.ivoryDim)) }
-        BasicText(title, Modifier.weight(1f).padding(horizontal = 8.dp), style = Theme.body(16).copy(color = Theme.ivoryDim, textAlign = TextAlign.Center))
+        BasicText(title, Modifier.weight(1f).padding(horizontal = 8.dp).then(if (titleTag != null) Modifier.testTag(titleTag) else Modifier), style = Theme.body(16).copy(color = Theme.ivoryDim, textAlign = TextAlign.Center))
         Box(Modifier.defaultMinSize(minWidth = 48.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
     }
 }
@@ -234,7 +234,8 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
         val picture = if (glowing != null && !busy) moving.copy(active = glowing) else moving
 
         Column(Modifier.fillMaxSize().background(Theme.woodDark).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
-            TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack)
+            // The step's name is the lesson's turn line, as on iOS ("Step 2 of 7 · Sowing").
+            TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack, titleTag = TestTags.TURN_INDICATOR)
             BoardView(picture, if (done || busy) emptySet() else setOfNotNull(glowing), busy, onHouse = { house ->
                 val blocked = Tutorial.reasonHouseIsBlocked(house, state, index, done, variant)
                 if (blocked != null) {

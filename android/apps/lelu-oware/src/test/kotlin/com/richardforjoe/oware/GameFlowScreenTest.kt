@@ -45,6 +45,10 @@ class GameFlowScreenTest {
     }
 
     private fun state(description: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
+    /** A house says its name and its seeds together ("House A1, 4 seeds"). */
+    private fun holds(house: Int, seeds: Int) = SemanticsMatcher.expectValue(
+        SemanticsProperties.ContentDescription, listOf("House ${if (house < 6) "A" else "B"}${house % 6 + 1}, $seeds seeds"),
+    )
     private fun board() = compose.onNodeWithTag(TestTags.BOARD)
 
     /** Lets `ms` go by on the test's clock, with what was just done taken in first and drawn after. */
@@ -80,7 +84,7 @@ class GameFlowScreenTest {
         compose.runOnUiThread { showing = true }
         pass(100)
         board().assert(state("Still"))
-        compose.onNodeWithTag(TestTags.house(0)).assert(state("0 seeds"))
+        compose.onNodeWithTag(TestTags.house(0)).assert(holds(0, 0))
         compose.onNodeWithTag(TestTags.TURN_INDICATOR).assertTextEquals("B to move")
     }
 
@@ -102,15 +106,15 @@ class GameFlowScreenTest {
         compose.runOnUiThread { session.newGame(GameMode.PassAndPlay) }
         pass(100)
         board().assert(state("Still"))
-        compose.onNodeWithTag(TestTags.house(0)).assert(state("4 seeds"))
+        compose.onNodeWithTag(TestTags.house(0)).assert(holds(0, 4))
 
         compose.onNodeWithTag(TestTags.house(5)).performClick()
         pass(400)
         board().assert(state("Sowing")) // the new game accepts a move at once
         pass(5_000)
         board().assert(state("Still"))
-        compose.onNodeWithTag(TestTags.house(0)).assert(state("4 seeds")) // the abandoned move left no trace
-        compose.onNodeWithTag(TestTags.house(5)).assert(state("0 seeds"))
+        compose.onNodeWithTag(TestTags.house(0)).assert(holds(0, 4)) // the abandoned move left no trace
+        compose.onNodeWithTag(TestTags.house(5)).assert(holds(5, 0))
         assertEquals(listOf(5), session.match.houses)
     }
 
@@ -127,7 +131,7 @@ class GameFlowScreenTest {
         board().assert(state("Sowing")) // seeds are carried and dropped one at a time
         pass(1_000)
         board().assert(state("Still")) // but a short move does not hang
-        compose.onNodeWithTag(TestTags.house(4)).assert(state("5 seeds"))
+        compose.onNodeWithTag(TestTags.house(4)).assert(holds(4, 5))
     }
 
     @Test
@@ -140,7 +144,7 @@ class GameFlowScreenTest {
         compose.onNodeWithTag(TestTags.house(0)).performClick()
         pass(200)
         board().assert(state("Still"))
-        compose.onNodeWithTag(TestTags.house(0)).assert(state("0 seeds"))
-        compose.onNodeWithTag(TestTags.house(4)).assert(state("5 seeds"))
+        compose.onNodeWithTag(TestTags.house(0)).assert(holds(0, 0))
+        compose.onNodeWithTag(TestTags.house(4)).assert(holds(4, 5))
     }
 }

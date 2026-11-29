@@ -139,8 +139,9 @@ fun BoardView(
                     .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
                     .testTag(TestTags.store(player.label))
                     .semantics {
-                        contentDescription = "Store ${player.label}"
-                        stateDescription = "${picture.stores[player.rawValue]} seeds"
+                        // The seeds are part of the name, not a separate state: TalkBack reads them together
+                        // either way, and the end-to-end tests (Appium, Maestro) can only read a name.
+                        contentDescription = "Store ${player.label}, ${picture.stores[player.rawValue]} seeds"
                     },
             )
         }
@@ -172,8 +173,7 @@ fun BoardView(
                     .size(with(density) { target.toDp() })
                     .testTag(TestTags.house(house))
                     .semantics {
-                        contentDescription = name
-                        stateDescription = "${picture.houses[house]} seeds"
+                        contentDescription = "$name, ${picture.houses[house]} seeds"
                         if (onPreview != null && house in playable) {
                             customActions = listOf(CustomAccessibilityAction("Preview this move") { onPreview(house); true })
                         }

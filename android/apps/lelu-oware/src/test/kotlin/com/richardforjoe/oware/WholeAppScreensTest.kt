@@ -169,13 +169,6 @@ class WholeAppPrivacyTest : WholeApp() {
 class WholeAppAccessibilityTest : WholeApp() {
     private val tappable = SemanticsMatcher("can be tapped") { SemanticsActions.OnClick in it.config && SemanticsProperties.Disabled !in it.config }
 
-    /**
-     * Found by this audit and not yet put right (the screens are not this test's to change): the
-     * boxes to type a name and a code in. Each is drawn 52 dp tall, but only the line of text
-     * inside it (about 23 dp) takes the tap. Take them off this list when the whole box does.
-     */
-    private val knownTooSmall = setOf(TestTags.Online.NAME_FIELD, TestTags.Online.CODE_FIELD)
-
     private fun audit(screen: String) {
         compose.waitForIdle()
         val nodes = compose.onAllNodes(tappable).fetchSemanticsNodes()
@@ -185,10 +178,6 @@ class WholeAppAccessibilityTest : WholeApp() {
             val said = node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
             assertTrue("$screen: $id says nothing to a screen reader", said.any { it.isNotBlank() })
             val size = with(node.layoutInfo.density) { node.size.width.toDp() to node.size.height.toDp() }
-            if (id in knownTooSmall) {
-                assertTrue("$screen: $id is no longer too small: take it off the list", size.second < 48.dp)
-                continue
-            }
             assertTrue("$screen: $id is ${size.first} by ${size.second}, smaller than 48 dp", size.first >= 48.dp && size.second >= 48.dp)
         }
     }

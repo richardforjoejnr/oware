@@ -159,7 +159,15 @@ abstract class WholeApp {
         node(id).config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")?.takeIf { it.isNotEmpty() } ?: text(id)
 
     /** `element.value`: "4 seeds" for a house. On Android the state description. */
-    protected fun value(id: String): String = node(id).config.getOrNull(SemanticsProperties.StateDescription) ?: ""
+    /**
+     * What a control holds: a board says "Sowing" or "Still" as its state; a house or a store says
+     * its seeds at the end of its name ("House A1, 4 seeds"), which is what Appium reads too.
+     */
+    protected fun value(id: String): String = node(id).config.let { config ->
+        config.getOrNull(SemanticsProperties.StateDescription)
+            ?: config.getOrNull(SemanticsProperties.ContentDescription)?.lastOrNull()?.substringAfterLast(", ")
+            ?: ""
+    }
 
     protected fun seeds(id: String): Int = value(id).substringBefore(" ").toInt()
 

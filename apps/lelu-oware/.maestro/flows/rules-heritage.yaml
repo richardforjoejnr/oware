@@ -2,8 +2,7 @@
 # after a restart with the other rules), and the Heritage tab has the story of the game.
 #
 # Android (tag `android`): run and seen to pass there. Not yet run on the iPhone app, where the
-# iOS workspace (config.yaml) leaves it out (the tags are explained there). (The tabs are `heritage-tab-rules`
-# and `heritage-tab-heritage` here; the iPhone app's are `tab-rules` and `tab-heritage`.)
+# iOS workspace (config.yaml) leaves it out (the tags are explained there).
 appId: com.richardforjoe.oware
 tags:
   - android
@@ -22,7 +21,7 @@ tags:
 - tapOn:
     id: "btn-heritage"
 - assertVisible:
-    id: "heritage-tab-rules"
+    id: "tab-rules"
     selected: true
 - assertVisible: "How to play"
 - assertVisible: "Abapa, the rules this app is set to. Change them in Settings."
@@ -32,12 +31,12 @@ tags:
     timeout: 60000
 - scrollUntilVisible:
     element:
-      id: "heritage-tab-heritage"
+      id: "tab-heritage"
     direction: UP
 - tapOn:
-    id: "heritage-tab-heritage"
+    id: "tab-heritage"
 - assertVisible:
-    id: "heritage-tab-heritage"
+    id: "tab-heritage"
     selected: true
 - assertVisible: "Ɔware"
 - assertNotVisible: "How to play"

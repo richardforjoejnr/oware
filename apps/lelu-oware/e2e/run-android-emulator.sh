@@ -44,11 +44,7 @@ install() {
 }
 
 appium_specs() {
-  # game.spec.ts is left out on Android for now: it reads how many seeds a house holds, and on
-  # Android nothing outside the app can read that yet (the seeds are the house's state
-  # description, which UiAutomator does not pass on; see the note on valueOf in
-  # helpers/board.ts). When the seeds can be read from outside the app, take `--exclude` away.
-  (cd "$here" && OWARE_PLATFORM=android npx wdio run wdio.conf.ts --exclude ./specs/game.spec.ts)
+  (cd "$here" && OWARE_PLATFORM=android npx wdio run wdio.conf.ts)
   local status=$?
   # Appium's helper stays connected to the screen after its session; Maestro needs it gone.
   adb shell am force-stop io.appium.uiautomator2.server > /dev/null 2>&1

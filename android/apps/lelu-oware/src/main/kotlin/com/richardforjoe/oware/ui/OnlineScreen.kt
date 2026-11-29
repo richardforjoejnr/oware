@@ -148,30 +148,33 @@ private fun Field(
 ) {
     val shape = RoundedCornerShape(10.dp)
     val style = if (code) Theme.body(24).copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold) else Theme.body()
-    Box(
+    // The whole box is the text field, so a tap anywhere in it (52 dp tall) puts the cursor there:
+    // the hint and the typed text are drawn inside the field's own frame.
+    BasicTextField(
+        value, onChange,
         modifier
             .defaultMinSize(minHeight = 52.dp)
             .clip(shape)
             .background(Theme.night.copy(alpha = 0.6f))
             .border(1.dp, Theme.ivoryDim.copy(alpha = 0.35f), shape)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        if (value.isEmpty()) BasicText(hint, style = style.copy(color = Theme.ivoryDim.copy(alpha = 0.5f)))
-        BasicTextField(
-            value, onChange,
-            Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
-            textStyle = style,
-            singleLine = true,
-            cursorBrush = SolidColor(Theme.gold),
-            keyboardOptions = KeyboardOptions(
-                capitalization = if (code) KeyboardCapitalization.Characters else KeyboardCapitalization.Words,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(onDone = { onDone() }),
-        )
-    }
+            .testTag(tag)
+            .semantics { contentDescription = label },
+        textStyle = style,
+        singleLine = true,
+        cursorBrush = SolidColor(Theme.gold),
+        keyboardOptions = KeyboardOptions(
+            capitalization = if (code) KeyboardCapitalization.Characters else KeyboardCapitalization.Words,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        decorationBox = { text ->
+            Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 52.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) BasicText(hint, style = style.copy(color = Theme.ivoryDim.copy(alpha = 0.5f)))
+                text()
+            }
+        },
+    )
 }
 
 /** What the phone's clipboard holds, as text. */

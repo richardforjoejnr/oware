@@ -214,10 +214,10 @@ open class ContentScreensTest {
     @Test
     fun `rules and heritage show the rules for the chosen game, then the heritage text`() {
         compose.setContent { HeritageScreen(RuleSet.Variant.NamNam, onBack = {}) }
-        compose.onNodeWithTag("heritage-tab-rules").assertIsSelected()
+        compose.onNodeWithTag("tab-rules").assertIsSelected()
         val rule = HeritageContent.rules(RuleSet.Variant.NamNam).first { it is HeritageContent.Block.Para }
         compose.onNodeWithText(rule.text).assertExists()
-        compose.onNodeWithTag("heritage-tab-heritage").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithTag("tab-heritage").assertHeightIsAtLeast(48.dp).performClick()
         val words = HeritageContent.heritage.first { it is HeritageContent.Block.Para }
         compose.onNodeWithText(words.text).assertExists()
         compose.onNodeWithText(rule.text).assertDoesNotExist()

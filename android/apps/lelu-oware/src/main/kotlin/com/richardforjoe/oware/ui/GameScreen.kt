@@ -221,6 +221,15 @@ fun GameScreen(
     val state = session.state
     val mode = session.mode
     val playable = if (busy || state.isOver || !session.humanToMove) emptySet() else state.legalMoves().map { it.absoluteIndex }.toSet()
+    // The turn line follows the board, as on iOS: while a move is still being sown it keeps what it
+    // said, and says "Your move" only once the board is still and a house can be played. (It used
+    // to change the moment the move was made, so a tap during the computer's sowing did nothing.)
+    val turnNow = session.turnText
+    var turnLine by remember { mutableStateOf(turnNow) }
+    val settled = !busy && shown == session.state
+    // Only an invitation to move (or the result) waits for the board; "…" for the other side shows at once.
+    val waitsForBoard = session.humanToMove || state.isOver
+    LaunchedEffect(turnNow, settled, waitsForBoard) { if (settled || !waitsForBoard) turnLine = turnNow }
     val (northName, southName) = when (mode) {
         GameMode.PassAndPlay -> "Player B" to "Player A"
         is GameMode.VersusAI -> if (mode.humanPlays == Player.South) mode.title to "You" else "You" to mode.title
@@ -273,7 +282,7 @@ fun GameScreen(
             PlayerStrip(near, if (near == Player.South) southName else northName, toMove = !state.isOver && state.sideToMove == near) {
                 Column(horizontalAlignment = Alignment.End) {
                     BasicText(
-                        session.turnText,
+                        turnLine,
                         Modifier.testTag(TestTags.TURN_INDICATOR).semantics { liveRegion = LiveRegionMode.Polite },
                         style = Theme.body(17).copy(color = Theme.goldLight),
                     )

@@ -13,7 +13,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 
 /**
@@ -278,12 +277,9 @@ class WholeAppHomeTest : WholeApp() {
 
     /**
      * What the iOS test above does without waiting for the board: the moment the turn line says
-     * "Your move", a tap on one of your houses is taken. On Android the line changes while the
-     * computer's seeds are still being sown (`board` says "Sowing"), and a tap then does nothing
-     * and says nothing. Ignored until `GameScreen` either holds "Your move" back until the board
-     * is still, or takes the tap.
+     * "Your move", a tap on one of your houses is taken. (The line used to change while the
+     * computer's seeds were still being sown, and a tap then did nothing; it now waits for the board.)
      */
-    @Ignore("Android bug: \"Your move\" is said while the computer's move is still being sown, and a tap then is dropped")
     @Test
     fun `when the turn line says Your move a house can be played`() {
         terminate()

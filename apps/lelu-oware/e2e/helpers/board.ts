@@ -21,16 +21,18 @@ export async function textOf(id: string): Promise<string> {
 }
 
 /**
- * Accessibility value, e.g. "4 seeds" for a house. iOS: the element's value. Android: its text.
- * (TalkBack reads a house's seeds from Compose's stateDescription, which UiAutomator2 has no
- * attribute for, so on Android this comes back empty today and game.spec.ts cannot pass there.
- * Adding the seeds as the house's semantic text was tried (2026-11-28) and still read empty; the
- * app needs another way to say them that UiAutomator passes on. Then change the attribute here.)
+ * What a control holds, e.g. "4 seeds" for a house. iOS: the element's accessibility value.
+ * Android: the end of its name ("House A1, 4 seeds"), because UiAutomator2 passes on a control's
+ * name (content-desc) but has no attribute for Compose's state description.
  */
 export async function valueOf(id: string): Promise<string> {
   const el = byId(id);
   await el.waitForDisplayed();
-  return (await el.getAttribute(driver.isAndroid ? "text" : "value")) ?? "";
+  if (driver.isAndroid) {
+    const name = (await el.getAttribute("content-desc")) ?? "";
+    return name.slice(name.lastIndexOf(", ") + 2);
+  }
+  return (await el.getAttribute("value")) ?? "";
 }
 
 export async function seedsIn(house: `${"A" | "B"}${1 | 2 | 3 | 4 | 5 | 6}`): Promise<number> {

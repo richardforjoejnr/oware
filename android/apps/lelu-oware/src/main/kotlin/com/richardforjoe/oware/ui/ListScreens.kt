@@ -56,7 +56,7 @@ import com.richardforjoe.oware.game.PuzzleLibrary
 private fun Page(onBack: () -> Unit, trailing: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Theme.ember, Theme.night))).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        TopBar("", onBack, trailing)
+        TopBar("", onBack, trailing = trailing)
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopStart) {
             Column(Modifier.widthIn(max = 560.dp).padding(start = 32.dp, end = 32.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) { content() }
         }
@@ -163,7 +163,7 @@ fun HeritageScreen(variant: RuleSet.Variant, onBack: () -> Unit) {
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .background(if (selected) Theme.bark else Theme.ember)
-                        .testTag("heritage-tab-${option.rawValue.lowercase()}")
+                        .testTag("tab-${option.rawValue.lowercase()}")
                         .selectable(selected = selected, role = Role.Tab) { tab = option },
                     contentAlignment = Alignment.Center,
                 ) { BasicText(option.rawValue, style = Theme.caption(15).copy(color = if (selected) Theme.goldLight else Theme.ivoryDim)) }
@@ -173,7 +173,12 @@ fun HeritageScreen(variant: RuleSet.Variant, onBack: () -> Unit) {
         Column(Modifier.testTag("heritage-text"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (block in blocks) {
                 when (block) {
-                    is HeritageContent.Block.Heading -> BasicText(block.text, Modifier.semantics { heading() }, style = Theme.title(30))
+                    // The page's title carries the iOS identifier: rules-title or heritage-title.
+                    is HeritageContent.Block.Heading -> BasicText(
+                        block.text,
+                        (if (block === blocks.firstOrNull { it is HeritageContent.Block.Heading }) Modifier.testTag(if (tab == HeritageContent.Tab.Rules) "rules-title" else "heritage-title") else Modifier).semantics { heading() },
+                        style = Theme.title(30),
+                    )
                     is HeritageContent.Block.Sub -> BasicText(block.text, Modifier.padding(top = 8.dp).semantics { heading() }, style = Theme.body(20).copy(color = Theme.goldLight))
                     is HeritageContent.Block.Para -> BasicText(block.text, style = Theme.body(16))
                     is HeritageContent.Block.Note -> BasicText(block.text, style = Theme.caption())
