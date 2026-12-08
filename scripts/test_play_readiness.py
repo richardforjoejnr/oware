@@ -162,6 +162,96 @@ class ListingChecks(unittest.TestCase):
         self.assertTrue(any("title.txt is within" in f for f in found.failures))
 
 
+class PolicyDeclaration(unittest.TestCase):
+    """Developer Program Policies, as ticked in Play Console."""
+
+    def failures(self, permissions=("android.permission.INTERNET",), code=CODE, build=GRADLE,
+                 title="Lelu Oware", text="The seed game of Ghana. Free, with no ads.") -> list[str]:
+        found = pr.Findings()
+        pr.check_policies(found, list(permissions), code, build, title, text)
+        return found.failures
+
+    def test_the_app_as_it_is_passes(self):
+        self.assertEqual([], self.failures())
+
+    def test_a_permission_that_needs_a_play_form_fails(self):
+        self.assertTrue(any("declaration form" in f for f in self.failures(permissions=["android.permission.QUERY_ALL_PACKAGES"])))
+
+    def test_offer_words_in_the_name_fail_but_free_in_the_description_does_not(self):
+        self.assertTrue(any("store name" in f for f in self.failures(title="Lelu Oware - Free")))
+        self.assertTrue(any("store name" in f for f in self.failures(title="#1 Oware")))
+
+    def test_a_claim_of_rank_fails(self):
+        self.assertTrue(any("rank or award" in f for f in self.failures(text="The best oware game, top-rated.")))
+
+    def test_an_outside_payment_page_fails_but_a_player_called_kofi_does_not(self):
+        self.assertEqual([], self.failures(code=CODE + 'val name = "Kofi"'))
+        self.assertTrue(any("payment page" in f for f in self.failures(code=CODE + 'val tip = "https://ko-fi.com/lelu"')))
+
+    def test_an_advertising_library_fails(self):
+        build = GRADLE + 'dependencies { implementation("com.google.android.gms:play-services-ads:23.0.0") }'
+        self.assertTrue(any("advertising" in f for f in self.failures(build=build)))
+
+
+class AppSigningDeclaration(unittest.TestCase):
+    """Play App Signing Terms of Service, as ticked in Play Console."""
+
+    FASTFILE = 'upload_to_play_store(track: "internal", aab: "app.aab")'
+
+    def failures(self, fastfile=FASTFILE, gradle=GRADLE, tracked=("android/build.gradle.kts",)) -> list[str]:
+        found = pr.Findings()
+        pr.check_app_signing(found, fastfile, gradle, list(tracked))
+        return found.failures
+
+    def test_a_bundle_upload_with_no_key_kept_passes(self):
+        self.assertEqual([], self.failures())
+
+    def test_sending_an_apk_fails(self):
+        self.assertTrue(any("bundle" in f for f in self.failures(fastfile='upload_to_play_store(apk: "app.apk")')))
+
+    def test_a_key_store_in_the_repository_fails(self):
+        self.assertTrue(any("key store" in f for f in self.failures(tracked=["android/upload.jks"])))
+
+    def test_a_password_written_in_the_build_fails(self):
+        self.assertTrue(any("passwords" in f for f in self.failures(gradle=GRADLE + 'storePassword = "hunter2"')))
+
+    def test_the_upload_key_must_be_the_one_play_knows_and_never_a_debug_key(self):
+        def failures(certificate, expected="AA:BB"):
+            found = pr.Findings()
+            pr.check_upload_key(found, certificate, expected)
+            return found.failures
+        self.assertEqual([], failures(("CN=Lelu Oware friends builds", "AA:BB")))
+        self.assertTrue(any("upload key Play knows" in f for f in failures(("CN=Someone", "CC:DD"))))
+        self.assertTrue(any("debug key" in f for f in failures(("CN=Android Debug, O=Android", "AA:BB"))))
+        self.assertTrue(any("can be read" in f for f in failures(None)))
+
+    def test_the_recorded_upload_key_is_a_fingerprint(self):
+        recorded = pr.ROOT / "android" / "apps" / "lelu-oware" / "upload-certificate.sha256"
+        self.assertRegex(recorded.read_text().split()[0], r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
+
+
+class ExportDeclaration(unittest.TestCase):
+    """US export laws, as ticked in Play Console."""
+
+    KEYSTORE = next(iter(pr.ENCRYPTION_ALLOWED))
+
+    def failures(self, sources, build=GRADLE) -> list[str]:
+        found = pr.Findings()
+        pr.check_export(found, sources, build)
+        return found.failures
+
+    def test_the_keystore_and_plain_code_pass(self):
+        self.assertEqual([], self.failures({self.KEYSTORE: "import javax.crypto.Cipher", "a/Game.kt": "val seeds = 48"}))
+
+    def test_encryption_somewhere_new_fails(self):
+        failures = self.failures({"a/Secret.kt": 'Cipher.getInstance("AES/CBC/PKCS5Padding")'})
+        self.assertTrue(any("a/Secret.kt" in f for f in failures))
+
+    def test_an_encryption_library_fails(self):
+        build = GRADLE + 'implementation("org.bouncycastle:bcprov-jdk18on:1.78")'
+        self.assertTrue(any("encryption library" in f for f in self.failures({}, build)))
+
+
 class TheAppItself(unittest.TestCase):
     def test_lelu_oware_is_ready_for_testers(self):
         found = pr.run("lelu-oware", None, public=False)

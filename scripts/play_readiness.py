@@ -9,7 +9,11 @@ Fast, no Android SDK needed (runs on Linux CI in seconds).
 It catches what gets a build refused or an app taken down: a target version older than Play
 accepts, a permission nobody explained, a debuggable or unsigned build, test switches that work in
 a release, a link that is not encrypted, native code not built for 16 KB pages, a privacy policy
-that is not linked in the app or does not cover Android, store text that is too long.
+that is not linked in the app or does not cover Android, store text that is too long. And the
+three declarations ticked when the app was made in Play Console: Developer Program Policies (no
+permission that needs a form, no rank or offer words in the name, no outside payment page, no
+ads library), Play App Signing (a bundle is sent, signed with the upload key Play knows, and no
+key is kept in the repository) and US export laws (only Android's own, exempt encryption).
 
 Two kinds of finding. A FAILURE stops a build going to testers. A "before going public" item is
 listed but only fails with --public: the store listing's pictures, and the like.
@@ -21,9 +25,12 @@ testers for 14 days). Those are listed at the end as a reminder.
 from __future__ import annotations
 
 import argparse
+import os
 import pathlib
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
@@ -122,6 +129,85 @@ def check_sources(found: Findings, code: str, gradle: str, privacy_url: str) -> 
     found.check(not re.search(r"(?i)\b(lorem ipsum|TODO: remove|FIXME before release)\b", code), "No placeholder text in the app's code")
 
 
+# The three declarations ticked when the app was made in Play Console (2026-12-08): each is a
+# promise in the owner's name, and each check below fails on a change that would break one.
+
+# Developer Program Policies. Permissions Play lets an app use only after a declaration form in
+# Play Console; the app uses none, and one added must wait until that form is filed.
+DECLARED_PERMISSIONS = (
+    "QUERY_ALL_PACKAGES", "REQUEST_INSTALL_PACKAGES", "MANAGE_EXTERNAL_STORAGE", "SCHEDULE_EXACT_ALARM",
+    "USE_EXACT_ALARM", "USE_FULL_SCREEN_INTENT", "ACCESS_BACKGROUND_LOCATION", "READ_SMS", "SEND_SMS",
+    "READ_CALL_LOG", "BIND_ACCESSIBILITY_SERVICE", "BIND_VPN_SERVICE", "READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO",
+)
+# Words Play does not allow in an app's name: rankings, prices and offers.
+TITLE_BANNED = r"(?i)(#\s*1\b|\bno\.?\s*1\b|\bnumber one\b|\bbest\b|\btop\b|\bfree\b|\bnew\b|\bsale\b|\bdiscount\b|\bbonus\b|\bhot\b)"
+# Claims of rank anywhere in the store text.
+RANKING_CLAIMS = r"(?i)(#\s*1\b|\bnumber one\b|\bbest (oware|game|app)\b|\btop[- ]rated\b|\bmost popular\b|\baward[- ]winning\b)"
+# Tips and anything else digital must go through Play's billing: no outside payment pages.
+PAYMENT_PAGES = r"(?i)(paypal\.(me|com)|ko-fi\.com|buymeacoffee\.com|patreon\.com|(buy|checkout|donate)\.stripe\.com|cash\.app/|venmo\.com)"
+# The store says "no ads": no advertising library may be built in.
+AD_LIBRARIES = r"(?i)(play-services-ads|com\.google\.ads|applovin|unity3d\.ads|com\.unity3d\.services|ironsource|audience-network|mopub|vungle|chartboost|inmobi|admob|appodeal)"
+
+# US export laws: only the encryption Android itself provides, which is standard and exempt:
+# TLS (https, wss) through OkHttp, and the Keystore's AES for what the phone keeps. A new place
+# that encrypts, or an encryption library, fails until someone decides it is still exempt.
+ENCRYPTION_ALLOWED = {
+    "apps/lelu-oware/src/main/kotlin/com/richardforjoe/oware/game/online/KeystoreSecrets.kt":
+        "the online identity kept on the phone, with the Android Keystore's AES",
+}
+ENCRYPTION_USE = r"\bjavax\.crypto\b|\bCipher\.getInstance\b|\bjava\.security\.(KeyPairGenerator|Signature)\b"
+CRYPTO_LIBRARIES = r"(?i)(bouncycastle|spongycastle|com\.google\.crypto\.tink|libsodium|lazysodium|sqlcipher|jasypt|wolfssl|openssl)"
+
+
+def check_policies(found: Findings, permissions: list[str], code: str, build: str, title: str, text: str) -> None:
+    declared = [p for p in permissions if p.rsplit(".", 1)[-1] in DECLARED_PERMISSIONS]
+    found.check(not declared, f"Policies: no permission that needs a declaration form in Play Console (has: {', '.join(declared) or 'none'})")
+    found.check(not re.search(TITLE_BANNED, title), f"Policies: the store name has no ranking, price or offer words ({title!r})")
+    claims = re.findall(RANKING_CLAIMS, text)
+    found.check(not claims, f"Policies: the store text claims no rank or award (found: {', '.join(c[0] for c in claims) or 'none'})")
+    pages = sorted({m.group(0) for m in re.finditer(PAYMENT_PAGES, code)})
+    found.check(not pages, f"Policies: no payment page outside Play's billing in the app (found: {', '.join(pages) or 'none'})")
+    ads = sorted({m.group(0) for m in re.finditer(AD_LIBRARIES, build)})
+    found.check(not ads, f"Policies: no advertising library, as the store says no ads (found: {', '.join(ads) or 'none'})")
+
+
+def check_app_signing(found: Findings, fastfile: str, gradle: str, tracked: list[str]) -> None:
+    found.check(re.search(r'\baab:\s*"', fastfile) is not None and not re.search(r'\bapks?(_paths)?:\s*[\["]', fastfile),"App signing: Play is sent a bundle (.aab), which Play App Signing signs for phones")
+    keys = [f for f in tracked if f.lower().endswith((".jks", ".keystore", ".p12", ".pk8", ".pfx"))]
+    found.check(not keys, f"App signing: no key store is kept in the repository (found: {', '.join(keys) or 'none'})")
+    found.check(not re.search(r'(storePassword|keyPassword)\s*=\s*"', gradle), "App signing: key passwords come from the environment, never written in the build")
+
+
+def check_export(found: Findings, sources: dict[str, str], build: str) -> None:
+    using = sorted(path for path, text in sources.items() if re.search(ENCRYPTION_USE, text))
+    unexplained = [p for p in using if p not in ENCRYPTION_ALLOWED]
+    found.check(not unexplained, "Export: encryption only where it is known to be Android's own, exempt kind "
+                                 f"(not known: {', '.join(unexplained) or 'none'})")
+    libraries = sorted({m.group(0) for m in re.finditer(CRYPTO_LIBRARIES, build)})
+    found.check(not libraries, f"Export: no encryption library is built in (found: {', '.join(libraries) or 'none'})")
+
+
+def bundle_certificate(bundle: pathlib.Path) -> tuple[str, str] | None:
+    """The owner and SHA-256 fingerprint of the key a bundle is signed with, read by keytool."""
+    keytool = shutil.which("keytool") or (os.environ.get("JAVA_HOME") and str(pathlib.Path(os.environ["JAVA_HOME"]) / "bin" / "keytool"))
+    if not keytool or not pathlib.Path(keytool).exists():
+        return None
+    out = subprocess.run([keytool, "-printcert", "-jarfile", str(bundle)], capture_output=True, text=True).stdout
+    owner = re.search(r"Owner:\s*(.+)", out)
+    sha = re.search(r"SHA256:\s*([0-9A-F:]+)", out)
+    return (owner.group(1).strip(), sha.group(1)) if owner and sha else None
+
+
+def check_upload_key(found: Findings, certificate: tuple[str, str] | None, expected: str | None) -> None:
+    if not found.check(certificate is not None, "App signing: the bundle's key can be read (keytool, from a JDK)"):
+        return
+    owner, sha = certificate
+    found.check("Android Debug" not in owner, f"App signing: the bundle is not signed with a debug key ({owner})")
+    if expected:
+        found.check(sha == expected, "App signing: the bundle is signed with the upload key Play knows "
+                                     f"({sha[:23]}…, Play expects {expected[:23]}…)")
+
+
 def elf_page_alignment(data: bytes) -> int | None:
     """The smallest alignment of a native library's loadable segments, or None if it is not ELF."""
     if data[:4] != b"\x7fELF":
@@ -168,6 +254,14 @@ def check_bundle(found: Findings, bundle: pathlib.Path) -> None:
             found.check(not small, f"Every 64-bit native library is built for 16 KB memory pages (not: {', '.join(small) or 'none'})")
 
 
+def tracked_files(root: pathlib.Path) -> list[str]:
+    """Every file git keeps, or every file there when it is not a git checkout."""
+    result = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True)
+    if result.returncode == 0:
+        return result.stdout.splitlines()
+    return [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and ".git" not in p.parts]
+
+
 def png_size(path: pathlib.Path) -> tuple[int, int] | None:
     data = path.read_bytes()[:24]
     return struct.unpack(">II", data[16:24]) if data[:8] == b"\x89PNG\r\n\x1a\n" else None
@@ -211,9 +305,28 @@ def run(app: str, bundle: pathlib.Path | None, public: bool, root: pathlib.Path 
     licences = list((module / "src" / "main" / "assets").rglob("*OFL*")) if fonts else ["none needed"]
     found.check(bool(licences), "A bundled font ships with its licence text")
 
-    check_listing(found, root / "android" / "fastlane" / "metadata" / "android" / "en-GB")
+    listing = root / "android" / "fastlane" / "metadata" / "android" / "en-GB"
+    check_listing(found, listing)
+
+    # The three declarations: every module's code and build files, as they all go into the app.
+    android = root / "android"
+    sources = {str(p.relative_to(android)): p.read_text() for p in sorted(android.rglob("src/main/**/*.kt"))}
+    build = "\n".join(p.read_text() for p in [*android.rglob("*.gradle.kts"), *android.rglob("*.versions.toml")]
+                      if "/build/" not in str(p))
+    manifest = ET.parse(module / "src" / "main" / "AndroidManifest.xml").getroot()
+    permissions = [p.get(ANDROID_NS + "name", "") for p in manifest.iter("uses-permission")]
+    text = "\n".join((listing / n).read_text() for n in TEXT_LIMITS if (listing / n).is_file())
+    title = (listing / "title.txt").read_text().strip() if (listing / "title.txt").is_file() else ""
+    check_policies(found, permissions, "\n".join(sources.values()), build, title, text)
+    fastfile = android / "fastlane" / "Fastfile"
+    check_app_signing(found, fastfile.read_text() if fastfile.is_file() else "", gradle, tracked_files(root))
+    check_export(found, sources, build)
+
     if bundle is not None:
         check_bundle(found, bundle)
+        if bundle.is_file():
+            recorded = module / "upload-certificate.sha256"
+            check_upload_key(found, bundle_certificate(bundle), recorded.read_text().split()[0] if recorded.is_file() else None)
     if public:
         found.failures += found.later
         found.later = []
