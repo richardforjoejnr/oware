@@ -1,0 +1,5 @@
+CA:7E:11:23:77:C3:BB:2C:A1:F8:08:43:C1:26:C5:58:75:C6:45:F0:FA:17:FA:E6:32:69:03:83:C8:67:50:49
+# The SHA-256 fingerprint of the upload key: the "friends" key (CN=Lelu Oware friends builds) that
+# signed build 1023, the first bundle given to Google Play by hand on 2026-12-08. Play App Signing
+# accepts uploads only signed with this key, so scripts/play_readiness.py --bundle refuses any
+# other before upload. Change it only after asking Play Console to reset the upload key.

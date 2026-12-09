@@ -91,6 +91,14 @@ The owner, once:
 2. In Play Console create the app (Lelu Oware, a game, free) and upload the first build by hand:
    `~/Downloads/lelu-oware-android-1000.aab`. The API cannot make an app or its first upload.
    Choose **Play App Signing** when asked; the key that signed this bundle becomes the upload key.
+   Its fingerprint is kept in `android/apps/lelu-oware/upload-certificate.sha256` (the friends key,
+   build 1023, 2026-12-08), and the readiness check refuses a bundle signed with any other.
+
+The three declarations ticked when the app was made (Developer Program Policies, Play App Signing,
+US export laws) are checked on every change by `scripts/play_readiness.py`: no permission that
+needs a Play form, no rank or offer words in the name, no outside payment page, no ads library, a
+bundle signed with the upload key and no key in the repository, and encryption only where Android's
+own exempt kind is used (`ENCRYPTION_ALLOWED`). A new use of any of these fails until it is decided.
 3. In Google Cloud make a service account and a JSON key for it; in Play Console ▸ Users and
    permissions invite that account with permission to release to testing tracks.
 4. `gh secret set PLAY_JSON_KEY < key.json`, then `gh variable set PLAY_READY --body true`.
