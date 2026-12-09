@@ -2,6 +2,11 @@ package com.richardforjoe.oware.board
 
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import android.provider.Settings
@@ -25,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -85,6 +91,8 @@ private val passAndPlayNames = listOf("Player A", "Player B")
  * @param showHouseNames each house's name (A1…B6) is written by it: in the lesson, and when Settings asks.
  * @param motion what the move being shown is doing in this picture, for the seeds to act out; none at rest.
  * @param onPreview TalkBack's "Preview this move" for a house: says where its last seed would land.
+ * @param highlight the house to tap (a lesson step's, or a hint's): a gold ring round it that
+ *   breathes, as iOS draws it (`BoardScene.highlight`). Still when animations are off.
  */
 @Composable
 fun BoardView(
@@ -100,6 +108,7 @@ fun BoardView(
     showHouseNames: Boolean = false,
     onPreview: ((Int) -> Unit)? = null,
     motion: BoardMotion? = null,
+    highlight: Int? = null,
 ) {
     val measurer = rememberTextMeasurer()
     val scope = rememberCoroutineScope()
@@ -136,12 +145,20 @@ fun BoardView(
             BoardLayout(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), bottomSide)
         }
         // Scaled and baked once for this size of board, as iOS bakes its slab.
-        val sprites = remember(layout, resources) { BoardSprites.make(resources, layout, density.density) }
+        val sprites = remember(layout, resources) { BoardSprites.cached(resources, layout, density.density) }
         val labels = remember(layout, density) { BoardLabels(layout, density) }
         // The seeds, each a thing of its own, acting out the move. They are brought up to date
         // wherever they are next needed, to move or to be drawn (a step is acted out once).
         val calm = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
         val field = remember(calm) { SeedField(calm) }
+        // 0 → 1 → 0: the ring grows 6 % and fades to 55 % over 0.9 s, and back.
+        val breath = if (highlight != null && !calm) {
+            rememberInfiniteTransition(label = "highlight").animateFloat(
+                0f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath",
+            )
+        } else {
+            null
+        }
         var frame by remember { mutableLongStateOf(0L) }
         LaunchedEffect(picture, motion, layout) {
             field.show(picture, motion, layout)
@@ -151,10 +168,14 @@ fun BoardView(
                 field.pause()
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        // Each in a layer of its own, so the ring breathing does not draw the whole board again.
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             frame   // read, so each frame of a move is drawn
             field.show(picture, motion, layout)
             drawBoard(layout, sprites, labels, measurer, picture, field, toMove, sideNames, countsHouses, showCounts, showHouseNames) { lift[it].value }
+        }
+        if (highlight != null) {
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawHighlight(layout, highlight, breath?.value ?: 0f, labels.point) }
         }
 
         for (player in Player.entries) {
@@ -382,6 +403,22 @@ private fun DrawScope.drawBoard(
         drawText(text, topLeft = Offset(at.x - text.size.width / 2f, at.y - text.size.height / 2f))
     }
 }
+
+/**
+ * The house to tap: a gold ring just outside its carved one, softly glowing. [breath] runs
+ * 0 → 1 → 0: the ring grows 6 % and fades to 55 %, as iOS's pulses. Round, as the carved rings are.
+ */
+private fun DrawScope.drawHighlight(layout: BoardLayout, house: Int, breath: Float, point: Float) {
+    val center = layout.houseCenter(house).let { Offset(it.x, it.y) }
+    val radius = (layout.ringDiameter / 2 + 3 * point) * (1f + 0.06f * breath)
+    val alpha = 1f - 0.45f * breath
+    drawCircle(HIGHLIGHT.copy(alpha = 0.18f * alpha), radius + 3 * point, center, style = Stroke(10 * point))
+    drawCircle(HIGHLIGHT.copy(alpha = 0.35f * alpha), radius, center, style = Stroke(6 * point))
+    drawCircle(Color(0xFFF2C94C).copy(alpha = alpha), radius, center, style = Stroke(2.5f * point))
+}
+
+/** The lesson's and the hint's gold: iOS's (0.85, 0.65, 0.13). */
+private val HIGHLIGHT = Color(0xFFD9A621)
 
 private fun DrawScope.drawCentered(image: ImageBitmap, center: Offset, alpha: Float = 1f) {
     drawImage(image, Offset(center.x - image.width / 2f, center.y - image.height / 2f), alpha = alpha)

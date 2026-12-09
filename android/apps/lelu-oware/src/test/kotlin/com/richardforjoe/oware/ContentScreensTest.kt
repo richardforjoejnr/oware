@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -177,12 +179,18 @@ open class ContentScreensTest {
     // endregion
     // region The lesson
 
-    private fun walkTheLesson(variant: RuleSet.Variant) {
+    private fun boardBounds() = compose.onNodeWithTag(TestTags.BOARD).getBoundsInRoot()
+
+    private fun walkTheLesson(variant: RuleSet.Variant, atFirstStep: () -> Unit = {}) {
         val steps = Tutorial.steps(variant)
         var played = 0
         compose.setContent { LessonScreen(variant, settings, onPlay = { played += 1 }, onBack = {}) }
+        atFirstStep()
+        // The board never changes size: not from step to step, not when the words change after a move.
+        val board = boardBounds()
         steps.forEachIndexed { index, step ->
             compose.onNodeWithTag("tutorial-progress").assert(named("Step ${index + 1} of ${steps.size}"))
+            assertEquals("step ${index + 1}: the board keeps its size", board, boardBounds())
             val move = step.requiredMove
             if (move != null) {
                 compose.onNodeWithTag("lesson-prompt").assertTextEquals(step.prompt)
@@ -197,6 +205,7 @@ open class ContentScreensTest {
                 compose.onNodeWithTag(TestTags.house(move.absoluteIndex)).performClick()
             }
             step.afterText?.let { compose.onNodeWithTag("tutorial-after").assertTextEquals(it) }
+            assertEquals("step ${index + 1}, after the move: the board keeps its size", board, boardBounds())
             if (index + 1 < steps.size) compose.onNodeWithTag("btn-next-step").performClick() else compose.onNodeWithTag("btn-tutorial-play").performClick()
         }
         assertEquals(1, played)
@@ -207,6 +216,28 @@ open class ContentScreensTest {
 
     @Test
     fun `the Abapa lesson can be walked from the first step to Play`() = walkTheLesson(RuleSet.Variant.Abapa)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    fun `on a phone held on its side the lesson's words sit beside the board, which keeps the height`() {
+        walkTheLesson(RuleSet.Variant.Abapa) {
+            val board = boardBounds()
+            val words = compose.onNodeWithTag("lesson-prompt").getBoundsInRoot()
+            assertTrue("the words are to the right of the board", words.left >= board.right)
+            assertTrue("the board has most of the height: ${board.bottom - board.top}", board.bottom - board.top > 300.dp)
+        }
+    }
+
+    @Test
+    fun `the lesson carries on at the same step when the screen is made again`() {
+        val restore = StateRestorationTester(compose)
+        restore.setContent { LessonScreen(RuleSet.Variant.Abapa, settings, onPlay = {}, onBack = {}) }
+        compose.onNodeWithTag("btn-next-step").performClick()
+        compose.onNodeWithTag("tutorial-progress").assert(named("Step 2 of 7"))
+        restore.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("tutorial-progress").assert(named("Step 2 of 7"))
+        compose.onNodeWithTag("lesson-prompt").assertTextEquals(Tutorial.steps(RuleSet.Variant.Abapa)[1].prompt)
+    }
 
     // endregion
     // region Rules and heritage

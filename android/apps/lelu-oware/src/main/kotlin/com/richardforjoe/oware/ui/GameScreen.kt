@@ -276,6 +276,7 @@ fun GameScreen(
             BoardView(
                 if (session.hintHouse != null && !busy) picture.copy(active = session.hintHouse) else picture,
                 playable, busy, onHouse = { session.play(it) }, modifier = Modifier.weight(1f).fillMaxWidth(),
+                highlight = session.hintHouse.takeIf { !busy },
                 sideNames = when (mode) {
                     GameMode.PassAndPlay -> listOf("Player A", "Player B")
                     is GameMode.VersusAI -> if (mode.humanPlays == Player.South) listOf("You", "Computer") else listOf("Computer", "You")
