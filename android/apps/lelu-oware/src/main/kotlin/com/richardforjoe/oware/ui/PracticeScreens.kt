@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,12 +30,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -119,6 +125,9 @@ private fun movePictures(state: GameState, lastResult: MoveResult?, settings: Ap
         shown = state
         busy = false
     }
+    // A position set without a move to show (a new lesson step, a riddle put back) is drawn at
+    // once, not a frame after the old one.
+    if (shown != state && lastResult?.state != state) return Moving(BoardPicture.of(state), false, null)
     return Moving(picture, busy, motion)
 }
 
@@ -228,59 +237,76 @@ fun RiddleScreen(
 /**
  * The five-minute lesson: a step's words, a glowing house to tap, what happened, then Next. The
  * steps and words are `Tutorial`'s, which are the iOS app's.
+ *
+ * The board stays put from the first step to the last: the words under it have room kept for the
+ * longest of them, so the board never changes size as they change, and the board itself is the
+ * same one throughout, never drawn afresh for a step.
  */
 @Composable
 fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val steps = remember(variant) { Tutorial.steps(variant) }
-    var index by remember { mutableIntStateOf(0) }
-    key(index) {
-        val step = steps[index]
-        var state by remember { mutableStateOf(Tutorial.position(step, variant)) }
-        var result by remember { mutableStateOf<MoveResult?>(null) }
-        var done by remember { mutableStateOf(Tutorial.startsDone(step)) }
-        var note by remember { mutableStateOf<String?>(null) }
-        val (moving, busy, motion) = movePictures(state, result, settings)
-        val glowing = Tutorial.highlightedHouse(step, done)
-        val picture = if (glowing != null && !busy) moving.copy(active = glowing) else moving
+    // Kept if the activity is made again (a theme or language change): the lesson carries on where it was.
+    var index by rememberSaveable(variant) { mutableIntStateOf(0) }
+    val step = steps[index]
+    var state by remember(index) { mutableStateOf(Tutorial.position(step, variant)) }
+    var result by remember(index) { mutableStateOf<MoveResult?>(null) }
+    var done by remember(index) { mutableStateOf(Tutorial.startsDone(step)) }
+    var note by remember(index) { mutableStateOf<String?>(null) }
+    val (moving, busy, motion) = movePictures(state, result, settings)
+    val glowing = Tutorial.highlightedHouse(step, done)
+    val picture = if (glowing != null && !busy) moving.copy(active = glowing) else moving
+    // Every line the lesson can show, to keep room for the longest.
+    val allWords = remember(steps) { steps.flatMap { listOfNotNull(it.prompt, it.afterText) } }
 
-        Column(Modifier.fillMaxSize().background(Theme.woodDark).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))) {
-            // The step's name is the lesson's turn line, as on iOS ("Step 2 of 7 · Sowing").
-            TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack, titleTag = TestTags.TURN_INDICATOR)
-            BoardView(picture, if (done || busy) emptySet() else setOfNotNull(glowing), busy, motion = motion, onHouse = { house ->
-                val blocked = Tutorial.reasonHouseIsBlocked(house, state, index, done, variant)
-                if (blocked != null) {
-                    note = blocked
-                } else {
-                    played(state, house)?.let {
-                        note = null
-                        result = it
-                        state = it.state
-                        done = true
-                    }
+    val board = @Composable { modifier: Modifier ->
+        BoardView(picture, if (done || busy) emptySet() else setOfNotNull(glowing), busy, motion = motion, highlight = glowing.takeIf { !busy }, onHouse = { house ->
+            val blocked = Tutorial.reasonHouseIsBlocked(house, state, index, done, variant)
+            if (blocked != null) {
+                note = blocked
+            } else {
+                played(state, house)?.let {
+                    note = null
+                    result = it
+                    state = it.state
+                    done = true
                 }
-            }, modifier = Modifier.weight(1f).fillMaxWidth(), sideNames = listOf("You", "Nana"),
-                showCounts = settings.labelsHouses(BoardUse.Lesson.countsSeeds), showHouseNames = settings.labelsHouses(BoardUse.Lesson.namesHouses))
-            Column(
-                Modifier.fillMaxWidth().background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 24.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // The lesson's words in full: what to do, then what happened.
+            }
+        }, modifier = modifier, sideNames = listOf("You", "Nana"),
+            showCounts = settings.labelsHouses(BoardUse.Lesson.countsSeeds), showHouseNames = settings.labelsHouses(BoardUse.Lesson.namesHouses))
+    }
+    val words = @Composable { modifier: Modifier ->
+        Column(
+            modifier.background(Theme.night.copy(alpha = 0.55f)).padding(horizontal = 24.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            val style = Theme.body(16).copy(textAlign = TextAlign.Center)
+            // The lesson's words in full: what to do, then what happened. The unseen copies hold
+            // the place of the longest, so the board keeps its size.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                for (line in allWords) BasicText(line, Modifier.fillMaxWidth().alpha(0f).clearAndSetSemantics {}, style = style)
                 val after = step.afterText
                 if (done && !busy && after != null) {
-                    BasicText(after, Modifier.testTag("tutorial-after").semantics { liveRegion = LiveRegionMode.Polite }, style = Theme.body(16).copy(color = Theme.gold, textAlign = TextAlign.Center))
+                    BasicText(after, Modifier.fillMaxWidth().testTag("tutorial-after").semantics { liveRegion = LiveRegionMode.Polite }, style = style.copy(color = Theme.gold))
                 } else {
-                    BasicText(step.prompt, Modifier.testTag("lesson-prompt"), style = Theme.body(16).copy(textAlign = TextAlign.Center))
+                    BasicText(step.prompt, Modifier.fillMaxWidth().testTag("lesson-prompt"), style = style)
                 }
-                note?.let { BasicText(it, Modifier.testTag(TestTags.HINT).semantics { liveRegion = LiveRegionMode.Polite }, style = Theme.caption()) }
-                Row(Modifier.defaultMinSize(minHeight = 48.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.testTag("tutorial-progress").semantics(mergeDescendants = true) { contentDescription = "Step ${index + 1} of ${steps.size}" },
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        for (i in steps.indices) Box(Modifier.size(6.dp).clip(CircleShape).background(if (i <= index) Theme.gold else Theme.ivoryDim.copy(alpha = 0.3f)))
-                    }
+            }
+            // A quiet word when a house is refused, in a line kept for it.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                BasicText(LONGEST_NOTE, Modifier.alpha(0f).clearAndSetSemantics {}, style = Theme.caption())
+                note?.let { BasicText(it, Modifier.testTag(TestTags.HINT).semantics { liveRegion = LiveRegionMode.Polite }, style = Theme.caption().copy(textAlign = TextAlign.Center)) }
+            }
+            Row(Modifier.defaultMinSize(minHeight = 48.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.testTag("tutorial-progress").semantics(mergeDescendants = true) { contentDescription = "Step ${index + 1} of ${steps.size}" },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (i in steps.indices) Box(Modifier.size(6.dp).clip(CircleShape).background(if (i <= index) Theme.gold else Theme.ivoryDim.copy(alpha = 0.3f)))
+                }
+                // The button's place is kept while it is hidden, so nothing moves when it comes.
+                Box(Modifier.defaultMinSize(minWidth = 64.dp), contentAlignment = Alignment.Center) {
                     if (done && !busy) {
                         if (index + 1 < steps.size) {
                             SmallButton("Next", "btn-next-step", prominent = true) { index += 1 }
@@ -292,4 +318,27 @@ fun LessonScreen(variant: RuleSet.Variant, settings: AppSettings, onPlay: () -> 
             }
         }
     }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Theme.woodDark).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        // On its side the phone has width to spare and little height: the words go beside the
+        // board, so the board keeps the whole height. Upright, under it.
+        val wide = maxWidth > maxHeight
+        val side = minOf(320.dp, maxWidth * 0.4f)
+        Column(Modifier.fillMaxSize()) {
+            // The step's name is the lesson's turn line, as on iOS ("Step 2 of 7 · Sowing").
+            TopBar(Tutorial.turnDescription(index, variant) ?: "Learn", onBack, titleTag = TestTags.TURN_INDICATOR)
+            if (wide) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    board(Modifier.weight(1f).fillMaxHeight())
+                    words(Modifier.width(side).fillMaxHeight())
+                }
+            } else {
+                board(Modifier.weight(1f).fillMaxWidth())
+                words(Modifier.fillMaxWidth())
+            }
+        }
+    }
 }
+
+/** The longest thing the lesson says when a house is refused, for the room kept for it. */
+private const val LONGEST_NOTE = "That's A1. Tap the glowing house, A6"

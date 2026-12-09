@@ -41,6 +41,19 @@ internal class BoardSprites(
             R.drawable.seed5, R.drawable.seed6, R.drawable.seed7, R.drawable.seed8,
         )
 
+        /**
+         * The last boards baked, by size: a new screen with a board the same size as the last one
+         * (the next lesson step, the next riddle, back to a game) draws at once instead of decoding
+         * and scaling every picture again. Two: the phone upright and on its side.
+         */
+        private val baked = object : LinkedHashMap<Pair<BoardLayout, Float>, BoardSprites>(4, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<BoardLayout, Float>, BoardSprites>) = size > 2
+        }
+
+        /** [make], or the sprites already baked for a board this size. */
+        fun cached(resources: Resources, layout: BoardLayout, point: Float): BoardSprites =
+            synchronized(baked) { baked.getOrPut(layout to point) { make(resources, layout, point) } }
+
         /** [point] is how many pixels one iOS point (one dp) is on this screen. */
         fun make(resources: Resources, layout: BoardLayout, point: Float): BoardSprites {
             fun art(id: Int): Bitmap = BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })
