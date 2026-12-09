@@ -406,6 +406,10 @@ class OnlinePairTest {
         assertNull(p.ama.lobby.opponent)
         until("Kofi is told") { p.kofi.lobby.phase == refused("They said not this time.") }
         assertEquals(code, p.ama.lobby.roomCode, "the same invitation stands for someone else")
+        // Kofi is told before his goodbye reaches the relay (it is sent as his connection closes),
+        // and until then his seat is still taken: someone joining in that moment is told the game
+        // has started. Wait for the seat, as a friend tapping the link a moment later would.
+        until("Kofi's seat is free") { p.relay.seatsTaken(code!!) == 1 }
 
         val yaw = Phone(this, p.relay, "yaw")
         assertTrue(yaw.lobby.join(code!!, "Yaw"))
@@ -424,6 +428,8 @@ class OnlinePairTest {
             p.kofi.lobby.cancel()
             until("visit $visit: Ama is waiting again") { p.ama.lobby.phase == OnlineLobby.Phase.Waiting && p.ama.lobby.opponent == null }
             assertEquals(code, p.ama.lobby.roomCode, "the same invitation still stands")
+            // His goodbye may still be on its way to the relay; until it lands his old seat is taken.
+            until("visit $visit: his old seat is free") { p.relay.seatsTaken(code) == 1 }
             assertTrue(p.kofi.lobby.join(code, "Kofi"))
             until("visit $visit: Ama sees Kofi") { p.ama.lobby.phase == OnlineLobby.Phase.Ready && p.ama.lobby.opponent?.name == "Kofi" }
             until("visit $visit: Kofi is in") { p.kofi.lobby.opponent?.isConnected == true }
