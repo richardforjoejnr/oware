@@ -82,8 +82,8 @@ The twin of TestFlight: *Google Play (Lelu Oware)* (`.github/workflows/play-owar
 `android/fastlane`) builds a signed bundle after a merge to `main` that changes the Android app,
 runs the tests, and puts it on Play's **internal testing** track, where testers invited by email
 get it as an update. Run by hand it can also promote that build to the closed test (`alpha`) or to
-`production`. **Written on 2026-11-28 and never run:** it is skipped until the steps below are
-done, and the first run will be its first test.
+`production`. Set up and first run on 2026-12-09. What was done in Play Console and Google Cloud,
+the links, and the checklist to a public release: [GOOGLE_PLAY.md](GOOGLE_PLAY.md).
 
 The owner, once:
 
