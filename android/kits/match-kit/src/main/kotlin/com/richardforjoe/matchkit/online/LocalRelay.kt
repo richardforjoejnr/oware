@@ -159,6 +159,9 @@ class LocalRelay(codes: List<String> = listOf("K7M2QD")) {
 
     fun hasRoom(code: String): Boolean = synchronized(lock) { rooms[code]?.let { !it.isClosed } ?: false }
 
+    /** How many seats of a room are taken, connected or not: a seat is only free once its player has left. */
+    fun seatsTaken(code: String): Int = synchronized(lock) { rooms[code]?.seats?.size ?: 0 }
+
     // region Connections
 
     private fun connect(): RelaySocket = synchronized(lock) {
