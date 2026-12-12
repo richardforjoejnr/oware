@@ -1,5 +1,5 @@
 # Google Play lanes for Lelu Oware, the twins of the iOS `beta` and `release` lanes
-# (apps/lelu-oware/fastlane/Fastfile). Run from android/ with the repository's Gemfile:
+# (ios/apps/lelu-oware/fastlane/Fastfile). Run from android/ with the repository's Gemfile:
 #   BUNDLE_GEMFILE=../Gemfile bundle exec fastlane internal
 default_platform(:android)
 

@@ -8,12 +8,13 @@ name: Google Play (Lelu Oware)
 # Linux only. Skipped until the repository variable PLAY_READY is "true" and these secrets exist:
 #   PLAY_JSON_KEY                        the service account's JSON key
 #   ANDROID_FRIENDS_KEYSTORE_BASE64, ANDROID_FRIENDS_KEYSTORE_PASSWORD   the upload key
-# How to make them: apps/lelu-oware/docs/ANDROID.md ▸ Google Play from CI.
+# How to make them: android/apps/lelu-oware/docs/ANDROID.md ▸ Google Play from CI.
 on:
   push:
     branches: [main]
     paths:
       - android/**
+      - '!android/**/*.md'
       - shared/vectors/**
       - .github/workflows/play-oware.yml
   workflow_dispatch:

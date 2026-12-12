@@ -1,6 +1,6 @@
 name: CI
 
-# Lelu Oware's CI (apps/lelu-oware, packages/OwareEngine, packages/SupportKit, packages/MatchKit, the wire examples in shared/vectors). The name stays "CI":
+# Lelu Oware's CI (ios/apps/lelu-oware, ios/packages/OwareEngine, ios/packages/SupportKit, ios/packages/MatchKit, the wire examples in shared/vectors). The name stays "CI":
 # the Site workflow (pages.yml) triggers on it and scripts/build-reports.py downloads its
 # `TestResults` artifact by that name.
 #
@@ -18,11 +18,11 @@ name: CI
 on:
   pull_request:
     paths:
-      - apps/lelu-oware/**
-      - '!apps/lelu-oware/docs/**'
-      - packages/OwareEngine/**
-      - packages/SupportKit/**
-      - packages/MatchKit/**
+      - ios/apps/lelu-oware/**
+      - '!ios/apps/lelu-oware/docs/**'
+      - ios/packages/OwareEngine/**
+      - ios/packages/SupportKit/**
+      - ios/packages/MatchKit/**
       - shared/vectors/room-v2/**
       - shared/vectors/relay-v1/**
       - docs/lelu-oware/**
@@ -43,11 +43,11 @@ on:
   push:
     branches: [main]
     paths:
-      - apps/lelu-oware/**
-      - '!apps/lelu-oware/docs/**'
-      - packages/OwareEngine/**
-      - packages/SupportKit/**
-      - packages/MatchKit/**
+      - ios/apps/lelu-oware/**
+      - '!ios/apps/lelu-oware/docs/**'
+      - ios/packages/OwareEngine/**
+      - ios/packages/SupportKit/**
+      - ios/packages/MatchKit/**
       - shared/vectors/room-v2/**
       - shared/vectors/relay-v1/**
       - docs/lelu-oware/**
@@ -76,14 +76,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_DIR: apps/lelu-oware
+  APP_DIR: ios/apps/lelu-oware
 
 jobs:
   readiness:
     name: Lelu Oware
     uses: ./.github/workflows/reusable-app-readiness.yml
     with:
-      app-dir: apps/lelu-oware
+      app-dir: ios/apps/lelu-oware
 
   scripts:
     name: Release scripts
@@ -99,7 +99,7 @@ jobs:
     name: OwareEngine
     uses: ./.github/workflows/reusable-swift-package.yml
     with:
-      package-path: packages/OwareEngine
+      package-path: ios/packages/OwareEngine
       runner: linux
 
   # Imports StoreKit and SwiftUI, so it needs macOS.
@@ -107,7 +107,7 @@ jobs:
     name: SupportKit
     uses: ./.github/workflows/reusable-swift-package.yml
     with:
-      package-path: packages/SupportKit
+      package-path: ios/packages/SupportKit
       runner: macos
       parallel: false
 
@@ -116,7 +116,7 @@ jobs:
     name: MatchKit
     uses: ./.github/workflows/reusable-swift-package.yml
     with:
-      package-path: packages/MatchKit
+      package-path: ios/packages/MatchKit
       runner: linux
 
   # The nearby transport imports Network: a host and a browser on one Mac find each other.
@@ -124,7 +124,7 @@ jobs:
     name: MatchKit (nearby, macOS)
     uses: ./.github/workflows/reusable-swift-package.yml
     with:
-      package-path: packages/MatchKit
+      package-path: ios/packages/MatchKit
       runner: macos
       parallel: false
 
@@ -132,7 +132,7 @@ jobs:
     name: iOS app
     uses: ./.github/workflows/reusable-ios-app.yml
     with:
-      app-dir: apps/lelu-oware
+      app-dir: ios/apps/lelu-oware
       project: Oware.xcodeproj
       scheme: Oware
       artifact-name: TestResults

@@ -13,10 +13,10 @@ build/
 # Swift Package Manager
 .build/
 .swiftpm/
-packages/*/.build/
-apps/*/build/
+ios/packages/*/.build/
+ios/apps/*/build/
 # Any extra build folders (build2, build-release, …) from ad-hoc xcodebuild -derivedDataPath runs
-apps/*/build*/
+ios/apps/*/build*/
 
 # Fastlane
 **/fastlane/report.xml

@@ -21,7 +21,7 @@ import kotlinx.serialization.json.put
 /**
  * What two phones playing Oware send each other inside the room's messages
  * (`shared/vectors/room-v2/README.md`, "Lelu Oware"): the twin of `OwareTable` and `TableIntent`
- * in `apps/lelu-oware/Oware/Sources/Game/RemoteGame.swift`, with their JSON. `RoomVectorTest`
+ * in `ios/apps/lelu-oware/Oware/Sources/Game/RemoteGame.swift`, with their JSON. `RoomVectorTest`
  * holds both to the examples the iOS app is held to.
  *
  * What the phones share: the match, who has asked for another game (a rematch starts only once

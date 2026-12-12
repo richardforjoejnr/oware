@@ -31,7 +31,7 @@ jobs:
     name: Oware rules, Swift engine
     uses: ./.github/workflows/reusable-swift-package.yml
     with:
-      package-path: packages/OwareEngine
+      package-path: ios/packages/OwareEngine
       runner: linux
 
   oware-kotlin:

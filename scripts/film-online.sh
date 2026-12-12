@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Films a game of Lelu Oware online between two simulators, through the dev relay, and joins the
 # two recordings side by side:  ./scripts/film-online.sh [output.mp4]
-# The video App Review is sent with each release is apps/lelu-oware/fastlane/review/online-play.mp4:
+# The video App Review is sent with each release is ios/apps/lelu-oware/fastlane/review/online-play.mp4:
 # film again, then copy the new one over it.
 # The larger phone (Ama) starts a game; the other (Kofi) joins with the invitation link; they
 # play, Kofi resigns, and they have a rematch. Needs xcodegen, ffmpeg and the two simulators below.
@@ -21,7 +21,7 @@ xcrun simctl boot "$A" 2>/dev/null || true
 xcrun simctl boot "$B" 2>/dev/null || true
 xcrun simctl bootstatus "$A" >/dev/null; xcrun simctl bootstatus "$B" >/dev/null
 
-cd "$ROOT/apps/lelu-oware"
+cd "$ROOT/ios/apps/lelu-oware"
 xcodegen generate >/dev/null
 xcodebuild build-for-testing -project Oware.xcodeproj -scheme Oware \
   -destination "platform=iOS Simulator,id=$A" -destination "platform=iOS Simulator,id=$B" \

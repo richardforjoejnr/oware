@@ -28,9 +28,9 @@ jobs:
         run: |
           # build/<app>-X.Y.Z, or the older build/[ludo-]X.Y.Z-<build number>.
           if [[ "$REF" =~ ^refs/tags/build/ludo-()([0-9]+\.[0-9]+\.[0-9]+)(-[0-9]+)?$ ]]; then
-            { echo "APP_DIR=apps/lelu-ludo"; echo "APP_NAME=Lelu Ludo"; echo "TAG=ludo-v${BASH_REMATCH[2]}"; } >> "$GITHUB_ENV"
+            { echo "APP_DIR=ios/apps/lelu-ludo"; echo "APP_NAME=Lelu Ludo"; echo "TAG=ludo-v${BASH_REMATCH[2]}"; } >> "$GITHUB_ENV"
           elif [[ "$REF" =~ ^refs/tags/build/(oware-)?([0-9]+\.[0-9]+\.[0-9]+)(-[0-9]+)?$ ]]; then
-            { echo "APP_DIR=apps/lelu-oware"; echo "APP_NAME=Lelu Oware"; echo "TAG=oware-v${BASH_REMATCH[2]}"; } >> "$GITHUB_ENV"
+            { echo "APP_DIR=ios/apps/lelu-oware"; echo "APP_NAME=Lelu Oware"; echo "TAG=oware-v${BASH_REMATCH[2]}"; } >> "$GITHUB_ENV"
           else
             echo "::error::Run this from a build tag (Use workflow from ▸ Tags ▸ build/…), not $REF."
             exit 1
@@ -48,9 +48,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd "$APP_DIR" && python3 ../../scripts/next_version.py --notes) > "$RUNNER_TEMP/notes.md"
+          (cd "$APP_DIR" && python3 ../../../scripts/next_version.py --notes) > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$APP_NAME $APP_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           # Lelu Oware's What's new page is built from its GitHub Releases.
-          if [ "$APP_DIR" = apps/lelu-oware ]; then gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"; fi
+          if [ "$APP_DIR" = ios/apps/lelu-oware ]; then gh workflow run pages.yml --ref main -R "$GITHUB_REPOSITORY"; fi
           echo "Recorded $APP_NAME $APP_VERSION as $TAG; the next TestFlight build counts from it." >> "$GITHUB_STEP_SUMMARY"

@@ -22,7 +22,7 @@ import kotlinx.serialization.json.Json
  * What two phones playing Oware send each other, as it is on the wire: every example in
  * `shared/vectors/room-v2` is read with the kit's room types and the app's own `OwareTable`,
  * and written back the same. The iOS app does the same with the same files
- * (`apps/lelu-oware/OwareTests/RoomVectorTests.swift`), so a test failing here means the two apps
+ * (`ios/apps/lelu-oware/OwareTests/RoomVectorTests.swift`), so a test failing here means the two apps
  * could not play each other: fix the Kotlin, never the example.
  */
 class RoomVectorTest {

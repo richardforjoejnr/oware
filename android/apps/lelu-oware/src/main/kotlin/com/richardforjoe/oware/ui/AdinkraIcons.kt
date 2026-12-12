@@ -21,7 +21,7 @@ import kotlin.math.max
  * The Adinkra glyphs used as icons, each only where its meaning fits: Sankofa for Undo, Nyansapo
  * for Hint (docs/DESIGN_PRINCIPLES.md). The same curves and the same numbers as the iOS
  * `AdinkraIcons.swift`, drawn in a unit square and stroked, so they read cleanly at button size.
- * Meanings and sources are logged in `apps/lelu-oware/docs/CULTURE_SOURCES.md`.
+ * Meanings and sources are logged in `ios/apps/lelu-oware/docs/CULTURE_SOURCES.md`.
  */
 enum class Adinkra(private val outline: (Size) -> Path) {
     /**

@@ -106,16 +106,19 @@ def last_release(prefix: str = "oware-v") -> str | None:
 # app's version and notes only if it changed one of these (so a Lelu Ludo feature never bumps Lelu
 # Oware's version or shows in its App Store "What's New").
 APP_PATHS = {
-    "lelu-oware": ["apps/lelu-oware", "packages/OwareEngine", "packages/SupportKit"],
+    "lelu-oware": ["ios/apps/lelu-oware", "ios/packages/OwareEngine", "ios/packages/SupportKit"],
     # Not SupportKit yet: Lelu Ludo doesn't use it (add it back with Ludo's tip jar), and its Oware
     # changes were showing in Lelu Ludo's TestFlight notes.
-    "lelu-ludo": ["apps/lelu-ludo", "packages/LudoEngine"],
+    "lelu-ludo": ["ios/apps/lelu-ludo", "ios/packages/LudoEngine"],
 }
+# The iOS folders moved under ios/ in December 2026. Git looks history up by path, so each app's old
+# folders count too, or every PR merged before the move would drop out of the next version and notes.
+APP_PATHS = {app: paths + [p.removeprefix("ios/") for p in paths] for app, paths in APP_PATHS.items()}
 
 
 def current_app(argv: list[str], cwd: str) -> str | None:
     """`--app=<slug>`, else the app folder the script is run from (the workflows run it from
-    apps/<slug>), else None: the whole repository, as before there were two apps."""
+    ios/apps/<slug>), else None: the whole repository, as before there were two apps."""
     for a in argv:
         if a.startswith("--app="):
             return a.split("=", 1)[1]

@@ -1,7 +1,7 @@
 # Room protocol, version 2
 
 What the phones in one game send each other: nearby over Bonjour, online inside the relay's
-`data`. Swift: `Envelope` and `RoomMessage` in `packages/MatchKit`.
+`data`. Swift: `Envelope` and `RoomMessage` in `ios/packages/MatchKit`.
 
 Every message is an envelope:
 
@@ -40,8 +40,8 @@ Every message is an envelope:
 ## Lelu Oware (`oware/`)
 
 The match is an `OwareTable` and an intent is a `TableIntent`
-(`apps/lelu-oware/Oware/Sources/Game/RemoteGame.swift`); the match inside the table is an
-`OwareMatch` (`packages/OwareEngine`), format version 2.
+(`ios/apps/lelu-oware/Oware/Sources/Game/RemoteGame.swift`); the match inside the table is an
+`OwareMatch` (`ios/packages/OwareEngine`), format version 2.
 
 - Players are numbers: `0` South (the phone in charge, seat 0), `1` North.
 - `ready` and `rematchAsked` are lists of players, lowest first.

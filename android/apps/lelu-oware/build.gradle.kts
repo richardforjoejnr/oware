@@ -10,7 +10,7 @@ plugins {
 val friendsKeystore: String? = System.getenv("FRIENDS_KEYSTORE")
 
 // The relay for online play (the AWS repo's apps/lelu-play). These are its two stages' own
-// addresses, the same as RELAY_URL_DEV and RELAY_URL_PROD in apps/lelu-oware/project.yml.
+// addresses, the same as RELAY_URL_DEV and RELAY_URL_PROD in ios/apps/lelu-oware/project.yml.
 val relayDev = "wss://2z7y92ovwc.execute-api.us-east-1.amazonaws.com/dev"
 val relayProd = "wss://rcxi7c6ru9.execute-api.us-east-1.amazonaws.com/prod"
 
@@ -111,9 +111,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("junit.jupiter.testmethod.order.default", "org.junit.jupiter.api.MethodOrderer\$Random")
     systemProperty("junit.jupiter.testclass.order.default", "org.junit.jupiter.api.ClassOrderer\$Random")
     // The list of identifiers the iOS end-to-end tests use is an input to TestTagsTest.
-    inputs.file(rootProject.file("../apps/lelu-oware/e2e/helpers/board.ts"))
+    inputs.file(rootProject.file("../ios/apps/lelu-oware/e2e/helpers/board.ts"))
     // The riddles and the words are the iOS app's: PuzzleLibraryTest and WordsMatchIosTest read them.
-    inputs.dir(rootProject.file("../apps/lelu-oware/Oware/Resources/Puzzles"))
+    inputs.dir(rootProject.file("../ios/apps/lelu-oware/Oware/Resources/Puzzles"))
     // What two phones send each other: RoomVectorTest reads the same examples the iOS app does.
     inputs.dir(rootProject.file("../shared/vectors/room-v2"))
     // The one check against the real relay's dev stage runs only when asked for (OnlineLiveTest).
@@ -121,7 +121,7 @@ tasks.withType<Test>().configureEach {
     inputs.files(
         listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift", "Support/Links.swift",
             "Support/RiddleReminder.swift", "Screens/SettingsView.swift", "Screens/HomeView.swift")
-            .map { rootProject.file("../apps/lelu-oware/Oware/Sources/$it") },
+            .map { rootProject.file("../ios/apps/lelu-oware/Oware/Sources/$it") },
     )
     // The shared colours and timings are an input to ThemeTokensTest.
     inputs.file(rootProject.file("../shared/tokens/tokens.json"))

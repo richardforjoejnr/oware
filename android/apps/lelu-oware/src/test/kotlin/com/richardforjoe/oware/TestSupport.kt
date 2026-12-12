@@ -14,12 +14,12 @@ object TestSupport {
     /** The top of the repository, found by walking up from wherever the tests run. */
     val repo: File by lazy {
         generateSequence(File("").absoluteFile) { it.parentFile }
-            .firstOrNull { File(it, "apps/lelu-oware/Oware/Sources").isDirectory && File(it, "android").isDirectory }
+            .firstOrNull { File(it, "ios/apps/lelu-oware/Oware/Sources").isDirectory && File(it, "android").isDirectory }
             ?: error("the repository was not found above ${File("").absolutePath}")
     }
 
-    /** A file of the iOS app, by its path under apps/lelu-oware. */
-    fun ios(path: String): File = File(repo, "apps/lelu-oware/$path").also { check(it.isFile) { "no $it" } }
+    /** A file of the iOS app, by its path under ios/apps/lelu-oware. */
+    fun ios(path: String): File = File(repo, "ios/apps/lelu-oware/$path").also { check(it.isFile) { "no $it" } }
 
     /** The puzzle files as the Android app ships them. */
     val assets: File get() = File(repo, "android/apps/lelu-oware/src/main/assets/${PuzzleLibrary.ASSET_FOLDER}")

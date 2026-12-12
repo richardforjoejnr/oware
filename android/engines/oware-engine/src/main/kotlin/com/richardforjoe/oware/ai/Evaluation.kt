@@ -5,7 +5,7 @@ import com.richardforjoe.oware.engine.GameState
 import com.richardforjoe.oware.engine.Player
 import com.richardforjoe.oware.engine.RuleSet
 
-// The twin of packages/OwareEngine/Sources/OwareAI. Held to shared/vectors/oware/ai.json: the
+// The twin of ios/packages/OwareEngine/Sources/OwareAI. Held to shared/vectors/oware/ai.json: the
 // same house, score and number of positions looked at as the Swift search, at a fixed depth.
 
 /** Weights for the static evaluation. Personalities are just different weight sets. */

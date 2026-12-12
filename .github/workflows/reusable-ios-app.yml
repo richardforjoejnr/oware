@@ -15,7 +15,7 @@ on:
   workflow_call:
     inputs:
       app-dir:
-        description: App directory from the repository root (e.g. apps/lelu-oware)
+        description: App directory from the repository root (e.g. ios/apps/lelu-oware)
         required: true
         type: string
       project:
@@ -63,7 +63,7 @@ jobs:
           exit 1
       - name: Pick a simulator
         id: sim
-        run: echo "name=$(../../scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
+        run: echo "name=$(../../../scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
       # A failed test is run once more: the simulator sometimes cannot stop the previous test's app
       # ("Failed to terminate com.richardforjoe.leluludo", PR #92). A test that fails twice still
       # fails the job, and the retry shows in the result bundle.

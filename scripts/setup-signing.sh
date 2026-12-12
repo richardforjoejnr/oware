@@ -23,7 +23,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="lelu-oware"
 REFRESH=false
 for arg in "$@"; do case "$arg" in --app=*) APP="${arg#--app=}" ;; --refresh) REFRESH=true ;; *) echo "Unknown option: $arg"; exit 1 ;; esac; done
-[ -f "$ROOT/apps/$APP/fastlane/Fastfile" ] || { echo "No fastlane setup in apps/$APP"; exit 1; }
+[ -f "$ROOT/ios/apps/$APP/fastlane/Fastfile" ] || { echo "No fastlane setup in ios/apps/$APP"; exit 1; }
 # Lelu Oware's run sets everything up; any other app only adds its profile.
 # Making a profile again changes no secret either.
 PROFILE_ONLY=false; { [ "$APP" != "lelu-oware" ] || $REFRESH; } && PROFILE_ONLY=true
@@ -119,7 +119,7 @@ export MATCH_GIT_BASIC_AUTHORIZATION="$(printf '%s' "richardforjoejnr:$PAT" | ba
 echo "Creating and storing the App Store certificate and profile, using key $ADMIN_KEY_ID (must have Admin access)…"
 (cd "$ROOT" && bundle config set --local path vendor/bundle >/dev/null && bundle install --quiet)
 LOG="$(mktemp)"
-if ! (cd "$ROOT/apps/$APP" && ASC_KEY_ID="$ADMIN_KEY_ID" ASC_KEY_CONTENT="$(base64 -i "$ADMIN_P8" | tr -d '\n')" \
+if ! (cd "$ROOT/ios/apps/$APP" && ASC_KEY_ID="$ADMIN_KEY_ID" ASC_KEY_CONTENT="$(base64 -i "$ADMIN_P8" | tr -d '\n')" \
   BUNDLE_GEMFILE="$ROOT/Gemfile" bundle exec fastlane ios "$LANE") 2>&1 | tee "$LOG"; then
   # The two failures people hit, in words (fastlane's own messages are easy to misread).
   if grep -q "forbidden for security reasons\|not allowed to perform this operation" "$LOG"; then
