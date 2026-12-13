@@ -17,6 +17,10 @@ struct GameView: View {
     private var animated: Bool { RollingDie.shown }
     /// Your dice throw (Settings), or the device's Reduce Motion until you choose.
     private var style: DiceAnimation { settings.diceThrow(reduceMotion: reduceMotion) }
+    /// The note that Reduce Motion stops the throw: one game at most, and not over a lesson's words.
+    private var showsMotionNote: Bool {
+        animated && session.tutorial == nil && settings.showsMotionNote(reduceMotion: reduceMotion)
+    }
     /// The die is in the air: the status says so until it lands.
     private var rolling: Bool { animated && session.lastRoll != nil && flight.inFlight(session.rolls) }
 
@@ -74,6 +78,8 @@ struct GameView: View {
             }
             if let tutorial = session.tutorial {
                 LessonPlaque(progress: tutorial, next: next, retry: { session.retryLesson() })
+            } else if showsMotionNote {
+                MotionNote { settings.motionNoteRead = true }
             }
             Spacer(minLength: 0)
             BoardFrame(plaque: false) { BoardView() }
@@ -138,6 +144,8 @@ struct GameView: View {
 extension GameView {
     /// Home; a lesson in progress gives the player's own game back first.
     private func leave() {
+        // Seen for a whole game: that counts as read, OK or not.
+        if showsMotionNote { settings.motionNoteRead = true }
         session.endTutorial()
         goHome()
     }
@@ -196,6 +204,36 @@ struct LessonPlaque: View {
         case .done: lesson.doneText
         case .tryAgain: "Not quite. " + lesson.text
         }
+    }
+}
+
+/// Why the dice aren't thrown, said once on the game screen: the device's Reduce Motion is on.
+struct MotionNote: View {
+    let done: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Reduce Motion is on for your device, so the dice aren't thrown onto the board. You can change this in your device's Settings ▸ Accessibility ▸ Motion.")
+                .font(.system(.footnote, design: .serif))
+                .foregroundStyle(Palette.ivory)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("motion-note")
+            Button(action: done) {
+                Text("OK")
+                    .font(.system(.body, design: .serif).weight(.bold))
+                    .foregroundStyle(Palette.brassLight)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("OK, hide this note")
+            .accessibilityIdentifier("btn-motion-note-ok")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .woodPanel(corner: 14)
     }
 }
 
