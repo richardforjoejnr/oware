@@ -30,7 +30,7 @@ PROFILE_ONLY=false; { [ "$APP" != "lelu-oware" ] || $REFRESH; } && PROFILE_ONLY=
 LANE=setup_signing; $REFRESH && LANE=refresh_signing
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 
-ruby -e 'exit(RUBY_VERSION >= "3.0" ? 0 : 1)' || { echo "Needs Ruby 3: brew install ruby"; exit 1; }
+ruby -e 'exit(RUBY_VERSION >= "3.4" ? 0 : 1)' || { echo "Needs Ruby 3.4 or newer: brew install ruby"; exit 1; }
 command -v gh >/dev/null || { echo "Needs the GitHub CLI: brew install gh"; exit 1; }
 
 echo "$APP — signing setup. Values you type after a colon are not shown or saved."
