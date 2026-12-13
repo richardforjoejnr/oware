@@ -17,6 +17,7 @@ on:
       - ios/packages/SupportKit/Sources/**
       - ios/packages/SupportKit/Package.swift
       - Gemfile
+      - Gemfile.lock
       - .github/workflows/testflight.yml
   workflow_dispatch:
 
@@ -46,7 +47,7 @@ jobs:
         run: ../../../scripts/sdk_deadline.sh
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3"
+          ruby-version: "3.4"
           bundler-cache: true
       - name: Install tools
         run: brew install xcodegen xcbeautify

@@ -76,7 +76,7 @@ jobs:
           fi
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "3.3"
+          ruby-version: "3.4"
           bundler-cache: true
       - name: App Store readiness checks
         run: python3 ../../../scripts/release_readiness.py ios/apps/lelu-ludo
