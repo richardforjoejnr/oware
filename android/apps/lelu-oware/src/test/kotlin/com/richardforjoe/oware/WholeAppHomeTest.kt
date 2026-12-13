@@ -19,7 +19,7 @@ import org.junit.Test
  * The twin of the iOS `HomeScreenUITests`: the same steps and the same checks, through the real
  * `MainActivity`. Each test names the iOS test it matches. Where Android shows a thing another
  * way, the test says how; the iOS tests with no twin are listed in
- * `apps/lelu-oware/.maestro/README.md` with the reason.
+ * `ios/apps/lelu-oware/.maestro/README.md` with the reason.
  */
 class WholeAppHomeTest : WholeApp() {
     @Before

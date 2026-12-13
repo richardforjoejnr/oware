@@ -12,7 +12,7 @@ feature branch ──PR──▶ CI (engine tests + unsigned simulator build/tes
 ```
 
 Workflows live in `.github/workflows/`; build logic lives in each app's `fastlane/Fastfile`
-(`apps/lelu-oware/fastlane/Fastfile`, run with `BUNDLE_GEMFILE=../../Gemfile`) so the same
+(`ios/apps/lelu-oware/fastlane/Fastfile`, run with `BUNDLE_GEMFILE=../../../Gemfile`) so the same
 lanes run locally and in CI.
 
 | Workflow | Trigger | Needs secrets? | Result |
@@ -58,7 +58,7 @@ merging is safe before Apple credentials are configured.
    bundle exec fastlane match development --readonly false   # for running on your own iPhone
    ```
 6. **Tip jar products** — App Store Connect → your app → Monetization → In-App Purchases → "+":
-   three **Consumable** products exactly as listed in `apps/lelu-oware/docs/APP_STORE.md` (tip.small /
+   three **Consumable** products exactly as listed in `ios/apps/lelu-oware/docs/APP_STORE.md` (tip.small /
    tip.medium / tip.large). They unlock nothing; submit them with the first build (Apple reviews IAPs
    alongside the binary). Add the review note from that doc.
 7. **TestFlight testers** — App Store Connect → TestFlight → Internal Testing → add yourself.
@@ -119,10 +119,10 @@ Branch protection on `main` is configured to require the CI check and a pull req
 
 ## Lelu Ludo (TestFlight)
 
-Lelu Ludo has its own lanes (`apps/lelu-ludo/fastlane/Fastfile`, same lanes as Lelu Oware's:
+Lelu Ludo has its own lanes (`ios/apps/lelu-ludo/fastlane/Fastfile`, same lanes as Lelu Oware's:
 `test`, `setup_signing`, `beta`, `release`) and its own workflow, `.github/workflows/testflight-ludo.yml`.
-It runs on a merge to `main` that touches `apps/lelu-ludo/LeluLudo/**`, `apps/lelu-ludo/project.yml`,
-`apps/lelu-ludo/fastlane/**`, `packages/LudoEngine/Sources/**`, `packages/LudoEngine/Package.swift`,
+It runs on a merge to `main` that touches `ios/apps/lelu-ludo/LeluLudo/**`, `ios/apps/lelu-ludo/project.yml`,
+`ios/apps/lelu-ludo/fastlane/**`, `ios/packages/LudoEngine/Sources/**`, `ios/packages/LudoEngine/Package.swift`,
 the `Gemfile` or the workflow itself (Lelu Ludo does not use SupportKit), or by hand from the Actions
 tab. It has its own concurrency group, so it never waits for, or cancels, a Lelu Oware upload.
 
@@ -156,7 +156,7 @@ One-time steps:
 **Version and tags.** Nobody edits the version. Lelu Ludo's releases are tagged `ludo-vX.Y.Z`
 (Lelu Oware's are `oware-vX.Y.Z`), and each TestFlight build's version is worked out by
 `scripts/next_version.py` from the Conventional Commit titles of the PRs that changed Lelu Ludo
-(`apps/lelu-ludo`, `packages/LudoEngine`) since the last `ludo-v` tag: `feat` → next minor, `fix`/`perf`
+(`ios/apps/lelu-ludo`, `ios/packages/LudoEngine`) since the last `ludo-v` tag: `feat` → next minor, `fix`/`perf`
 → next patch, `!` → next major; `docs`/`ci`/`test`/`chore` alone build the next patch for TestFlight but
 add nothing to "What's New". Every build gets a version of its own: if that version was already built,
 it takes the next patch past the newest build (1.1.0, 1.1.1, 1.1.2 … until the release). The workflow
@@ -191,7 +191,7 @@ Lelu Ludo has no What's new page on the site yet (Lelu Oware's is built from its
 Which App Review guidelines are checked automatically, and which need checking by hand, is in
 [APP_REVIEW.md](APP_REVIEW.md).
 
-`python3 scripts/release_readiness.py apps/<app>` runs on every PR (CI job "App Store readiness") and
+`python3 scripts/release_readiness.py ios/apps/<app>` runs on every PR (CI job "App Store readiness") and
 again before every App Store upload. It fails on the things that get uploads rejected or pulled: a
 missing or incomplete privacy manifest (every required-reason API needs a declared reason), test
 switches in release builds, an icon with transparency, unexpected entitlements, plain-http links, and
@@ -250,9 +250,9 @@ Automatic, from **Conventional Commit PR titles** (checked on every PR by the "P
   (`git tag oware-v0.9.0 <sha> && git push origin oware-v0.9.0`): later notes then only list PRs after it, but
   the next version is computed from that tag (TestFlight betas become 0.9.x / 0.10.0 until the first
   release), so give the first App Store run an explicit version such as 1.0.0.
-- **TestFlight** runs on a merge to `main` that touches `apps/lelu-oware/Oware/**` (app code and
-  resources), `apps/lelu-oware/project.yml`, `apps/lelu-oware/fastlane/**`, `packages/*/Sources/**`,
-  `packages/*/Package.swift`, the `Gemfile` or `testflight.yml` itself; not docs, the website, other
+- **TestFlight** runs on a merge to `main` that touches `ios/apps/lelu-oware/Oware/**` (app code and
+  resources), `ios/apps/lelu-oware/project.yml`, `ios/apps/lelu-oware/fastlane/**`, `ios/packages/*/Sources/**`,
+  `ios/packages/*/Package.swift`, the `Gemfile` or `testflight.yml` itself; not docs, the website, other
   CI files, scripts or tests. The build gets the *next* version, and its "What to Test"
   notes list the player-facing PRs since the last release. A beta always moves past the released
   version, even if only a `chore:` touched the app. A manual run with nothing merged since the last
@@ -309,7 +309,7 @@ https://diqw2b8iw2b16.cloudfront.net). Support email: trendnestorg34@gmail.com.
 
 ## Before the first App Store submission (checklist)
 - [ ] App Store Connect: privacy policy URL, support URL, age rating questionnaire (4+), category **Games › Board**
-- [ ] App Privacy: see `apps/lelu-oware/docs/SERVICES.md` section 5 (analytics change the answer)
+- [ ] App Privacy: see `ios/apps/lelu-oware/docs/SERVICES.md` section 5 (analytics change the answer)
 - [ ] Screenshots for 6.9" iPhone and 13" iPad (generated from the real app)
 - [ ] App icon 1024×1024 in `Oware/Resources/Assets.xcassets/AppIcon.appiconset`
 - [ ] Export compliance already answered in Info.plist (`ITSAppUsesNonExemptEncryption = false`)

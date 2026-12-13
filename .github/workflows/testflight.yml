@@ -9,13 +9,13 @@ on:
   push:
     branches: [main]
     paths:
-      - apps/lelu-oware/Oware/**
-      - apps/lelu-oware/project.yml
-      - apps/lelu-oware/fastlane/**
-      - packages/OwareEngine/Sources/**
-      - packages/OwareEngine/Package.swift
-      - packages/SupportKit/Sources/**
-      - packages/SupportKit/Package.swift
+      - ios/apps/lelu-oware/Oware/**
+      - ios/apps/lelu-oware/project.yml
+      - ios/apps/lelu-oware/fastlane/**
+      - ios/packages/OwareEngine/Sources/**
+      - ios/packages/OwareEngine/Package.swift
+      - ios/packages/SupportKit/Sources/**
+      - ios/packages/SupportKit/Package.swift
       - Gemfile
       - .github/workflows/testflight.yml
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
     runs-on: xcode-27
     defaults:
       run:
-        working-directory: apps/lelu-oware
+        working-directory: ios/apps/lelu-oware
     environment: testflight
     # Skip gracefully until signing secrets are configured (see docs/PIPELINE.md).
     if: ${{ vars.SIGNING_READY == 'true' }}
@@ -43,7 +43,7 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with: { xcode-version: "27.0" }
       - name: SDK the App Store accepts
-        run: ../../scripts/sdk_deadline.sh
+        run: ../../../scripts/sdk_deadline.sh
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
@@ -53,8 +53,8 @@ jobs:
       - name: Version for this beta (next release, from PR titles since the last one)
         id: version
         run: |
-          VERSION="$(python3 ../../scripts/next_version.py --build)"
-          LAST="$(python3 ../../scripts/next_version.py --last-release)"
+          VERSION="$(python3 ../../../scripts/next_version.py --build)"
+          LAST="$(python3 ../../../scripts/next_version.py --last-release)"
           if [ "oware-v$VERSION" = "$LAST" ]; then
             # --build answers the released version only when nothing was merged since the tag
             # (e.g. a manual run on a released commit). Apple refuses builds for a released version.
@@ -67,7 +67,7 @@ jobs:
           {
             echo "VERSION=$VERSION"
             echo "BUILD_NUMBER=$(date -u +%Y%m%d%H%M)"
-            echo "CHANGELOG<<EOF_NOTES"; python3 ../../scripts/next_version.py --notes; echo "EOF_NOTES"
+            echo "CHANGELOG<<EOF_NOTES"; python3 ../../../scripts/next_version.py --notes; echo "EOF_NOTES"
           } >> "$GITHUB_ENV"
           echo "Beta of version $VERSION"
       - name: Upload to TestFlight
@@ -94,5 +94,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Oware-ipa
-          path: "apps/lelu-oware/*.ipa"
+          path: "ios/apps/lelu-oware/*.ipa"
           if-no-files-found: ignore

@@ -1,7 +1,7 @@
 # Design principles for every app in this repo
 
 Distilled from the owner's brief (2026-09-26) and what has worked in Lelu Oware. Indie feel,
-authentically Ghanaian, native iOS. Shared code for this will live in `packages/AkanKit`.
+authentically Ghanaian, native iOS. Shared code for this will live in `ios/packages/AkanKit`.
 
 ## Feel
 - **The object is the screen.** The board, page or instrument fills the display; controls float

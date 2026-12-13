@@ -15,7 +15,7 @@ on:
   workflow_call:
     inputs:
       app-dir:
-        description: The app's folder from the repository root (e.g. apps/lelu-ludo)
+        description: The app's folder from the repository root (e.g. ios/apps/lelu-ludo)
         required: true
         type: string
 

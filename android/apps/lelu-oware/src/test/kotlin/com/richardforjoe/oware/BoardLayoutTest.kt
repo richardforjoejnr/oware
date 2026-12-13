@@ -205,14 +205,14 @@ class BoardLayoutTest {
     }
 
     /**
-     * The identifiers are the contract with the end-to-end tests (apps/lelu-oware/e2e/helpers/board.ts).
+     * The identifiers are the contract with the end-to-end tests (ios/apps/lelu-oware/e2e/helpers/board.ts).
      * Every one that file lists is either in this build or named here as not built yet, so a
      * screen cannot go untested without this list saying so.
      */
     @Test
     fun `the identifiers are the ones the iOS end-to-end tests use`() {
         val helper = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "apps/lelu-oware/e2e/helpers/board.ts") }.first { it.isFile }
+            .map { File(it, "ios/apps/lelu-oware/e2e/helpers/board.ts") }.first { it.isFile }
         val header = helper.readText().substringBefore("*/")
         val listed = Regex("[a-z]+(?:-[A-Za-z0-9<>]+)+").findAll(header).map { it.value }
             .filter { it.startsWith("btn-") || it.startsWith("house-") || it.startsWith("store-") || it.startsWith("game-over-") || it in setOf("home-title", "turn-indicator") }

@@ -100,7 +100,7 @@ needed: the workflow always uses us-east-1. The Site workflow is skipped until `
 ### 4. Point App Store Connect and the app at the new pages
 
 - **App Store Connect:** privacy policy URL in App Information; support URL on the version page.
-- **The app:** `apps/<app>/Oware/Sources/Support/Links.swift` (App Review 5.1.1(i) wants the policy
+- **The app:** `ios/apps/<app>/Oware/Sources/Support/Links.swift` (App Review 5.1.1(i) wants the policy
   inside the app too). `scripts/release_readiness.py` checks both links are there.
 
 Do this before turning the old pages off: a reviewer who opens a dead privacy link can reject the build.

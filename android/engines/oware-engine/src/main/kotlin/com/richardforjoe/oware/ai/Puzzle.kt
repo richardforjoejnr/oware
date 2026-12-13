@@ -16,7 +16,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-// The twin of packages/OwareEngine/Sources/OwareAI/Puzzles/Puzzle.swift. The riddles themselves
+// The twin of ios/packages/OwareEngine/Sources/OwareAI/Puzzles/Puzzle.swift. The riddles themselves
 // are made by the Swift tool (`PuzzleGenerator`, not ported) and read here from the JSON it writes.
 
 /** A hand-checkable training position with a single correct answer. */

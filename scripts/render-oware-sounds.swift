@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Renders the sounds `apps/lelu-oware/Oware/Sources/Support/SoundPlayer.swift` builds in memory into
+// Renders the sounds `ios/apps/lelu-oware/Oware/Sources/Support/SoundPlayer.swift` builds in memory into
 // files, so the Android app plays the same clicks (docs/ANDROID.md §5.2). macOS only. It lives here
 // and not beside the iOS app so that running it for Android starts no iOS build.
 //

@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 /**
  * The whole app on the JVM (Robolectric): the real `MainActivity`, started with the options a
  * test passes on a phone (intent extras, `LaunchOptions`) and driven by identifier, as the iOS
- * UI tests drive the iPhone app (`apps/lelu-oware/OwareUITests`). Each class that extends this is
+ * UI tests drive the iPhone app (`ios/apps/lelu-oware/OwareUITests`). Each class that extends this is
  * the twin of one of those files.
  *
  * | iOS file | Android twin |
@@ -45,7 +45,7 @@ import org.robolectric.annotation.Config
  * | `FeedbackUITests` | `WholeAppFeedbackTest` |
  * | `PrivacyConsentUITests` | `WholeAppPrivacyTest` |
  * | `AccessibilityAuditUITests` | `WholeAppAccessibilityTest` |
- * | `LaunchTimeUITests` | not on the JVM, where a launch takes no time worth measuring: `apps/lelu-oware/.maestro/launch-time-android.sh` on the emulator |
+ * | `LaunchTimeUITests` | not on the JVM, where a launch takes no time worth measuring: `ios/apps/lelu-oware/.maestro/launch-time-android.sh` on the emulator |
  *
  * iOS UI tests with no twin, and why:
  * - `HomeScreenUITests.testTipJarOpensFromSettingsAndUnlocksNothing`, and all of

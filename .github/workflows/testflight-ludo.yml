@@ -14,11 +14,11 @@ on:
   push:
     branches: [main]
     paths:
-      - apps/lelu-ludo/LeluLudo/**
-      - apps/lelu-ludo/project.yml
-      - apps/lelu-ludo/fastlane/**
-      - packages/LudoEngine/Sources/**
-      - packages/LudoEngine/Package.swift
+      - ios/apps/lelu-ludo/LeluLudo/**
+      - ios/apps/lelu-ludo/project.yml
+      - ios/apps/lelu-ludo/fastlane/**
+      - ios/packages/LudoEngine/Sources/**
+      - ios/packages/LudoEngine/Package.swift
       - Gemfile
       - .github/workflows/testflight-ludo.yml
   workflow_dispatch:
@@ -36,7 +36,7 @@ jobs:
     name: Lelu Ludo
     uses: ./.github/workflows/reusable-app-readiness.yml
     with:
-      app-dir: apps/lelu-ludo
+      app-dir: ios/apps/lelu-ludo
 
   beta:
     name: Build & upload Lelu Ludo to TestFlight
@@ -44,7 +44,7 @@ jobs:
     runs-on: xcode-27
     defaults:
       run:
-        working-directory: apps/lelu-ludo
+        working-directory: ios/apps/lelu-ludo
     environment: testflight
     # Skip gracefully until signing secrets are configured (see docs/PIPELINE.md).
     if: ${{ vars.SIGNING_READY == 'true' }}
@@ -54,7 +54,7 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with: { xcode-version: "27.0" }
       - name: SDK the App Store accepts
-        run: ../../scripts/sdk_deadline.sh
+        run: ../../../scripts/sdk_deadline.sh
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "3.3"
@@ -64,8 +64,8 @@ jobs:
       - name: Version for this beta (next release, from PR titles since the last one)
         id: version
         run: |
-          VERSION="$(python3 ../../scripts/next_version.py --build)"
-          LAST="$(python3 ../../scripts/next_version.py --last-release)"
+          VERSION="$(python3 ../../../scripts/next_version.py --build)"
+          LAST="$(python3 ../../../scripts/next_version.py --last-release)"
           if [ "ludo-v$VERSION" = "$LAST" ]; then
             # --build answers the released version only when nothing was merged since the tag.
             # Apple refuses builds for a released version.
@@ -79,7 +79,7 @@ jobs:
           {
             echo "VERSION=$VERSION"
             echo "BUILD_NUMBER=$(date -u +%Y%m%d%H%M)"
-            echo "CHANGELOG<<EOF_NOTES"; python3 ../../scripts/next_version.py --notes; echo "EOF_NOTES"
+            echo "CHANGELOG<<EOF_NOTES"; python3 ../../../scripts/next_version.py --notes; echo "EOF_NOTES"
           } >> "$GITHUB_ENV"
           echo "Beta of Lelu Ludo $VERSION (last release: ${LAST:-none})"
       - name: Upload to TestFlight
@@ -106,5 +106,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LeluLudo-ipa
-          path: "apps/lelu-ludo/*.ipa"
+          path: "ios/apps/lelu-ludo/*.ipa"
           if-no-files-found: ignore

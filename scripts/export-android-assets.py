@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copies the art the Android apps draw with out of the iOS asset catalogues (docs/ANDROID.md §5.2).
 
-The source stays where it is (`apps/lelu-oware/Oware/Resources/Assets.xcassets`). Each image set
+The source stays where it is (`ios/apps/lelu-oware/Oware/Resources/Assets.xcassets`). Each image set
 listed below is written into `android/apps/lelu-oware/src/main/res`, with a name Android accepts
 (`ringGold` becomes `ring_gold`, `wood-play` becomes `wood_play`).
 
@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CATALOGUE = ROOT / "apps/lelu-oware/Oware/Resources/Assets.xcassets"
+CATALOGUE = ROOT / "ios/apps/lelu-oware/Oware/Resources/Assets.xcassets"
 RES = ROOT / "android/apps/lelu-oware/src/main/res"
 
 # What the Android app draws today. (image set, folder under res, longest side in pixels or None

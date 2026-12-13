@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Rooms and the relay in pure Kotlin: the twin of packages/MatchKit (MatchKit and MatchKitOnline).
+// Rooms and the relay in pure Kotlin: the twin of ios/packages/MatchKit (MatchKit and MatchKitOnline).
 // Held to the wire examples in shared/vectors/room-v2 and shared/vectors/relay-v1.
 plugins {
     alias(libs.plugins.kotlin.jvm)

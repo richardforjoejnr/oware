@@ -7,20 +7,20 @@ name: E2E (Maestro)
 on:
   pull_request:
     paths:
-      - apps/lelu-oware/**
-      - '!apps/lelu-oware/docs/**'
-      - packages/OwareEngine/**
-      - packages/SupportKit/**
+      - ios/apps/lelu-oware/**
+      - '!ios/apps/lelu-oware/docs/**'
+      - ios/packages/OwareEngine/**
+      - ios/packages/SupportKit/**
       - docs/lelu-oware/**
       - scripts/pick-simulator.sh
       - .github/workflows/e2e.yml
   push:
     branches: [main]
     paths:
-      - apps/lelu-oware/**
-      - '!apps/lelu-oware/docs/**'
-      - packages/OwareEngine/**
-      - packages/SupportKit/**
+      - ios/apps/lelu-oware/**
+      - '!ios/apps/lelu-oware/docs/**'
+      - ios/packages/OwareEngine/**
+      - ios/packages/SupportKit/**
       - docs/lelu-oware/**
       - scripts/pick-simulator.sh
       - .github/workflows/e2e.yml
@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: apps/lelu-oware
+        working-directory: ios/apps/lelu-oware
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -64,7 +64,7 @@ jobs:
           exit 1
       - name: Pick a simulator
         id: sim
-        run: echo "name=$(../../scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
+        run: echo "name=$(../../../scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
       - name: Build app for simulator
         run: |
           set -o pipefail
@@ -99,7 +99,7 @@ jobs:
         with:
           name: maestro-report
           path: |
-            apps/lelu-oware/maestro-report.xml
+            ios/apps/lelu-oware/maestro-report.xml
             ~/.maestro/tests/**
           if-no-files-found: ignore
 
@@ -109,7 +109,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: apps/lelu-oware
+        working-directory: ios/apps/lelu-oware
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/lelu-oware/e2e/package-lock.json
+          cache-dependency-path: ios/apps/lelu-oware/e2e/package-lock.json
       - name: Install tools
         run: brew install xcodegen xcbeautify
       - name: Generate project
@@ -133,7 +133,7 @@ jobs:
           exit 1
       - name: Pick a simulator
         id: sim
-        run: echo "name=$(../../scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
+        run: echo "name=$(../../../scripts/pick-simulator.sh)" >> "$GITHUB_OUTPUT"
       - name: Build app for simulator
         run: |
           set -o pipefail
@@ -181,21 +181,21 @@ jobs:
           time xcrun --sdk iphonesimulator --show-sdk-version
           time xcrun --sdk iphonesimulator --show-sdk-path
       - name: Install e2e dependencies
-        working-directory: apps/lelu-oware/e2e
+        working-directory: ios/apps/lelu-oware/e2e
         # npm ci is not used: sharp's optional platform binaries are not reconciled in the lock file by npm.
         # The XCUITest driver is a devDependency, so Appium discovers it from package.json.
         run: |
           npm install --no-audit --no-fund
           npx appium driver list --installed
       - name: Run TypeScript e2e suite
-        working-directory: apps/lelu-oware/e2e
+        working-directory: ios/apps/lelu-oware/e2e
         env:
           OWARE_SIM_NAME: ${{ steps.sim.outputs.name }}
           OWARE_SIM_UDID: ${{ steps.boot.outputs.udid }}
         run: npm run test:ci
       - name: Show why WebDriverAgent or Appium failed
         if: failure()
-        working-directory: apps/lelu-oware/e2e
+        working-directory: ios/apps/lelu-oware/e2e
         # wdio only prints Appium's warnings; the reason xcodebuild gave is in the Appium log.
         run: |
           xcrun simctl list devices booted || true
@@ -210,6 +210,6 @@ jobs:
         with:
           name: appium-ts-report
           path: |
-            apps/lelu-oware/e2e/junit-*.xml
-            apps/lelu-oware/e2e/logs/**
+            ios/apps/lelu-oware/e2e/junit-*.xml
+            ios/apps/lelu-oware/e2e/logs/**
           if-no-files-found: ignore

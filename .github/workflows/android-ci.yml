@@ -9,21 +9,23 @@ on:
   pull_request:
     paths:
       - android/**
+      - '!android/**/*.md'
       - shared/vectors/room-v2/**
       - shared/vectors/relay-v1/**
       # The end-to-end tests the Android app shares with the iPhone app (the emulator job).
-      - apps/lelu-oware/.maestro/**
-      - apps/lelu-oware/e2e/**
+      - ios/apps/lelu-oware/.maestro/**
+      - ios/apps/lelu-oware/e2e/**
       - .github/workflows/android-ci.yml
   push:
     branches: [main]
     paths:
       - android/**
+      - '!android/**/*.md'
       - shared/vectors/room-v2/**
       - shared/vectors/relay-v1/**
       # The end-to-end tests the Android app shares with the iPhone app (the emulator job).
-      - apps/lelu-oware/.maestro/**
-      - apps/lelu-oware/e2e/**
+      - ios/apps/lelu-oware/.maestro/**
+      - ios/apps/lelu-oware/e2e/**
       - .github/workflows/android-ci.yml
   # Actions ▸ Android CI ▸ Run workflow: a build for friends from any branch.
   workflow_dispatch:
@@ -62,7 +64,7 @@ jobs:
             android/kits/*/build/reports/tests
 
   # Lelu Oware's app: its unit tests, lint, and the APK friends install by hand
-  # (apps/lelu-oware/docs/ANDROID.md ▸ Builds for friends). The APK is on the run's page under
+  # (android/apps/lelu-oware/docs/ANDROID.md ▸ Builds for friends). The APK is on the run's page under
   # Artifacts. It is signed with the friends key when the secrets exist (scripts/android-friends-key.sh),
   # so each build installs over the one before; without them it is signed with a throwaway debug key.
   oware-app:
@@ -118,12 +120,12 @@ jobs:
 
   # The whole app on an emulator (docs/ANDROID.md ▸ Tests for the Android app ▸ Whole app), with
   # the end-to-end tests it shares with the iPhone app:
-  #   - the Maestro flows in apps/lelu-oware/.maestro (config-android.yaml): the smoke flow the
+  #   - the Maestro flows in ios/apps/lelu-oware/.maestro (config-android.yaml): the smoke flow the
   #     iPhone app passes, unchanged, and the flows for the rest of the app, on the release build;
   #   - how long the release build takes to open (the twin of the iOS LaunchTimeUITests);
-  #   - the Appium specs in apps/lelu-oware/e2e, on the release build;
+  #   - the Appium specs in ios/apps/lelu-oware/e2e, on the release build;
   #   - the online demo flow, on a debug build (a release build has no demo player).
-  # One emulator for all of it: apps/lelu-oware/e2e/run-android-emulator.sh runs every part even
+  # One emulator for all of it: ios/apps/lelu-oware/e2e/run-android-emulator.sh runs every part even
   # when one fails. A flow or spec file that fails is run once more before it counts.
   # About 25 minutes: 6 to build the two APKs and install the tools, 3 for the emulator to start,
   # 10 for the release flows, 3 for Appium, 2 for the debug flow.
@@ -140,7 +142,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/lelu-oware/e2e/package-lock.json
+          cache-dependency-path: ios/apps/lelu-oware/e2e/package-lock.json
       - name: Build the release and debug APKs
         working-directory: android
         run: ./gradlew :apps:lelu-oware:assembleRelease :apps:lelu-oware:assembleDebug --console=plain
@@ -161,7 +163,7 @@ jobs:
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Install Appium, its Android driver and WebdriverIO
-        working-directory: apps/lelu-oware/e2e
+        working-directory: ios/apps/lelu-oware/e2e
         # npm ci is not used, as in e2e.yml: the lock file's optional binaries are not reconciled by npm.
         run: |
           npm install --no-audit --no-fund
@@ -178,15 +180,15 @@ jobs:
           profile: pixel_9
           emulator-boot-timeout: 300
           disable-animations: true
-          script: apps/lelu-oware/e2e/run-android-emulator.sh
+          script: ios/apps/lelu-oware/e2e/run-android-emulator.sh
       - name: Reports, logs and screenshots
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-emulator-reports
           path: |
-            apps/lelu-oware/.maestro/report-android-*.xml
+            ios/apps/lelu-oware/.maestro/report-android-*.xml
             ~/.maestro/tests/**
-            apps/lelu-oware/e2e/junit-*.xml
-            apps/lelu-oware/e2e/logs/**
+            ios/apps/lelu-oware/e2e/junit-*.xml
+            ios/apps/lelu-oware/e2e/logs/**
           if-no-files-found: ignore

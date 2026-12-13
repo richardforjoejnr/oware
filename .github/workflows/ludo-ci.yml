@@ -1,6 +1,6 @@
 name: Lelu Ludo CI
 
-# Lelu Ludo's CI (apps/lelu-ludo, packages/LudoEngine).
+# Lelu Ludo's CI (ios/apps/lelu-ludo, ios/packages/LudoEngine).
 #
 # Shared templates + thin callers: the real steps live in reusable-swift-package.yml (and, once the
 # app has screens, reusable-ios-app.yml), which every app's CI calls. This file only says what Lelu
@@ -16,8 +16,8 @@ name: Lelu Ludo CI
 on:
   pull_request:
     paths:
-      - apps/lelu-ludo/**
-      - packages/LudoEngine/**
+      - ios/apps/lelu-ludo/**
+      - ios/packages/LudoEngine/**
       - .github/workflows/ludo-ci.yml
       - .github/workflows/reusable-swift-package.yml
       - .github/workflows/reusable-ios-app.yml
@@ -27,8 +27,8 @@ on:
   push:
     branches: [main]
     paths:
-      - apps/lelu-ludo/**
-      - packages/LudoEngine/**
+      - ios/apps/lelu-ludo/**
+      - ios/packages/LudoEngine/**
       - .github/workflows/ludo-ci.yml
       - .github/workflows/reusable-swift-package.yml
       - .github/workflows/reusable-ios-app.yml
@@ -48,20 +48,20 @@ jobs:
     name: Lelu Ludo
     uses: ./.github/workflows/reusable-app-readiness.yml
     with:
-      app-dir: apps/lelu-ludo
+      app-dir: ios/apps/lelu-ludo
 
   engine:
     name: LudoEngine
     uses: ./.github/workflows/reusable-swift-package.yml
     with:
-      package-path: packages/LudoEngine
+      package-path: ios/packages/LudoEngine
       runner: linux
 
   app:
     name: iOS app
     uses: ./.github/workflows/reusable-ios-app.yml
     with:
-      app-dir: apps/lelu-ludo
+      app-dir: ios/apps/lelu-ludo
       project: LeluLudo.xcodeproj
       scheme: LeluLudo
       artifact-name: LudoTestResults   # named apart from Lelu Oware's TestResults (the site's report)

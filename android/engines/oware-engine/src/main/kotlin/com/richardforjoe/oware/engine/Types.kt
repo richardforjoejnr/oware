@@ -1,6 +1,6 @@
 package com.richardforjoe.oware.engine
 
-// The twin of packages/OwareEngine (Player, RuleSet, GameOutcome, Move). Names follow the Swift
+// The twin of ios/packages/OwareEngine (Player, RuleSet, GameOutcome, Move). Names follow the Swift
 // ones so a change can be read across. Both engines are held to shared/vectors/oware.
 
 /**

@@ -16,7 +16,7 @@ on:
   workflow_call:
     inputs:
       package-path:
-        description: Path of the Swift package from the repository root (e.g. packages/LudoEngine)
+        description: Path of the Swift package from the repository root (e.g. ios/packages/LudoEngine)
         required: true
         type: string
       runner:

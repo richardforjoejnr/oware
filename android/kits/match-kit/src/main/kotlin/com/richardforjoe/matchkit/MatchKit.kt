@@ -1,6 +1,6 @@
 package com.richardforjoe.matchkit
 
-/** The twin of the Swift `MatchKit` namespace (packages/MatchKit/Sources/MatchKit/Envelope.swift). */
+/** The twin of the Swift `MatchKit` namespace (ios/packages/MatchKit/Sources/MatchKit/Envelope.swift). */
 object MatchKit {
     /**
      * The room protocol. Bump when messages change; a phone refuses every other version and the

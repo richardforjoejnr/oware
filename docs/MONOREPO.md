@@ -1,20 +1,25 @@
 # Monorepo conventions
 
+## One folder per platform
+`ios/` holds everything Swift and `android/` everything Kotlin. `shared/` is read by both. The iOS
+folders sat at the top level (`apps/`, `packages/`, `templates/`) until December 2026. The rest of this
+file is about iOS; Android's layout is in [ANDROID.md](ANDROID.md) §7.3.
+
 ## One folder per app
-`apps/<app-slug>/` is self-contained: `project.yml`, `<Name>/Sources` + `Resources`, `<Name>Tests`,
+`ios/apps/<app-slug>/` is self-contained: `project.yml`, `<Name>/Sources` + `Resources`, `<Name>Tests`,
 `<Name>UITests`, `e2e/` (Appium + WebdriverIO), `.maestro/`, `fastlane/`, `docs/`, `art/` and a
-`Makefile`. Nothing in an app folder references another app. Shared code goes in `packages/`.
+`Makefile`. Nothing in an app folder references another app. Shared code goes in `ios/packages/`.
 
 ## Shared packages
-`packages/<Package>/` are plain SwiftPM packages, referenced from an app's `project.yml` as
+`ios/packages/<Package>/` are plain SwiftPM packages, referenced from an app's `project.yml` as
 `path: ../../packages/<Package>`. They must build with `swift test` alone (no Xcode), which is what
 the "Engine (swift test)" CI job runs.
 
 ## Shared kits
-`packages/SupportKit` is the tip jar every app can adopt: `TipJar(productIDs:)` in the environment plus
+`ios/packages/SupportKit` is the tip jar every app can adopt: `TipJar(productIDs:)` in the environment plus
 `TipJarView(style:)`. Product ids follow `<bundle id>.tip.small|medium|large`.
 
-`packages/MatchKit` is how phones play one game together ([MULTIPLAYER.md](MULTIPLAYER.md)): `MatchKit`
+`ios/packages/MatchKit` is how phones play one game together ([MULTIPLAYER.md](MULTIPLAYER.md)): `MatchKit`
 (rooms, envelopes, the framer, `LoopbackTransport`; pure Swift, tested on Linux) and `MatchKitNearby`
 (Network framework, Bonjour, peer-to-peer; empty where `Network` is missing, tested on macOS).
 
@@ -38,9 +43,9 @@ calls:
 
 | Change | Runs |
 | --- | --- |
-| `apps/lelu-oware/**`, `packages/OwareEngine/**`, `packages/SupportKit/**`, `packages/MatchKit/**`, `docs/lelu-oware/**` | Lelu Oware: `ci.yml` ("CI") and `e2e.yml` ("E2E (Maestro)") |
+| `ios/apps/lelu-oware/**`, `ios/packages/OwareEngine/**`, `ios/packages/SupportKit/**`, `ios/packages/MatchKit/**`, `docs/lelu-oware/**` | Lelu Oware: `ci.yml` ("CI") and `e2e.yml` ("E2E (Maestro)") |
 | The scripts Oware's jobs use (`release_readiness.py`, `next_version.py`, `build_release_notes.py`, `site_pretty_urls.py`, their tests, `pick-simulator.sh`), `Gemfile*`, `ci.yml` | Lelu Oware `ci.yml` (`pick-simulator.sh` also runs `e2e.yml`; editing `e2e.yml` runs only `e2e.yml`) |
-| `apps/lelu-ludo/**`, `packages/LudoEngine/**`, `ludo-ci.yml` | Lelu Ludo: `ludo-ci.yml` only |
+| `ios/apps/lelu-ludo/**`, `ios/packages/LudoEngine/**`, `ludo-ci.yml` | Lelu Ludo: `ludo-ci.yml` only |
 | `reusable-swift-package.yml` | every app that calls it (Oware CI and Ludo CI): it affects both |
 | `reusable-ios-app.yml` | every app that calls it (Oware CI today; Ludo once it adds its app job) |
 | Other scripts (e.g. `scripts/new-app.sh`), other docs | no app CI |
@@ -59,11 +64,11 @@ A new app adds `.github/workflows/<app>-ci.yml`:
 name: My App CI
 on:
   pull_request:
-    paths: [apps/my-app/**, packages/MyEngine/**, .github/workflows/my-app-ci.yml,
+    paths: [ios/apps/my-app/**, ios/packages/MyEngine/**, .github/workflows/my-app-ci.yml,
             .github/workflows/reusable-swift-package.yml, .github/workflows/reusable-ios-app.yml]
   push:
     branches: [main]
-    paths: [apps/my-app/**, packages/MyEngine/**, .github/workflows/my-app-ci.yml,
+    paths: [ios/apps/my-app/**, ios/packages/MyEngine/**, .github/workflows/my-app-ci.yml,
             .github/workflows/reusable-swift-package.yml, .github/workflows/reusable-ios-app.yml]
 permissions:
   contents: read
@@ -71,18 +76,18 @@ jobs:
   engine:
     name: MyEngine
     uses: ./.github/workflows/reusable-swift-package.yml
-    with: { package-path: packages/MyEngine, runner: linux }
+    with: { package-path: ios/packages/MyEngine, runner: linux }
   app:
     name: iOS app
     uses: ./.github/workflows/reusable-ios-app.yml
-    with: { app-dir: apps/my-app, project: MyApp.xcodeproj, scheme: MyApp, artifact-name: MyAppTestResults }
+    with: { app-dir: ios/apps/my-app, project: MyApp.xcodeproj, scheme: MyApp, artifact-name: MyAppTestResults }
 ```
 
 ## Scaffolding
-`make new-app NAME=my-app DISPLAY="My App"` copies `templates/ios-app` into `apps/my-app`, renames
+`make new-app NAME=my-app DISPLAY="My App"` copies `ios/templates/app` into `ios/apps/my-app`, renames
 the targets, and generates the Xcode project. Then add the workflow copies and, if the app is
 released, a fastlane `Matchfile` entry.
 
 ## Generated files
 `*.xcodeproj` is never committed (see `.gitignore`); `make project` regenerates it. Derived data
-lives in `apps/<app>/build/`.
+lives in `ios/apps/<app>/build/`.

@@ -86,11 +86,11 @@ class PerAppTests(unittest.TestCase):
     """Two apps in one repository: each counts only the changes to its own files."""
 
     def test_the_app_comes_from_the_folder_or_the_flag(self):
-        self.assertEqual(current_app([], "/repo/apps/lelu-oware"), "lelu-oware")
-        self.assertEqual(current_app([], "/repo/apps/lelu-ludo/fastlane"), "lelu-ludo")
+        self.assertEqual(current_app([], "/repo/ios/apps/lelu-oware"), "lelu-oware")
+        self.assertEqual(current_app([], "/repo/ios/apps/lelu-ludo/fastlane"), "lelu-ludo")
         self.assertEqual(current_app(["--app=lelu-ludo"], "/repo"), "lelu-ludo")
         self.assertIsNone(current_app([], "/repo"), "the whole repository, as before")
-        self.assertIsNone(current_app([], "/repo/apps/unknown"))
+        self.assertIsNone(current_app([], "/repo/ios/apps/unknown"))
 
     def test_a_ludo_change_never_counts_for_oware(self):
         with tempfile.TemporaryDirectory() as repo:
@@ -98,9 +98,9 @@ class PerAppTests(unittest.TestCase):
                 subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
             run("init", "-q", "-b", "main")
             run("config", "user.email", "t@example.com"); run("config", "user.name", "T")
-            for path, title in [("apps/lelu-oware/a.txt", "fix: oware board"),
-                                ("apps/lelu-ludo/b.txt", "feat: ludo dice"),
-                                ("packages/SupportKit/c.txt", "fix: tip jar"),
+            for path, title in [("ios/apps/lelu-oware/a.txt", "fix: oware board"),
+                                ("ios/apps/lelu-ludo/b.txt", "feat: ludo dice"),
+                                ("ios/packages/SupportKit/c.txt", "fix: tip jar"),
                                 ("docs/d.txt", "docs: readme")]:
                 os.makedirs(os.path.join(repo, os.path.dirname(path)), exist_ok=True)
                 with open(os.path.join(repo, path), "w") as f:
@@ -119,6 +119,11 @@ class PerAppTests(unittest.TestCase):
             self.assertEqual(ludo, ["feat: ludo dice"], "an Oware-only package does not count for Ludo")
             self.assertEqual(len(everything), 4)
             self.assertEqual(bump("1.0.0", [(t, "") for t in oware]), "1.0.1", "Ludo's feat does not make Oware 1.1.0")
+
+    def test_changes_from_before_the_move_under_ios_still_count(self):
+        for app, paths in APP_PATHS.items():
+            self.assertIn(f"ios/apps/{app}", paths)
+            self.assertIn(f"apps/{app}", paths, "PRs merged before the move are in the history under the old path")
 
     def test_each_app_counts_from_its_own_release_tags(self):
         with tempfile.TemporaryDirectory() as repo:

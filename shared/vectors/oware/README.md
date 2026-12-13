@@ -1,7 +1,7 @@
 # Oware rules vectors
 
 What the Oware rules do, as JSON that an engine in any language can be held to. The Swift engine
-(`packages/OwareEngine`) writes these files and is tested against them; the Kotlin engine for
+(`ios/packages/OwareEngine`) writes these files and is tested against them; the Kotlin engine for
 Android will read the same files (plan: [docs/ANDROID.md](../../../docs/ANDROID.md) §5.1).
 
 | File | Holds | An engine must |
@@ -15,10 +15,10 @@ Android will read the same files (plan: [docs/ANDROID.md](../../../docs/ANDROID.
 
 - **Never edit a file by hand, and never to make a test pass.** After a rule change that is meant,
   write them again and commit them with the change:
-  `cd packages/OwareEngine && swift run -c release oware vectors`.
+  `cd ios/packages/OwareEngine && swift run -c release oware vectors`.
 - A change to these files is a change to the rules. Two phones playing each other each replay the
   game through their own engine, so a rule change also needs both apps updated together.
-- Tested by `packages/OwareEngine/Tests/OwareVectorsTests`: the engine still writes every file, and
+- Tested by `ios/packages/OwareEngine/Tests/OwareVectorsTests`: the engine still writes every file, and
   each file is read back the way another engine must read it.
 
 ## Shapes

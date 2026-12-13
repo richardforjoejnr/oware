@@ -55,7 +55,7 @@ In App Store Connect:
 - **Accessibility Nutrition Labels**: declare what the app supports (VoiceOver, Larger Text,
   Sufficient Contrast, Reduced Motion, Differentiate Without Color). See the HIG accessibility page.
 - **Screenshots** show the app in use (2.3.3), match each device size, and fit a 4+ rating (2.3.8).
-- **Review notes**: paste `apps/<app>/fastlane/review_notes.md` into App Review Information ▸ Notes
+- **Review notes**: paste `ios/apps/<app>/fastlane/review_notes.md` into App Review Information ▸ Notes
   (the check keeps it complete and in line with the app), and describe anything new "with
   specificity" (2.3.1(a)); generic notes are rejected.
 - **Category**: a primary category, and for Games at least one game sub-category (e.g. Board), saved.
@@ -90,7 +90,7 @@ rejection; a bug-fix update with unrelated new issues can ship and fix those nex
 
 ## Lelu Ludo (first submission)
 
-The automatic checks above (`scripts/release_readiness.py apps/lelu-ludo`) run for Lelu Ludo too,
+The automatic checks above (`scripts/release_readiness.py ios/apps/lelu-ludo`) run for Lelu Ludo too,
 through the shared workflow `reusable-app-readiness.yml`: on every Lelu Ludo PR (`ludo-ci.yml`) and
 before every TestFlight upload (`testflight-ludo.yml`). By hand, before the first submission:
 
@@ -107,4 +107,4 @@ before every TestFlight upload (`testflight-ludo.yml`). By hand, before the firs
   side and home kicks, walls, the black-star 6), a seven-lesson tutorial on the real board, computer
   opponents at four levels, original art.
 - **Cultural review (1.1):** confirm the four-loop knot used as an ornament (Mpatapo, the knot of
-  reconciliation) before shipping; see `apps/lelu-ludo/docs/GAME_PLAN.md`.
+  reconciliation) before shipping; see `ios/apps/lelu-ludo/docs/GAME_PLAN.md`.

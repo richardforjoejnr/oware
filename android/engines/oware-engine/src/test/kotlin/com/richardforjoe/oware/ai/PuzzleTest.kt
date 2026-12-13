@@ -16,14 +16,14 @@ import kotlin.test.assertTrue
 /**
  * Riddles: the twin of the Swift `PuzzleTests`. Swift makes its puzzles with `PuzzleGenerator`,
  * which is not ported, so these tests use the two files that generator wrote and the iOS app
- * ships (apps/lelu-oware/Oware/Resources/Puzzles).
+ * ships (ios/apps/lelu-oware/Oware/Resources/Puzzles).
  */
 class PuzzleTest {
     companion object {
         /** The iOS app's puzzle files, found by walking up from wherever the tests run. */
         val folder: File by lazy {
             generateSequence(File("").absoluteFile) { it.parentFile }
-                .map { File(it, "apps/lelu-oware/Oware/Resources/Puzzles") }
+                .map { File(it, "ios/apps/lelu-oware/Oware/Resources/Puzzles") }
                 .firstOrNull { it.isDirectory }
                 ?: error("the iOS puzzle files were not found above ${File("").absolutePath}")
         }

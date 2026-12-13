@@ -1,8 +1,8 @@
 # Android: plan and designs
 
-How Lelu Oware and Lelu Ludo get to Android phones, for the owner's review. Documents only: no
-Android code exists yet. Per-app notes: [Lelu Oware](../apps/lelu-oware/docs/ANDROID.md) and
-[Lelu Ludo](../apps/lelu-ludo/docs/ANDROID.md). Planned 2026-11-15. Brought up to date on
+How Lelu Oware and Lelu Ludo get to Android phones, as planned. Lelu Oware's app is built
+and on Google Play's test tracks; Lelu Ludo's is not started. Per-app notes: [Lelu Oware](../android/apps/lelu-oware/docs/ANDROID.md) and
+[Lelu Ludo](../android/apps/lelu-ludo/docs/ANDROID.md). Planned 2026-11-15. Brought up to date on
 2026-11-28, after online play was released on iOS: what changed is listed at the end of §1.
 
 Owner decisions this plan starts from (not reopened here):
@@ -57,15 +57,15 @@ Read from the repository on 2026-11-28.
 
 | Part | Where | Size | Notes |
 |---|---|---|---|
-| Oware rules | `packages/OwareEngine/Sources/OwareEngine` | 1,101 lines | Pure Swift, tested on Linux |
-| Oware computer player and riddles | `packages/OwareEngine/Sources/OwareAI` | 708 lines | Pure Swift; seeded random numbers (SplitMix64) |
-| Ludo rules and computer player | `packages/LudoEngine` | 873 lines | Pure Swift, tested on Linux |
-| Rooms and messages | `packages/MatchKit/Sources/MatchKit` | 1,321 lines | Pure Swift, tested on Linux. Room protocol version 2 and the relay's messages |
-| Online transport | `packages/MatchKit/Sources/MatchKitOnline` | 806 lines | A WebSocket to the relay on AWS (`URLSession`), and a relay in memory for tests |
-| Finding phones nearby | `packages/MatchKit/Sources/MatchKitNearby` | 303 lines | Apple's Network framework only |
-| Tips, unlocks, feature switches | `packages/SupportKit` | 592 lines | StoreKit 2 |
-| Lelu Oware app | `apps/lelu-oware/Oware/Sources` | 10,361 lines | SwiftUI; the board is a SpriteKit scene. About 3,400 lines are nearby and online play |
-| Lelu Ludo app | `apps/lelu-ludo/LeluLudo/Sources` | 3,731 lines | SwiftUI; the board is drawn with `Canvas` |
+| Oware rules | `ios/packages/OwareEngine/Sources/OwareEngine` | 1,101 lines | Pure Swift, tested on Linux |
+| Oware computer player and riddles | `ios/packages/OwareEngine/Sources/OwareAI` | 708 lines | Pure Swift; seeded random numbers (SplitMix64) |
+| Ludo rules and computer player | `ios/packages/LudoEngine` | 873 lines | Pure Swift, tested on Linux |
+| Rooms and messages | `ios/packages/MatchKit/Sources/MatchKit` | 1,321 lines | Pure Swift, tested on Linux. Room protocol version 2 and the relay's messages |
+| Online transport | `ios/packages/MatchKit/Sources/MatchKitOnline` | 806 lines | A WebSocket to the relay on AWS (`URLSession`), and a relay in memory for tests |
+| Finding phones nearby | `ios/packages/MatchKit/Sources/MatchKitNearby` | 303 lines | Apple's Network framework only |
+| Tips, unlocks, feature switches | `ios/packages/SupportKit` | 592 lines | StoreKit 2 |
+| Lelu Oware app | `ios/apps/lelu-oware/Oware/Sources` | 10,361 lines | SwiftUI; the board is a SpriteKit scene. About 3,400 lines are nearby and online play |
+| Lelu Ludo app | `ios/apps/lelu-ludo/LeluLudo/Sources` | 3,731 lines | SwiftUI; the board is drawn with `Canvas` |
 
 Things that matter for Android:
 
@@ -87,8 +87,8 @@ Things that matter for Android:
 - **Messages between phones** are plain JSON, room protocol version 2, pinned by the examples in
   `shared/vectors/room-v2` and `shared/vectors/relay-v1` (§5.5). Position fingerprints are FNV-1a
   over a fixed text (`Fingerprint.swift`), written to be the same on every platform.
-- **End-to-end tests:** Appium with WebdriverIO in TypeScript (`apps/lelu-oware/e2e`) and two
-  Maestro flows (`apps/lelu-oware/.maestro`). Both find things by accessibility identifier.
+- **End-to-end tests:** Appium with WebdriverIO in TypeScript (`ios/apps/lelu-oware/e2e`) and two
+  Maestro flows (`ios/apps/lelu-oware/.maestro`). Both find things by accessibility identifier.
 - **CI:** pure-Swift packages are tested on Linux; app jobs run on macOS runners.
 - **This Mac has no Android tools** (2026-11-28): no JDK, no Gradle, no Android Studio, no SDK.
 
@@ -330,7 +330,7 @@ Two things the Kotlin port must copy exactly, both caught by `ai.json` if they a
 
 ### 5.2 Art and sounds
 
-- **Source stays where it is** (`apps/*/art`, the asset catalogues). A script,
+- **Source stays where it is** (`ios/apps/*/art`, the asset catalogues). A script,
   `scripts/export-android-assets.py`, copies each image set into the Android app as WebP or PNG.
 - Textures and sprites (wood, pits, seeds, plaques, the Journey map) go in `drawable-nodpi` at
   their largest size and are scaled when drawn, as SpriteKit does today. Small fixed-size pieces
@@ -398,7 +398,7 @@ frame (`Framer`) is used only by nearby play, which Android does not have.
 
 - **CI:** macOS minutes cost about ten times Linux minutes, so the rule (owner, 2026-11-15) is:
   **a macOS job starts only when the change touches something the iOS apps are built from.** The
-  existing workflows already filter by path (`apps/lelu-oware/**`, `packages/...`), so a change
+  existing workflows already filter by path (`ios/apps/lelu-oware/**`, `ios/packages/...`), so a change
   under `android/` starts none of them today. What the Android work adds:
 
   | Change under | Starts | Runner |
@@ -407,14 +407,14 @@ frame (`Framer`) is used only by nearby play, which Android does not have.
   | `shared/vectors/oware/**`, `shared/vectors/ludo/**` | `shared-vectors.yml`: the Swift engine tests (in the `swift` container, as `reusable-swift-package.yml` already does) and the Kotlin engine tests, against the same files | Linux |
   | `shared/vectors/room-v2/**`, `shared/vectors/relay-v1/**` | Lelu Oware's CI as today (the iOS app has a test that reads them), and from step 9 `android-ci.yml` for the Kotlin `match-kit` | Linux + macOS |
   | `shared/tokens/**` | `android-ci.yml`, and the iOS app job, because the iOS `Theme` test reads the file. This is the one shared change that reaches both apps. | Linux + macOS |
-  | `apps/lelu-oware/**`, `packages/**` | The iOS workflows, as today. `android-ci.yml` does not start. | as today |
+  | `ios/apps/lelu-oware/**`, `ios/packages/**` | The iOS workflows, as today. `android-ci.yml` does not start. | as today |
 
   The iOS workflows do **not** list the rules vectors in their path filters: that test lives in
   the engine package, which runs on Linux, so a rules vector change never needs a Mac. `ci.yml`
   had listed all of `shared/vectors/**` since online play added the wire examples; on 2026-11-28
   it was narrowed to the two wire folders, which the iOS app's own tests do read. Only the app
-  job gains `shared/tokens/**`. A docs-only change (`apps/*/docs/**`) still starts the
-  macOS jobs today because it sits under `apps/lelu-oware/**`; step 2 narrows that filter at the
+  job gains `shared/tokens/**`. A docs-only change (`ios/apps/*/docs/**`) still starts the
+  macOS jobs today because it sits under `ios/apps/lelu-oware/**`; step 2 narrows that filter at the
   same time, so a plan like this one costs no macOS minutes.
 
   PR titles, release tags (`android-oware-vX.Y.Z`) and What's new follow the existing scripts.
@@ -472,7 +472,7 @@ flowchart TB
     subgraph shared["Shared (one copy, in the repo)"]
         V["Test vectors<br/>shared/vectors"]
         T["Colours, type, spacing<br/>shared/tokens"]
-        A["Art and sounds<br/>apps/*/art, asset catalogues"]
+        A["Art and sounds<br/>ios/apps/*/art, asset catalogues"]
         P["Message format<br/>MULTIPLAYER.md + vectors"]
         E["End-to-end tests<br/>Appium specs, Maestro flows"]
         W["Website, privacy, What's new"]
@@ -553,19 +553,20 @@ android/                          one Gradle build, opened as one project in And
 shared/
   vectors/oware/  vectors/ludo/  vectors/matchkit/
   tokens/tokens.json
-apps/lelu-oware/                  as today: the iOS app, its art, its e2e tests, its docs
-apps/lelu-ludo/
-packages/                         as today: Swift packages
+ios/apps/lelu-oware/               the iOS app, its art, its e2e tests, its docs
+ios/apps/lelu-ludo/
+ios/packages/                     Swift packages
 scripts/export-android-assets.py  asset catalogues → android/apps/*/src/main/res
 .github/workflows/android-ci.yml       Linux only
 .github/workflows/shared-vectors.yml   Linux only: Swift and Kotlin engines against shared/vectors
 ```
 
-Why a top-level `android/` and not `apps/lelu-oware/android/`: MONOREPO.md says one folder per
-app, but the iOS workflows are filtered on `apps/lelu-oware/**`. Android files inside that folder
+Why a top-level `android/` and not `ios/apps/lelu-oware/android/`: MONOREPO.md says one folder per
+app, but the iOS workflows are filtered on `ios/apps/lelu-oware/**`. Android files inside that folder
 would start the macOS jobs on every Android change, at ten times the price (the CI rule is in
 §5.7). One Gradle build is
-also what Android Studio expects. Docs stay per app, in `apps/<app>/docs`. The Kotlin modules
+also what Android Studio expects. Android docs are in
+`android/apps/<app>/docs`; game and design docs stay in `ios/apps/<app>/docs`. The Kotlin modules
 mirror the Swift packages one for one, with the same type and function names, so a change can be
 read across.
 
@@ -674,7 +675,7 @@ Rules that keep it thorough:
 
 - **Tests first.** Each PR's tests are written and seen to fail before the code, and the PR says
   what was run and what was not.
-- **Every Swift test has a Kotlin twin, or a reason.** `apps/lelu-oware/docs/ANDROID.md` keeps a
+- **Every Swift test has a Kotlin twin, or a reason.** `android/apps/lelu-oware/docs/ANDROID.md` keeps a
   table of the iOS test files with the Kotlin test that matches each, or why there is none
   (nearby play, StoreKit). A step is not done while its rows are empty.
 - **One list of identifiers.** A test reads the identifiers from `e2e/helpers/board.ts` and fails

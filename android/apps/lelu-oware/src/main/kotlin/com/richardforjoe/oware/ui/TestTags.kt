@@ -2,7 +2,7 @@ package com.richardforjoe.oware.ui
 
 /**
  * The identifiers the end-to-end tests find things by: the same as the iOS app's accessibility
- * identifiers (apps/lelu-oware/e2e/helpers/board.ts). `TestTagsTest` holds this list to that file.
+ * identifiers (ios/apps/lelu-oware/e2e/helpers/board.ts). `TestTagsTest` holds this list to that file.
  */
 object TestTags {
     const val HOME_TITLE = "home-title"

@@ -2,8 +2,8 @@
 
 How two or more phones play one game, for every app in this repository. Nearby play comes first
 (Lelu Oware, then Lelu Ludo); online play comes later and must not need a rewrite. The per-app plans
-are [Lelu Oware](../apps/lelu-oware/docs/NEARBY_PLAY.md) and
-[Lelu Ludo](../apps/lelu-ludo/docs/NEARBY_PLAY.md). Owner decisions, 2026-10-28:
+are [Lelu Oware](../ios/apps/lelu-oware/docs/NEARBY_PLAY.md) and
+[Lelu Ludo](../ios/apps/lelu-ludo/docs/NEARBY_PLAY.md). Owner decisions, 2026-10-28:
 
 | Decision | Choice |
 |---|---|
@@ -47,7 +47,7 @@ the host logic and the game screen stay as they are.
                 └── GameCenterTransport GKMatch / GKTurnBasedMatch              ← later
 ```
 
-### Transport (`packages/MatchKit`)
+### Transport (`ios/packages/MatchKit`)
 
 ```swift
 public struct PeerID: Hashable, Sendable, Codable { public let raw: String }
@@ -123,7 +123,7 @@ still runs in the Linux CI job.
 ### Package layout
 
 ```
-packages/MatchKit/
+ios/packages/MatchKit/
   Sources/MatchKit/            Transport protocol, Envelope, Room, Framer, LoopbackTransport (pure)
   Sources/MatchKitNearby/      NearbyHost, NearbyBrowser, NearbyTransport (#if canImport(Network))
   Tests/MatchKitTests/         Linux + macOS

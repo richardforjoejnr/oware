@@ -36,7 +36,7 @@ jobs:
     runs-on: macos-15
     defaults:
       run:
-        working-directory: apps/lelu-ludo
+        working-directory: ios/apps/lelu-ludo
     environment: production   # add required reviewers on this environment for a manual gate
     if: ${{ vars.SIGNING_READY == 'true' }}
     steps:
@@ -79,18 +79,18 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
       - name: App Store readiness checks
-        run: python3 ../../scripts/release_readiness.py apps/lelu-ludo
+        run: python3 ../../../scripts/release_readiness.py ios/apps/lelu-ludo
       - name: Write the release notes
         env:
           WHATS_NEW: ${{ inputs.whats_new }}
         run: |
           # What's New on the App Store: none for the very first version (Apple has no field for it).
-          if [ -n "$WHATS_NEW" ] && [ -n "$(python3 ../../scripts/next_version.py --last-release)" ]; then
+          if [ -n "$WHATS_NEW" ] && [ -n "$(python3 ../../../scripts/next_version.py --last-release)" ]; then
             { echo "RELEASE_NOTES<<EOF_NOTES"; echo "$WHATS_NEW"; echo "EOF_NOTES"; } >> "$GITHUB_ENV"
-          elif [ -n "$(python3 ../../scripts/next_version.py --last-release)" ]; then
-            { echo "RELEASE_NOTES<<EOF_NOTES"; python3 ../../scripts/next_version.py --store-notes; echo "EOF_NOTES"; } >> "$GITHUB_ENV"
+          elif [ -n "$(python3 ../../../scripts/next_version.py --last-release)" ]; then
+            { echo "RELEASE_NOTES<<EOF_NOTES"; python3 ../../../scripts/next_version.py --store-notes; echo "EOF_NOTES"; } >> "$GITHUB_ENV"
           fi
-          python3 ../../scripts/next_version.py --notes > "$RUNNER_TEMP/notes.md"
+          python3 ../../../scripts/next_version.py --notes > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
       - name: Submit for App Review (released automatically once approved)
         env:

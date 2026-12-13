@@ -6,9 +6,9 @@ have a test that reads these files. Nothing here is loaded by an app at run time
 
 | Folder | What | Tested by |
 |---|---|---|
-| [`room-v2/`](room-v2/README.md) | What phones in one game send each other (room protocol, version 2) | `packages/MatchKit` (`RoomVectorTests`), Lelu Oware (`OwareTests/RoomVectorTests`) |
-| [`relay-v1/`](relay-v1/README.md) | What a phone and the relay send each other (version 1) | `packages/MatchKit` (`RelayMessageTests`); the relay's contract tests, from a copy that records the commit it was taken from |
-| [`oware/`](oware/README.md) | What the Oware rules do: positions, whole games, matches and the computer player's choices | `packages/OwareEngine` (`OwareVectorsTests`); later the Kotlin engine for Android |
+| [`room-v2/`](room-v2/README.md) | What phones in one game send each other (room protocol, version 2) | `ios/packages/MatchKit` (`RoomVectorTests`), Lelu Oware (`OwareTests/RoomVectorTests`) |
+| [`relay-v1/`](relay-v1/README.md) | What a phone and the relay send each other (version 1) | `ios/packages/MatchKit` (`RelayMessageTests`); the relay's contract tests, from a copy that records the commit it was taken from |
+| [`oware/`](oware/README.md) | What the Oware rules do: positions, whole games, matches and the computer player's choices | `ios/packages/OwareEngine` (`OwareVectorsTests`); later the Kotlin engine for Android |
 
 Rules:
 

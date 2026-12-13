@@ -2,7 +2,7 @@
 
 What a phone and the relay (`apps/lelu-play` in the AWS repo) send each other over the WebSocket.
 Each message is one JSON object with a `type`. Swift: `RelayRequest` and `RelayEvent` in
-`packages/MatchKit/Sources/MatchKit/RelayMessage.swift`.
+`ios/packages/MatchKit/Sources/MatchKit/RelayMessage.swift`.
 
 | Phone → relay (`to-relay/`) | Relay → phone (`from-relay/`) |
 |---|---|

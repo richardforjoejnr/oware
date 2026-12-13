@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """App Store readiness checks for an app in this repo. Fast, no Xcode needed (runs on Linux CI).
 
-    python3 scripts/release_readiness.py apps/lelu-oware
-    python3 scripts/release_readiness.py apps/lelu-ludo
+    python3 scripts/release_readiness.py ios/apps/lelu-oware
+    python3 scripts/release_readiness.py ios/apps/lelu-ludo
 
 Catches the things that get builds rejected or pulled: a missing or incomplete privacy manifest,
 debug switches in release builds, an icon with transparency, placeholder text on the public
@@ -214,4 +214,4 @@ def main(app_dir: str) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "apps/lelu-oware"))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "ios/apps/lelu-oware"))

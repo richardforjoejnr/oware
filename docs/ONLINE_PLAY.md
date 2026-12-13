@@ -2,12 +2,12 @@
 
 How two to four phones in different places play one game, for every app in this repository, with
 a small backend on AWS. Planned 2026-11-15; what is built and deployed since is in
-[Lelu Oware's STATUS.md](../apps/lelu-oware/docs/STATUS.md) ▸ Online play, and the owner's
+[Lelu Oware's STATUS.md](../ios/apps/lelu-oware/docs/STATUS.md) ▸ Online play, and the owner's
 decisions of 2026-11-18 (links first, rematch, play again, Quick Match put off) are in §12 and
 §14. It builds on [MULTIPLAYER.md](MULTIPLAYER.md) (the layers, MatchKit,
 feature switches) and on the nearby play work in
-[Lelu Oware](../apps/lelu-oware/docs/NEARBY_PLAY_REDESIGN.md). Per-app notes:
-[Lelu Oware](../apps/lelu-oware/docs/ONLINE_PLAY.md), [Lelu Ludo](../apps/lelu-ludo/docs/ONLINE_PLAY.md).
+[Lelu Oware](../ios/apps/lelu-oware/docs/NEARBY_PLAY_REDESIGN.md). Per-app notes:
+[Lelu Oware](../ios/apps/lelu-oware/docs/ONLINE_PLAY.md), [Lelu Ludo](../ios/apps/lelu-ludo/docs/ONLINE_PLAY.md).
 
 Where this plan changes an earlier decision, it says so in §2.
 
@@ -266,8 +266,8 @@ paid. So the paid path is built and tested now and left switched off:
 | Piece | Change |
 |---|---|
 | `shared/vectors/room-v1/`, `relay-v1/` (new) | JSON examples of every message: the room protocol as it is today, and the relay's. Tests in MatchKit and the app pin them. |
-| `packages/MatchKit/Sources/MatchKit` | `RelayMessage` (the table above, pure Swift, tested on Linux from the examples); `RoomTiming` passed to `Room`. |
-| `packages/MatchKit/Sources/MatchKitOnline` (new) | `OnlineTransport` over `URLSessionWebSocketTask`, behind a small socket protocol so tests use a fake; reconnect with the token; `OnlineRooms` (create, join, rejoin). |
+| `ios/packages/MatchKit/Sources/MatchKit` | `RelayMessage` (the table above, pure Swift, tested on Linux from the examples); `RoomTiming` passed to `Room`. |
+| `ios/packages/MatchKit/Sources/MatchKitOnline` (new) | `OnlineTransport` over `URLSessionWebSocketTask`, behind a small socket protocol so tests use a fake; reconnect with the token; `OnlineRooms` (create, join, rejoin). |
 | `Game/OnlineLobby.swift` (new, per app) | The nearby lobby's phases (`lobby / waiting / ready / refused / playing`) with a code in place of the list of games nearby. Much of `NearbyLobby` is shared: pull the common part out rather than copy it. |
 | Screens | **Play online** on Home when `FeatureGate.isShown(Feature.online)`. *Start game* (rules, name) → the code, **Share**; *Enter code*; then the existing Ready to play, game header and reconnect views with online wording. |
 | `RemoteGame.via` | `.online` already exists. |
@@ -426,7 +426,7 @@ AWS calls so it can run locally, §10) moves to one small server without changin
 
 Read on 2026-11-15, not changed. A private monorepo of self-contained serverless apps:
 
-- **AWS CDK v2 in TypeScript**; npm workspaces over `apps/*`; Node 20, ES modules, strict TypeScript.
+- **AWS CDK v2 in TypeScript**; npm workspaces over `ios/apps/*`; Node 20, ES modules, strict TypeScript.
 - Each app owns everything: `bin/app.ts` (only its stacks), `lib/` (stacks), `src/` (Lambda code,
   bundled with esbuild), `scripts/deploy.sh` and `destroy.sh`, `cdk.json` (`npx tsx bin/app.ts`),
   its own `package.json`, `tsconfig.json` and tests. **Apps share no code**, so any app can be
