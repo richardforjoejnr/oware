@@ -134,7 +134,9 @@ def titles_since(tag: str | None, paths: list[str] | None = None) -> list[tuple[
     With `paths`, only changes that touched them (a merge counts if it changed them compared with
     the main line before it)."""
     rev = f"{tag}..HEAD" if tag else "HEAD"
-    limit = ["--", *(f":(top){p}" for p in paths)] if paths else []   # from the repo's top, wherever we run
+    # From the repo's top, wherever we run. Makefiles never reach players: a repo-wide fix to them in a
+    # PR about another app must not bump this one or appear in its What's New.
+    limit = ["--", *(f":(top){p}" for p in paths), ":(top,exclude,glob)**/Makefile"] if paths else []
     out = git("log", rev, "--first-parent", "--format=%s%x1f%b%x1e", *limit)
     changes = []
     for record in filter(None, (r.strip("\n") for r in out.split("\x1e"))):

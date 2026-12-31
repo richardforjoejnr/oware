@@ -1,7 +1,7 @@
 # Lelu Ludo — per-app targets (also reachable from the repo root: make <target> APP=lelu-ludo).
 # The root Makefile forwards project, family, archive, test, open, clean and e2e* here, so every
 # app answers all of them, even if only with a hint.
-ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../../..)
 SIM  = $$($(ROOT)/scripts/pick-simulator.sh)
 
 .PHONY: project family archive test open clean screenshots e2e e2e-build e2e-studio e2e-ts

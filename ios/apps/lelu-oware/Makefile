@@ -1,6 +1,6 @@
 # Lelu Oware — per-app targets. Run from this directory, or from the repo root as `make <target>`
 # (the root Makefile forwards to APP=lelu-oware by default).
-ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../../..)
 SIM  = $$($(ROOT)/scripts/pick-simulator.sh)
 # Apple Developer Team ID for signing (not a secret). Set by CI; defaults to the owner's team so a
 # project generated from any shell or tool can sign for a device.
