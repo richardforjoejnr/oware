@@ -1,0 +1,103 @@
+import Foundation
+import RaceEngine
+
+/// Which side of the screen is being held. Both together, or neither, is straight on.
+struct Steering: Equatable {
+    var left = false, right = false
+    var value: Double { (right ? 1 : 0) - (left ? 1 : 0) }
+}
+
+/// Runs one race in real time: turns uneven screen frames into even engine steps, and keeps what the
+/// screen shows. The engine decides everything; this only carries its news.
+@MainActor @Observable final class RaceSession {
+    private(set) var phase = Race.Phase.countdown
+    private(set) var countdown = Race.countdownSeconds
+    private(set) var lap = 1
+    private(set) var time = 0.0
+    private(set) var charge = 0.0
+    private(set) var boosting = false
+    private(set) var best: Double?
+    private(set) var isNewBest = false
+    /// Go up by one each time, to set off a tap in the hand.
+    private(set) var boosts = 0
+    private(set) var scrapes = 0
+    var paused = false
+    var steering = Steering()
+
+    @ObservationIgnored private(set) var race: Race
+    @ObservationIgnored private var previous: Car
+    @ObservationIgnored private var owed = 0.0
+    @ObservationIgnored private let laps: Int
+    @ObservationIgnored private let autopilot: Bool
+    @ObservationIgnored private let speedUp: Double
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let bestKey = "best.circleToMakola"
+
+    init(laps: Int = 2, autopilot: Bool = false, speedUp: Double = 1, defaults: UserDefaults = .standard) {
+        self.laps = laps; self.autopilot = autopilot; self.speedUp = speedUp; self.defaults = defaults
+        race = Race(laps: laps)
+        previous = race.car
+        let saved = defaults.double(forKey: Self.bestKey)
+        best = saved > 0 ? saved : nil
+    }
+
+    var totalLaps: Int { laps }
+
+    func restart() {
+        race = Race(laps: laps)
+        previous = race.car; owed = 0; paused = false; isNewBest = false; steering = Steering()
+        publish()
+    }
+
+    /// Leaving the app or taking a call: stop, and let go of the wheel.
+    func interrupt() {
+        steering = Steering()
+        if phase != .finished { paused = true }
+    }
+
+    func advance(_ seconds: Double) {
+        guard !paused, phase != .finished, seconds.isFinite, seconds > 0 else { return }
+        owed += min(seconds, 0.1) * speedUp      // after a hitch the race waits, it does not leap ahead
+        while owed >= Race.tick, race.phase != .finished {
+            owed -= Race.tick
+            previous = race.car
+            for event in race.step(steer: autopilot ? Autopilot.steer(race) : steering.value) { handle(event) }
+        }
+        publish()
+    }
+
+    /// The van between two engine steps, so it glides on any screen.
+    var shown: (distance: Double, offset: Double, drift: Double, speed: Double) {
+        let t = race.phase == .finished ? 1 : owed / Race.tick, a = previous, b = race.car
+        func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
+        return (mix(a.distance, b.distance), mix(a.offset, b.offset), mix(a.drift, b.drift), mix(a.speed, b.speed))
+    }
+
+    private func handle(_ event: Race.Event) {
+        switch event {
+        case .boost: boosts += 1
+        case .scrape: scrapes += 1
+        case .finish:
+            guard let t = race.finishTime else { return }
+            if best.map({ t < $0 }) ?? true {
+                isNewBest = best != nil
+                best = t
+                if !autopilot { defaults.set(t, forKey: Self.bestKey) }
+            }
+        case .go, .lap: break
+        }
+    }
+
+    /// Only what changed, so the overlay is not redrawn 60 times a second for nothing.
+    private func publish() {
+        func set<T: Equatable>(_ path: ReferenceWritableKeyPath<RaceSession, T>, _ value: T) { if self[keyPath: path] != value { self[keyPath: path] = value } }
+        set(\.phase, race.phase); set(\.countdown, race.countdown); set(\.lap, race.lap)
+        set(\.time, race.phase == .finished ? race.time : (race.time * 10).rounded(.down) / 10)
+        set(\.charge, (race.car.charge * 30).rounded() / 30); set(\.boosting, race.car.boost > 0)
+    }
+
+    static func clock(_ t: Double, places: Int = 2) -> String {
+        let scale = places == 1 ? 10 : 100, n = Int((t * Double(scale)).rounded(.down)), s = n / scale
+        return "\(s / 60):" + (s % 60 < 10 ? "0" : "") + "\(s % 60)." + (places == 2 && n % scale < 10 ? "0" : "") + "\(n % scale)"
+    }
+}

@@ -163,4 +163,11 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
 - **Speed on an iPhone 16e**, Release build, upright, one minute: 60 fps, slowest 1% of frames 55 fps,
   134,000 triangles, 438 figures. The phone reported slight warming (thermal state 1).
 - Not measured yet: ten minutes, landscape, or any older phone.
-- Next: stage 2, driving.
+
+**2026-12-31, stage 2, first version** (same branch; the owner wants all changes there)
+- A whole race alone: 3-2-1, two laps, finish time, best time kept, Race again, pause. Hold the left or
+  right side of the screen to steer. Steering into a bend fills a boost that fires on the way out.
+- A good drive takes 80–100 s. Never steering at all still finishes, slower.
+- Every handling number is in `Handling` (`RaceEngine/Race.swift`).
+- **The gate: the owner plays it on a phone and wants another go.** Tuning repeats here until then.
+- Next, stage 3: three rivals, following behind one for a pull, and the one-button water and spanner.
