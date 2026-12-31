@@ -14,29 +14,34 @@ struct Steering: Equatable {
     private(set) var countdown = Race.countdownSeconds
     private(set) var lap = 1
     private(set) var time = 0.0
-    private(set) var charge = 0.0
+    private(set) var position = 4
+    /// Kilometres an hour, in steps of two so it can be read.
+    private(set) var speed = 0
     private(set) var boosting = false
     private(set) var best: Double?
     private(set) var isNewBest = false
     /// Go up by one each time, to set off a tap in the hand.
     private(set) var boosts = 0
-    private(set) var scrapes = 0
+    private(set) var knocks = 0
     var paused = false
     var steering = Steering()
 
     @ObservationIgnored private(set) var race: Race
-    @ObservationIgnored private var previous: Car
+    @ObservationIgnored private var previous: [Car]
+    /// The last water the player drove through, so it can vanish.
+    @ObservationIgnored private(set) var taken: Int?
+    @ObservationIgnored var onEvent: ((Race.Event) -> Void)?
     @ObservationIgnored private var owed = 0.0
     @ObservationIgnored private let laps: Int
     @ObservationIgnored private let autopilot: Bool
     @ObservationIgnored private let speedUp: Double
     @ObservationIgnored private let defaults: UserDefaults
-    private static let bestKey = "best.circleToMakola"
+    private static let bestKey = "best.circleToMakola.3laps"
 
-    init(laps: Int = 2, autopilot: Bool = false, speedUp: Double = 1, defaults: UserDefaults = .standard) {
+    init(laps: Int = 3, autopilot: Bool = false, speedUp: Double = 1, defaults: UserDefaults = .standard) {
         self.laps = laps; self.autopilot = autopilot; self.speedUp = speedUp; self.defaults = defaults
-        race = Race(laps: laps)
-        previous = race.car
+        race = Race(laps: laps, seed: autopilot ? 1 : .random(in: 1...(.max)))
+        previous = race.cars
         let saved = defaults.double(forKey: Self.bestKey)
         best = saved > 0 ? saved : nil
     }
@@ -44,8 +49,8 @@ struct Steering: Equatable {
     var totalLaps: Int { laps }
 
     func restart() {
-        race = Race(laps: laps)
-        previous = race.car; owed = 0; paused = false; isNewBest = false; steering = Steering()
+        race = Race(laps: laps, seed: autopilot ? 1 : .random(in: 1...(.max)))
+        previous = race.cars; owed = 0; taken = nil; paused = false; isNewBest = false; steering = Steering()
         publish()
     }
 
@@ -60,25 +65,26 @@ struct Steering: Equatable {
         owed += min(seconds, 0.1) * speedUp      // after a hitch the race waits, it does not leap ahead
         while owed >= Race.tick, race.phase != .finished {
             owed -= Race.tick
-            previous = race.car
-            for event in race.step(steer: autopilot ? Autopilot.steer(race) : steering.value) { handle(event) }
+            previous = race.cars
+            for event in race.step(steer: autopilot ? Driver.good.steer(car: 0, in: race) : steering.value) { handle(event) }
         }
         publish()
     }
 
-    /// The van between two engine steps, so it glides on any screen.
-    var shown: (distance: Double, offset: Double, drift: Double, speed: Double) {
-        let t = race.phase == .finished ? 1 : owed / Race.tick, a = previous, b = race.car
+    /// A van between two engine steps, so it glides on any screen.
+    func shown(_ i: Int) -> (distance: Double, offset: Double, drift: Double, speed: Double) {
+        let t = race.phase == .finished ? 1 : owed / Race.tick, a = previous[i], b = race.cars[i]
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
         return (mix(a.distance, b.distance), mix(a.offset, b.offset), mix(a.drift, b.drift), mix(a.speed, b.speed))
     }
 
     private func handle(_ event: Race.Event) {
+        onEvent?(event)
         switch event {
-        case .boost: boosts += 1
-        case .scrape: scrapes += 1
+        case .water(let n): boosts += 1; taken = n
+        case .scrape, .bump: knocks += 1
         case .finish:
-            guard let t = race.finishTime else { return }
+            guard let t = race.player.finish else { return }
             if best.map({ t < $0 }) ?? true {
                 isNewBest = best != nil
                 best = t
@@ -93,7 +99,8 @@ struct Steering: Equatable {
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<RaceSession, T>, _ value: T) { if self[keyPath: path] != value { self[keyPath: path] = value } }
         set(\.phase, race.phase); set(\.countdown, race.countdown); set(\.lap, race.lap)
         set(\.time, race.phase == .finished ? race.time : (race.time * 10).rounded(.down) / 10)
-        set(\.charge, (race.car.charge * 30).rounded() / 30); set(\.boosting, race.car.boost > 0)
+        set(\.position, race.position)
+        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.player.boost > 0)
     }
 
     static func clock(_ t: Double, places: Int = 2) -> String {

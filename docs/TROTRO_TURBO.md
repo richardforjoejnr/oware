@@ -165,9 +165,14 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
 - Not measured yet: ten minutes, landscape, or any older phone.
 
 **2026-12-31, stage 2, first version** (same branch; the owner wants all changes there)
-- A whole race alone: 3-2-1, two laps, finish time, best time kept, Race again, pause. Hold the left or
-  right side of the screen to steer. Steering into a bend fills a boost that fires on the way out.
-- A good drive takes 80–100 s. Never steering at all still finishes, slower.
-- Every handling number is in `Handling` (`RaceEngine/Race.swift`).
+- Three laps against three rivals, 3-2-1 start, place, speed, finish, best time kept, Race again, pause.
+  Hold the left or right side of the screen to steer.
+- The owner played the first version and found: presses missed at the start, a boost earned by steering into
+  bends that made no sense (and hardly ever came from the left, as nearly every bend turns right), not fast,
+  nobody to race. So the bend boost is gone; **water sachets on the road** speed you up at once, every time.
+  The wheels turn during the countdown, touches are read raw, cruising went from 25 to 34 m/s with a lower,
+  wider camera and marks on the road, and there is engine, water and bump sound (Pause has a switch).
+- Rivals ease off when well ahead and push on when behind, and never beat the player's own top speed.
+- Every handling number is in `Handling`, every rival in `Driver.rivals` (`RaceEngine/Race.swift`).
 - **The gate: the owner plays it on a phone and wants another go.** Tuning repeats here until then.
-- Next, stage 3: three rivals, following behind one for a pull, and the one-button water and spanner.
+- Next, the rest of stage 3: the spanner pickup, if the race needs it.

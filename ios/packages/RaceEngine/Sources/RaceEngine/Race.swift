@@ -1,25 +1,30 @@
 import Foundation
 
-/// How the van drives. Every number that decides whether it is fun is here.
+/// How the vans drive. Every number that decides whether it is fun is here.
 public struct Handling: Sendable {
-    /// The van drives itself up to this, in metres a second (90 km/h).
-    public var cruise = 25.0
-    public var acceleration = 9.0
+    /// A van drives itself up to this, in metres a second (about 120 km/h).
+    public var cruise = 34.0
+    public var acceleration = 15.0
     /// Sideways speed at full steering, and how quickly the van answers.
-    public var steering = 9.0
-    public var response = 7.0
-    /// How much a bend pushes the van to its outside.
-    public var pull = 0.24
-    /// Seconds of steering into a bend that fill the boost, then what it gives.
-    public var chargeTime = 1.0
-    public var boostSpeed = 6.0
-    public var boostTime = 1.3
+    public var steering = 13.0
+    public var response = 14.0
+    /// How much a bend pushes a van to its outside.
+    public var pull = 0.12
+    /// Driving through water: this much faster, at once, for this long.
+    public var boostSpeed = 13.0
+    public var boostTime = 1.5
+    /// How near the middle of a sachet counts as driving through it.
+    public var reach = 2.0
     /// Rubbing the barrier: slower for a moment, never stopped.
-    public var scrapeSpeed = 17.0
-    public var scrapeTime = 0.4
-    /// From the van's middle to the barrier it touches.
-    public var halfWidth = 1.1
+    public var scrapeSpeed = 25.0
+    public var scrapeTime = 0.35
+    public var halfWidth = 1.1, vanLength = 4.7, vanWidth = 2.05
     public init() {}
+}
+
+/// Cold water on the road. Every van can take every one, every lap.
+public struct Water: Equatable, Sendable {
+    public let distance, offset: Double
 }
 
 /// One van. `distance` counts from the start line and keeps growing lap after lap, and a van can only
@@ -30,114 +35,224 @@ public struct Car: Equatable, Sendable {
     public internal(set) var speed = 0.0
     /// Sideways speed, to the right.
     public internal(set) var drift = 0.0
-    /// 0 to 1. Full, it becomes a boost when the van comes out of the bend.
-    public internal(set) var charge = 0.0
     public internal(set) var boost = 0.0
     public internal(set) var scrape = 0.0
+    /// Race time when it crossed the line, exact to the moment.
+    public internal(set) var finish: Double?
 }
 
-/// A race in fixed steps of 1/60 s. The same inputs always give the same race.
+/// A race in fixed steps of 1/60 s between the player (car 0) and three rivals. The same seed and
+/// inputs always give the same race.
 public struct Race: Sendable {
     public enum Phase: Equatable, Sendable { case countdown, racing, finished }
-    public enum Event: Equatable, Sendable { case go, lap(Int), boost, scrape, finish }
+    /// What happened to the player.
+    public enum Event: Equatable, Sendable { case go, lap(Int), water(Int), scrape, bump, finish }
 
     public static let tick = 1.0 / 60
     public static let countdownSeconds = 3
-    /// A bend counts as one below this radius, in metres.
-    static let bendRadius = 170.0
 
     public let track: Track
     public let handling: Handling
     public let laps: Int
+    public let water: [Water]
     public private(set) var phase = Phase.countdown
-    public private(set) var car: Car
+    public private(set) var cars: [Car]
     public private(set) var ticks = 0
-    /// Race time, exact to the moment the line was crossed.
-    public private(set) var finishTime: Double?
+    private let rivals: [Driver]
+    private var touching = false
 
-    public init(track: Track = .circleToMakola, laps: Int = 2, handling: Handling = Handling()) {
-        precondition(laps > 0)
+    public var player: Car { cars[0] }
+
+    public init(track: Track = .circleToMakola, laps: Int = 3, rivals count: Int = 3, seed: UInt64 = 1, handling: Handling = Handling()) {
+        precondition(laps > 0 && (0...3).contains(count))
         self.track = track; self.laps = laps; self.handling = handling
-        car = Car(distance: -8, offset: 2)
+        water = Self.water(on: track)
+        // The player starts at the back, with everyone to chase.
+        cars = Array([Car(distance: -18, offset: 2.6), Car(distance: -9, offset: 2.6), Car(distance: -9, offset: -2.6), Car(distance: -17, offset: -2.6)].prefix(count + 1))
+        var random = SplitMix64(state: seed)
+        rivals = Driver.rivals.prefix(count).map { d in
+            var d = d; d.pace += (random.unit() - 0.5) * 0.04; d.mood = UInt64(random.unit() * 1e9); return d
+        }
+    }
+
+    /// One roughly every three seconds, crossing from side to side so there is always a reason to steer.
+    static func water(on track: Track) -> [Water] {
+        let sides = [-3.6, 3.2, 0, 3.8, -3.2, -4.0, 2.4, -1.8, 4.0, -3.4, 0.8]
+        let gap = track.length / Double(sides.count)
+        return sides.enumerated().map { Water(distance: 75 + Double($0) * gap, offset: $1) }
     }
 
     /// 3, 2, 1 while counting down, then 0.
     public var countdown: Int { max(0, Self.countdownSeconds - ticks / 60) }
     /// Seconds since "go".
-    public var time: Double { finishTime ?? max(0, Double(ticks - Self.countdownSeconds * 60) * Self.tick) }
+    public var time: Double { player.finish ?? max(0, Double(ticks - Self.countdownSeconds * 60) * Self.tick) }
     /// 1 on the first lap.
-    public var lap: Int { min(laps, max(0, Int((car.distance / track.length).rounded(.down))) + 1) }
+    public var lap: Int { min(laps, max(0, Int((player.distance / track.length).rounded(.down))) + 1) }
+    /// 1 for the leader. Finished vans rank by time, the rest by how far they have got.
+    public var position: Int {
+        1 + cars.dropFirst().count { rival in
+            switch (rival.finish, player.finish) {
+            case let (r?, p?): r < p
+            case (_?, nil): true
+            case (nil, _?): false
+            case (nil, nil): rival.distance > player.distance
+            }
+        }
+    }
 
     /// One step. `steer` runs from -1 (left) to 1 (right).
     @discardableResult
     public mutating func step(steer input: Double) -> [Event] {
         guard phase != .finished else { return [] }
         ticks += 1
+        let steer = input.isFinite ? min(1, max(-1, input)) : 0
         if phase == .countdown {
+            // The wheels answer already, so a thumb held before "go" counts from the first moment.
+            cars[0].drift += (steer * handling.steering - cars[0].drift) * min(1, handling.response * Self.tick)
             guard ticks >= Self.countdownSeconds * 60 else { return [] }
             phase = .racing
             return [.go]
         }
-        let steer = input.isFinite ? min(1, max(-1, input)) : 0
-        let dt = Self.tick, h = handling
         var events: [Event] = []
+        let lapBefore = lap, wheels = [steer] + rivals.indices.map { rivals[$0].steer(car: $0 + 1, in: self) }
+        for i in cars.indices {
+            // Rivals ease off when well ahead of the player and push on when behind, so there is nearly
+            // always somebody to race. They still drive every metre: nobody jumps forward.
+            let gap = i == 0 ? 0 : cars[i].distance - player.distance
+            let pace = i == 0 ? 1 : rivals[i - 1].pace - min(0.18, max(-0.14, gap / 330))
+            let happened = move(i, steer: wheels[i], pace: pace)
+            if i == 0 { events += happened }
+        }
+        let bumped = separate()
+        if bumped && !touching { events.append(.bump) }
+        touching = bumped
+        if player.finish != nil { phase = .finished; events.append(.finish) }
+        else if lap > lapBefore { events.append(.lap(lap)) }
+        return events
+    }
+
+    private mutating func move(_ i: Int, steer: Double, pace: Double) -> [Event] {
+        let dt = Self.tick, h = handling
+        var car = cars[i], events: [Event] = []
         let bend = track.place(at: car.distance).curvature
 
-        // Sideways: the wheel, less the push of the bend.
+        // Sideways: the wheel, less the push of the bend. A van just pulling away turns more gently.
         car.drift += (steer * h.steering - car.drift) * min(1, h.response * dt)
-        car.offset += (car.drift - bend * car.speed * car.speed * h.pull) * dt
+        car.offset += (car.drift * min(1, 0.4 + car.speed / 20) - bend * car.speed * car.speed * h.pull) * dt
         let edge = track.width / 2 - h.halfWidth
         if abs(car.offset) > edge {
             car.offset = car.offset > 0 ? edge : -edge
-            car.drift = 0
             if car.scrape == 0 { events.append(.scrape) }
             car.scrape = h.scrapeTime
         } else {
             car.scrape = max(0, car.scrape - dt)
         }
 
-        // Steering into a bend fills the boost; coming out of it, or letting go, spends it.
-        let inBend = abs(bend) > 1 / Self.bendRadius
-        if inBend && steer * bend > 0 && car.scrape == 0 {
-            car.charge = min(1, car.charge + dt / h.chargeTime)
-        } else if car.charge >= 1 {
-            car.charge = 0; car.boost = h.boostTime
-            events.append(.boost)
-        } else {
-            car.charge = max(0, car.charge - dt * 0.5)
-        }
-
-        let top = car.scrape > 0 ? h.scrapeSpeed : h.cruise + (car.boost > 0 ? h.boostSpeed : 0)
-        let change = car.speed < top ? h.acceleration * (car.boost > 0 ? 2 : 1) : -h.acceleration * 2.5
-        car.speed = change > 0 ? min(top, car.speed + change * dt) : max(top, car.speed + change * dt)
+        let top = car.boost > 0 ? h.cruise * min(1, pace + 0.05) + h.boostSpeed : (car.scrape > 0 ? h.scrapeSpeed : h.cruise * pace)
+        if car.speed < top { car.speed = min(top, car.speed + h.acceleration * dt) }
+        else { car.speed = max(top, car.speed - h.acceleration * 1.2 * dt) }
         car.boost = max(0, car.boost - dt)
 
         // Along: the inside of a bend is shorter, so a tight line is a real saving.
-        let before = car.distance, lapBefore = lap
+        let before = car.distance
         car.distance += car.speed * dt / max(0.5, 1 - bend * car.offset)
-        let line = Double(laps) * track.length
-        if car.distance >= line {
-            let part = (line - before) / (car.distance - before)
-            finishTime = (Double(ticks - 1 - Self.countdownSeconds * 60) + part) * dt
-            phase = .finished
-            events.append(.finish)
-        } else if lap > lapBefore {
-            events.append(.lap(lap))
+        if let n = waterCrossed(from: before, to: car.distance), abs(water[n].offset - car.offset) < h.reach {
+            car.boost = h.boostTime
+            car.speed = max(car.speed, h.cruise + h.boostSpeed * 0.6)      // a kick you feel, not a slow build
+            events.append(.water(n))
         }
+        let line = Double(laps) * track.length
+        if car.finish == nil, car.distance >= line {
+            let part = (line - before) / (car.distance - before)
+            car.finish = (Double(ticks - 1 - Self.countdownSeconds * 60) + part) * dt
+        }
+        cars[i] = car
         return events
     }
 
-    mutating func placeForTesting(distance: Double, offset: Double, speed: Double) {
-        car.distance = distance; car.offset = offset; car.speed = speed; car.drift = 0; car.charge = 0
+    private func waterCrossed(from a: Double, to b: Double) -> Int? {
+        water.indices.first { n in
+            let lap = ((b - water[n].distance) / track.length).rounded(.down)
+            let at = lap * track.length + water[n].distance
+            return at > a && at <= b && at > 0
+        }
+    }
+
+    /// Vans that touch ease apart sideways; the one behind cannot drive through the one in front.
+    /// True if the player touched somebody.
+    private mutating func separate() -> Bool {
+        let h = handling, edge = track.width / 2 - h.halfWidth
+        var bumped = false
+        for i in cars.indices { for j in cars.indices where j > i {
+            let along = cars[i].distance - cars[j].distance, across = cars[i].offset - cars[j].offset
+            guard abs(along) < h.vanLength, abs(across) < h.vanWidth else { continue }
+            bumped = bumped || i == 0
+            let push = (h.vanWidth - abs(across)) * 0.12 * (across >= 0 ? 1 : -1)
+            cars[i].offset = min(edge, max(-edge, cars[i].offset + push))
+            cars[j].offset = min(edge, max(-edge, cars[j].offset - push))
+            if abs(along) > h.vanLength * 0.55 {       // nose to tail
+                let (back, front) = along < 0 ? (i, j) : (j, i)
+                // Water is never wasted: a van on a boost shoulders past instead of being held up.
+                guard cars[back].boost == 0 else { continue }
+                cars[back].speed = min(cars[back].speed, max(cars[front].speed - 0.5, h.cruise * 0.6))
+            }
+        } }
+        return bumped
+    }
+
+    mutating func placeForTesting(_ i: Int = 0, distance: Double, offset: Double, speed: Double) {
+        cars[i].distance = distance; cars[i].offset = offset; cars[i].speed = speed; cars[i].drift = 0; cars[i].boost = 0
     }
 }
 
-/// Drives by the simplest good rule: head for the inside of the bend ahead. For tests, screenshots,
-/// and as the start of the rivals.
-public enum Autopilot {
-    public static func steer(_ race: Race) -> Double {
-        let ahead = race.track.place(at: race.car.distance + 18).curvature
-        let target = abs(ahead) > 0.004 ? (ahead > 0 ? 4.0 : -4.0) : 0
-        return min(1, max(-1, (target - race.car.offset) * 0.7 + ahead * 40))
+/// Somebody at the wheel: a rival, or the autopilot that tests and screenshots use.
+public struct Driver: Sendable {
+    /// Of the cruising speed.
+    public var pace: Double
+    /// How far to the inside of a bend, in metres, and where on a straight.
+    public var inside: Double, straight: Double
+    /// How far ahead water catches the eye. 0: never goes for it.
+    public var thirst: Double
+    /// How much of the water it bothers with, 0 to 1, and which: the mood changes every race.
+    public var appetite = 1.0
+    var mood: UInt64 = 0
+
+    static let rivals = [
+        Driver(pace: 0.985, inside: 3.6, straight: 1.5, thirst: 40, appetite: 0.45),      // the clean inside line
+        Driver(pace: 0.960, inside: 1.5, straight: -2.5, thirst: 40, appetite: 0.7),  // always after water
+        Driver(pace: 0.970, inside: 2.5, straight: -0.5, thirst: 40, appetite: 0.58),   // a bit of both
+    ]
+    /// Someone who has played a few times.
+    public static let good = Driver(pace: 1, inside: 3.5, straight: 0, thirst: 55)
+
+    public func steer(car i: Int, in race: Race) -> Double {
+        let car = race.cars[i], h = race.handling, bend = race.track.place(at: car.distance).curvature
+        let ahead = race.track.place(at: car.distance + 20).curvature
+        var target = abs(ahead) > 0.004 ? (ahead > 0 ? inside : -inside) : straight
+        let here = race.track.wrap(car.distance)
+        if let n = race.water.firstIndex(where: { race.track.wrap($0.distance - here) < thirst }) {
+            let lap = UInt64(max(0, (car.distance + thirst) / race.track.length))
+            var choice = SplitMix64(state: mood &+ UInt64(n) &* 7_919 &+ lap &* 104_729)
+            if choice.unit() < appetite { target = race.water[n].offset }
+            else if abs(target - race.water[n].offset) < 2.6 { target = race.water[n].offset + (race.water[n].offset > 0 ? -2.8 : 2.8) }
+        }
+        // Go round a slower van in front, on the side with more room.
+        for (j, other) in race.cars.enumerated() where j != i {
+            let gap = other.distance - car.distance
+            if gap > 0, gap < 13, abs(other.offset - target) < 2.4, other.speed < car.speed + 1 { target = other.offset + (other.offset > 0 ? -2.9 : 2.9) }
+        }
+        return min(1, max(-1, (target - car.offset) * 0.45 + bend * car.speed * car.speed * h.pull / h.steering))
+    }
+}
+
+/// Small, fast and repeatable (the same generator as Lelu Oware's).
+struct SplitMix64 {
+    var state: UInt64
+    mutating func unit() -> Double {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
     }
 }

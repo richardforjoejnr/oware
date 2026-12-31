@@ -74,6 +74,13 @@ import UIKit
                 flat("pavement", 0xC9A27C) { both(&$0, half + 1.25, frontage + 0.4, 0.14) }
             }
         }
+        // Patches, cracks and skid marks: without something on the road to rush past, speed cannot be seen.
+        for i in 0..<430 {
+            let s = Double(i) * track.length / 430, x = Double((i * 47) % 113) / 113 * 11.4 - 5.7, long = 1.2 + Double(i * 31 % 17) / 5
+            let a = track.place(at: s), b = track.place(at: s + long), wide = i % 4 == 0 ? 0.13 : 0.5 + Double(i * 13 % 7) / 7
+            let l = max(-6.6, x - wide), r = min(6.6, x + wide)
+            flat(["patch-dark", "patch-light", "patch-dark", "patch-dust"][i % 4], [0x403C3B, 0x6B6462, 0x403C3B, 0x7A6353][i % 4]) { $0.quad(a.offset(l).at(0.03), a.offset(r).at(0.03), b.offset(r).at(0.03), b.offset(l).at(0.03)) }
+        }
         flat("earth", 0xB4683F) { $0.quad([-600, 0, 600], [900, 0, 600], [900, 0, -800], [-600, 0, -800]) }
         flat("lines", 0xF3EAD6) { m in
             for i in 0..<14 { for row in 0..<2 where (i + row) % 2 == 0 {

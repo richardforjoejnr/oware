@@ -1,6 +1,17 @@
 import RealityKit
 import UIKit
 
+/// The four racers. The player is first.
+struct Livery {
+    let body: UIColor, lower: UIColor, number: String
+    @MainActor static let all = [
+        Livery(body: Paint.yellow, lower: Paint.teal, number: "23"), Livery(body: Paint.cream, lower: Paint.red, number: "7"),
+        Livery(body: StreetPaint.rgb(0x73B3D4), lower: StreetPaint.rgb(0x1F3366), number: "41"), Livery(body: StreetPaint.rgb(0xE67333), lower: StreetPaint.rgb(0x333333), number: "58"),
+    ]
+}
+
+@MainActor func makeVan(_ l: Livery) -> Entity { makeVan(body: l.body, lower: l.lower, number: l.number) }
+
 /// A tro-tro. Faces -z, stands on y = 0, about 4.6 m long. Number 23 is Uncle Kwame's.
 @MainActor func makeVan(body: UIColor, lower: UIColor, number: String) -> Entity {
     let van = Entity()

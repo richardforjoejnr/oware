@@ -44,6 +44,43 @@ import UIKit
         camera.look(at: ahead.offset(offset * 0.45).at(1.2), from: behind.offset(offset * 0.75).at(4.6), relativeTo: nil)
     }
 
+    /// The racing camera: low and close so the road rushes under it. `rush`, 0 to 1, widens the view
+    /// and lets the van pull ahead.
+    func chase(_ distance: Double, offset: Double, rush: Double) {
+        camera.camera.fieldOfViewInDegrees = Float(66 + rush * 14)
+        let behind = track.place(at: distance - 8.2 - rush * 0.8), ahead = track.place(at: distance + 16)
+        camera.look(at: ahead.offset(offset * 0.5).at(1.0), from: behind.offset(offset * 0.8).at(3.3 - Float(rush) * 0.4), relativeTo: nil)
+    }
+
+    /// A sachet of water to drive through, with an arrow painted on the road before it.
+    func sachet(at distance: Double, offset: Double) -> Entity {
+        let e = Entity(), p = track.place(at: distance), here = p.offset(offset).at(0.35)
+        let across = SIMD3<Float>(Float(p.right.x), 0, Float(p.right.z))
+        e.position = here
+        var bag = MeshBuilder()
+        bag.quad(-across * 1.05, across * 1.05, across * 1.05 + [0, 2.1, 0], -across * 1.05 + [0, 2.1, 0])
+        e.addChild(bag.entity(Stage.water, name: "water"))
+        var arrow = MeshBuilder()
+        for k in 0..<3 {
+            let tip = track.place(at: distance - 4 - Double(k) * 3), tail = track.place(at: distance - 5.6 - Double(k) * 3)
+            for side in [-1.0, 1.0] {
+                let a = tail.offset(offset + side * 1.3).at(0.06), b = tip.offset(offset).at(0.06), back = track.place(at: distance - 6.5 - Double(k) * 3)
+                let c = tail.offset(offset).at(0.06), d = back.offset(offset + side * 1.3).at(0.06)
+                if side > 0 { arrow.quad(d, a, b, c) } else { arrow.quad(d, c, b, a) }
+            }
+        }
+        city.root.addChild(arrow.entity(Paint.flat(StreetPaint.rgb(0x4FC3E8)), name: "water-arrow"))
+        return e
+    }
+
+    private static let water = Paint.painted(Paint.picture(256, 256) { c in
+        Paint.fill(c, .white, 8, 8, 240, 240, round: 56)
+        Paint.fill(c, StreetPaint.rgb(0x3AA7DC), 20, 20, 216, 216, round: 46)
+        Paint.fill(c, StreetPaint.rgb(0x8FD8F4), 34, 34, 188, 60, round: 28)
+        Paint.write("WATER", size: 54, color: .white, centre: .init(x: 128, y: 138))
+        Paint.fill(c, StreetPaint.rgb(0xF2B21C), 60, 180, 136, 16, round: 8)
+    }, cutOut: true)
+
     /// The pavement from the kerb, for judging the figures.
     func lookAtPavement(_ distance: Double) {
         camera.look(at: track.place(at: distance + 1).offset(10.2).at(1.5), from: track.place(at: distance - 5.5).offset(4.6).at(2), relativeTo: nil)

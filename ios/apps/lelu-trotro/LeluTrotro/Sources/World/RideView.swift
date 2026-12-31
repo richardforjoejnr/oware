@@ -52,10 +52,7 @@ struct RideView: View {
         self.stage = stage
         scenery = "\(stage.city.triangles / 1000)k triangles, \(stage.city.figures) figures"
         root.addChild(stage.root)
-        vans = [makeVan(body: Paint.yellow, lower: Paint.teal, number: "23"),
-                makeVan(body: Paint.cream, lower: Paint.red, number: "7"),
-                makeVan(body: UIColor(red: 0.45, green: 0.70, blue: 0.83, alpha: 1), lower: UIColor(red: 0.12, green: 0.2, blue: 0.4, alpha: 1), number: "41"),
-                makeVan(body: UIColor(red: 0.90, green: 0.45, blue: 0.20, alpha: 1), lower: UIColor(white: 0.2, alpha: 1), number: "58")]
+        vans = Livery.all.map { makeVan($0) }
         for van in vans { root.addChild(van); van.isEnabled = !closeUp }
         place()
     }

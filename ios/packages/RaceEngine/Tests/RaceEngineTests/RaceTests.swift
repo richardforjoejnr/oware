@@ -3,90 +3,178 @@ import Testing
 @testable import RaceEngine
 
 @Suite struct RaceTests {
-    /// Runs a race to the end (or two minutes of it) and returns it with everything that happened.
-    func drive(_ race: Race = Race(), steer: (Race) -> Double) -> (Race, [Race.Event]) {
+    static func good(_ r: Race) -> Double { Driver.good.steer(car: 0, in: r) }
+
+    /// Runs a race to the end and returns it with everything that happened.
+    func drive(_ race: Race = Race(), steer: (Race) -> Double = RaceTests.good) -> (Race, [Race.Event]) {
         var race = race, events: [Race.Event] = []
-        for _ in 0..<(180 * 60) where race.phase != .finished { events += race.step(steer: steer(race)) }
+        for _ in 0..<(240 * 60) where race.phase != .finished { events += race.step(steer: steer(race)) }
         return (race, events)
     }
-    func racing() -> Race {
-        var r = Race()
+    func racing(rivals: Int = 0) -> Race {
+        var r = Race(rivals: rivals)
         while r.phase == .countdown { r.step(steer: 0) }
         return r
     }
 
-    @Test func nothingMovesBeforeGo() {
-        var r = Race(), counts: [Int] = []
-        let start = r.car
+    // MARK: Start and steering
+
+    @Test func nobodyMovesBeforeGo() {
+        var r = Race(), counts: Set<Int> = []
+        let start = r.cars.map { [$0.distance, $0.offset] }
         while r.phase == .countdown {
-            counts.append(r.countdown)
-            #expect(r.car == start)
+            counts.insert(r.countdown)
+            #expect(r.cars.map { [$0.distance, $0.offset] } == start)
             r.step(steer: 1)
         }
-        #expect(r.ticks == 180 && r.time == 0)
-        #expect(Set(counts) == [3, 2, 1])
+        #expect(r.ticks == 180 && r.time == 0 && counts == [3, 2, 1])
     }
 
-    @Test func aGoodDriveTakesAboutAMinuteAndAHalf() {
-        let (r, events) = drive(steer: Autopilot.steer)
-        #expect(r.phase == .finished)
-        #expect((80...100).contains(r.time), "\(r.time)")
-        #expect(events.filter { $0 == .lap(2) }.count == 1)
-        #expect(events.last == .finish)
-        #expect(events.filter { $0 == .boost }.count >= 4, "bends should pay")
+    /// The owner's report: "initial press is not always responsive".
+    @Test func aThumbHeldBeforeGoCountsAtOnce() {
+        var held = Race(rivals: 0)
+        for _ in 0..<90 { held.step(steer: -1) }
+        #expect(held.player.drift < -12, "the wheels should turn while waiting")
+        while held.phase == .countdown { held.step(steer: -1) }
+        let from = held.player.offset
+        for _ in 0..<15 { held.step(steer: -1) }
+        #expect(held.player.offset < from - 1, "a quarter of a second after go it should be moving over")
     }
 
-    /// Simple enough for anyone: even with no steering at all the van gets home, just slower.
-    @Test func handsOffStillFinishes() {
-        let (idle, _) = drive { _ in 0 }, (good, _) = drive(steer: Autopilot.steer)
-        #expect(idle.phase == .finished)
-        #expect(idle.time > good.time + 4, "steering should matter: \(idle.time) against \(good.time)")
-        #expect(idle.time < 150)
+    @Test func steeringAnswersWithinATenthOfASecondBothWays() {
+        for way in [-1.0, 1] {
+            var r = racing()
+            r.placeForTesting(distance: 40, offset: 0, speed: 34)
+            for _ in 0..<6 { r.step(steer: way) }
+            #expect(r.player.offset * way > 0.4, "\(r.player.offset)")
+        }
     }
 
     @Test(arguments: [-1.0, 1.0, .nan, .infinity, 50])
-    func theVanNeverLeavesTheRoadOrGoesBackwards(steer: Double) {
-        var r = racing(), last = r.car.distance
+    func vansStayOnTheRoadAndGoForwards(steer: Double) {
+        var r = racing(rivals: 3), last = r.cars.map(\.distance)
         for _ in 0..<(60 * 60) {
             r.step(steer: steer)
-            #expect(abs(r.car.offset) <= r.track.width / 2 - r.handling.halfWidth)
-            #expect(r.car.distance > last && r.car.speed <= 31 && r.car.speed.isFinite)
-            last = r.car.distance
+            for (i, c) in r.cars.enumerated() {
+                #expect(abs(c.offset) <= r.track.width / 2 - r.handling.halfWidth && c.speed <= 47 && c.distance > last[i])
+                last[i] = c.distance
+            }
+            if r.phase == .finished { break }
         }
     }
 
-    @Test func leftAndRightGoTheRightWay() {
-        var l = racing(), r = racing()
-        for _ in 0..<30 { l.step(steer: -1); r.step(steer: 1) }
-        #expect(l.car.offset < 1 && r.car.offset > 3)
+    // MARK: Water
+
+    /// The owner's report: "boost works sometimes and other times doesn't", "can't get a boost from left".
+    @Test func drivingThroughAnyWaterAlwaysBoostsAtOnceFromEitherSide() {
+        for (n, w) in Race().water.enumerated() { for side in [-1.8, 0, 1.8] {
+            var r = racing()
+            r.placeForTesting(distance: w.distance - 0.3, offset: min(5.8, max(-5.8, w.offset + side)), speed: 34)
+            #expect(r.step(steer: 0).contains(.water(n)))
+            #expect(r.player.speed > 41, "it should kick at once")
+            for _ in 0..<60 { r.step(steer: 0) }
+            #expect(r.player.speed > 46, "and last more than a second")
+        } }
     }
 
-    @Test func straightRoadsNeverChargeTheBoost() {
-        var r = racing()
-        for i in 0..<240 { r.step(steer: i / 20 % 2 == 0 ? 1 : -1); #expect(r.car.charge == 0) }   // Circle's straight
-    }
-
-    @Test func theInsideLineIsShorter() {
-        func after10s(_ offset: Double) -> Double {
-            var r = racing(); r.placeForTesting(distance: 230, offset: offset, speed: 25)
-            for _ in 0..<60 { r.step(steer: 0); r.placeForTesting(distance: r.car.distance, offset: offset, speed: 25) }
-            return r.car.distance
+    @Test func aVanInFrontNeverSpoilsTheBoost() {
+        let w = Race().water[2]
+        for side in [-1.5, 0, 1.5] {
+            var r = racing(rivals: 1)
+            r.placeForTesting(0, distance: w.distance - 0.3, offset: w.offset, speed: 34)
+            r.placeForTesting(1, distance: w.distance + 6, offset: w.offset + side, speed: 32)
+            for _ in 0..<80 { r.step(steer: 0); #expect(r.player.speed > 41) }
+            #expect(r.player.distance > r.cars[1].distance + 3, "it should be past")
         }
-        #expect(after10s(4) > after10s(-4) + 1)
+    }
+
+    @Test func missingTheWaterGivesNothingAndEveryLapHasItAgain() {
+        let w = Race().water[0]
+        var r = racing(); r.placeForTesting(distance: w.distance - 0.3, offset: w.offset + 2.3, speed: 34)
+        #expect(!r.step(steer: 0).contains(.water(0)) && r.player.boost == 0)
+        r.placeForTesting(distance: 1200 + w.distance - 0.3, offset: w.offset, speed: 34)
+        #expect(r.step(steer: 0).contains(.water(0)))
+    }
+
+    @Test func waterIsReachableAndOnBothSides() {
+        let water = Race().water
+        #expect(water.allSatisfy { abs($0.offset) < 5 && $0.distance > 40 && $0.distance < 1200 })
+        #expect(water.contains { $0.offset < -2 } && water.contains { $0.offset > 2 })
+    }
+
+    // MARK: Racing
+
+    @Test func aGoodDriveTakesAboutAMinuteAndAHalf() {
+        let (r, events) = drive()
+        #expect((75...110).contains(r.time), "\(r.time)")
+        #expect(events.last == .finish && events.contains(.lap(2)) && events.contains(.lap(3)))
+        #expect(events.count { if case .water = $0 { true } else { false } } >= 15)
+    }
+
+    /// Easy to win once you steer for the water; hard to win by doing nothing; never the same twice.
+    @Test func theRivalsAreWorthRacing() {
+        var wins = 0, idlePlaces: [Int] = [], bestRivals: Set<Int> = [], overtakes = 0
+        for seed in 1...24 {
+            var r = Race(seed: UInt64(seed)), place = 4
+            for _ in 0..<(240 * 60) where r.phase != .finished { r.step(steer: Self.good(r)); if r.position != place { overtakes += 1; place = r.position } }
+            wins += r.position == 1 ? 1 : 0
+            bestRivals.insert((1...3).max { r.cars[$0].distance < r.cars[$1].distance }!)
+            idlePlaces.append(drive(Race(seed: UInt64(seed))) { _ in 0 }.0.position)
+        }
+        #expect(wins >= 18, "a good drive won \(wins) of 24")
+        #expect(idlePlaces.allSatisfy { $0 >= 3 }, "no steering came \(idlePlaces)")
+        #expect(bestRivals.count >= 2, "always the same rival: \(bestRivals)")
+        #expect(overtakes >= 24 * 3, "\(overtakes) changes of place in 24 races")
+    }
+
+    @Test func handsOffStillFinishes() {
+        let idle = drive { _ in 0 }.0
+        #expect(idle.phase == .finished && idle.time < 150)
+    }
+
+    @Test func vansDoNotDriveThroughEachOther() {
+        var r = racing(rivals: 1)
+        r.placeForTesting(0, distance: 40, offset: 0, speed: 47); r.placeForTesting(1, distance: 48, offset: 0, speed: 25)
+        var bumped = false
+        for _ in 0..<60 {
+            bumped = r.step(steer: 0).contains(.bump) || bumped
+            let a = r.cars[0], b = r.cars[1]
+            #expect(abs(a.distance - b.distance) > 2.2 || abs(a.offset - b.offset) > 1.0)
+        }
+        #expect(bumped)
+        #expect(r.cars.allSatisfy { $0.speed > 15 }, "a bump should not stop anyone")
+    }
+
+    @Test func positionCountsVansAheadThenFreezesAtTheLine() {
+        var r = racing(rivals: 3)
+        #expect(r.position == 4)
+        r.placeForTesting(0, distance: 3600 - 0.1, offset: 0, speed: 34)
+        r.placeForTesting(1, distance: 3600 - 0.05, offset: 4, speed: 34)
+        r.step(steer: 0)
+        #expect(r.phase == .finished && r.position == 2)
     }
 
     @Test func theFinishIsTimedBetweenTicks() {
-        var r = racing(); r.placeForTesting(distance: 2400 - 0.1, offset: 0, speed: 25)
+        var r = racing(); r.placeForTesting(distance: 3600 - 0.1, offset: 0, speed: 34)
         let before = r.time
         r.step(steer: 0)
-        #expect(r.phase == .finished)
-        #expect(abs(r.time - before - 0.1 / 25) < 0.0005)
-        let done = r
-        #expect(r.step(steer: 1) == [] && r.car == done.car && r.time == done.time)
+        #expect(abs(r.time - before - 0.1 / 34) < 0.0005)
+        let done = r.cars
+        #expect(r.step(steer: 1) == [] && r.cars == done)
     }
 
-    @Test func theSameDrivingGivesTheSameRace() {
-        let (a, x) = drive { sin(Double($0.ticks) * 0.05) }, (b, y) = drive { sin(Double($0.ticks) * 0.05) }
-        #expect(a.car == b.car && a.time == b.time && x == y)
+    @Test func theInsideLineIsShorter() {
+        func after1s(_ offset: Double) -> Double {
+            var r = racing(); r.placeForTesting(distance: 230, offset: offset, speed: 34)
+            for _ in 0..<60 { r.step(steer: 0); r.placeForTesting(distance: r.player.distance, offset: offset, speed: 34) }
+            return r.player.distance
+        }
+        #expect(after1s(4.5) > after1s(-4.5) + 1)
+    }
+
+    @Test func theSameSeedAndDrivingGiveTheSameRace() {
+        let (a, x) = drive(Race(seed: 7)), (b, y) = drive(Race(seed: 7)), (c, _) = drive(Race(seed: 8))
+        #expect(a.cars == b.cars && x == y)
+        #expect(a.cars != c.cars)
     }
 }

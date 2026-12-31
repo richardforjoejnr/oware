@@ -19,9 +19,9 @@ import XCTest
     func testAHitchDoesNotThrowTheVanForward() {
         let s = RaceSession(defaults: defaults)
         for _ in 0..<300 { s.advance(1.0 / 60) }
-        let before = s.race.car.distance
+        let before = s.race.player.distance
         s.advance(30)
-        XCTAssertLessThan(s.race.car.distance - before, 4)
+        XCTAssertLessThan(s.race.player.distance - before, 5.5)
     }
 
     func testAnInterruptionPausesAndLetsGoOfTheWheel() {
@@ -49,10 +49,18 @@ import XCTest
         XCTAssertFalse(slow.isNewBest, "a first finish is not a record broken")
         slow.restart()
         XCTAssertEqual(slow.phase, .countdown)
-        for _ in 0..<40_000 where slow.phase != .finished { slow.steering = Steering(right: Autopilot.steer(slow.race) > 0.3); slow.steering.left = Autopilot.steer(slow.race) < -0.3; slow.advance(1.0 / 60) }
+        for _ in 0..<40_000 where slow.phase != .finished { slow.steering = Steering(right: Driver.good.steer(car: 0, in: slow.race) > 0.3); slow.steering.left = Driver.good.steer(car: 0, in: slow.race) < -0.3; slow.advance(1.0 / 60) }
         XCTAssertLessThan(slow.time, first)
         XCTAssertTrue(slow.isNewBest)
         XCTAssertEqual(RaceSession(defaults: defaults).best, slow.time)
+    }
+
+    func testEveryPressIsFeltDuringTheCountdown() {
+        let s = RaceSession(defaults: defaults)
+        s.steering.right = true
+        for _ in 0..<12 { s.advance(1.0 / 60) }
+        XCTAssertEqual(s.phase, .countdown)
+        XCTAssertGreaterThan(s.shown(0).drift, 8, "the nose turns at once, so the press is seen to work")
     }
 
     func testClock() {
