@@ -47,6 +47,28 @@ import XCTest
         XCTAssertEqual(found.sorted(), [])
     }
 
+    func testPeopleBesideTheRoadStayOnThePavement() {
+        let stage = Stage(track: .circleToMakola), people = Bystanders(stage: stage).people
+        XCTAssertGreaterThanOrEqual(people.count, 6)
+        for p in people { XCTAssertGreaterThan(abs(p.offset), stage.track.width / 2 + 1) }
+    }
+
+    func testAMirroredVanHasTheSameShapeWithItsSidesSwapped() {
+        let plain = Racer(Livery.all[0]).root.visualBounds(relativeTo: nil)
+        Paint.mirrored = true; defer { Paint.mirrored = false }
+        let van = Racer(Livery.all[0]), other = van.root.visualBounds(relativeTo: nil)
+        XCTAssertEqual(van.wheelCount, 4)
+        XCTAssertEqual(plain.min.x, -other.max.x, accuracy: 0.02); XCTAssertEqual(plain.max.z, other.max.z, accuracy: 0.02); XCTAssertEqual(plain.max.y, other.max.y, accuracy: 0.02)
+        let mate = Mate(shirt: 0).root.visualBounds(relativeTo: nil)
+        XCTAssertLessThan(mate.center.x, 0, "on the left of the van, which the flipped picture shows on the right")
+    }
+
+    func testTheMirroredRoadBuildsAndLeavesPaintAsItWas() {
+        let session = RaceSession(defaults: UserDefaults(suiteName: "mirror-\(UUID().uuidString)")!), scene = RaceScene()
+        scene.build(session)
+        XCTAssertFalse(scene.mirrored); XCTAssertFalse(Paint.mirrored)
+    }
+
     func testTheMateSaysWhatIsComing() {
         var race = Race(rivals: 0), signs: [Mate.Sign] = []
         XCTAssertEqual(Mate.sign(race), .circle)

@@ -71,6 +71,9 @@ struct Steering: Equatable {
     @ObservationIgnored private var laps: Int
     @ObservationIgnored private let usualLaps: Int
     private(set) var mode = RaceMode.free
+    /// The road with left and right swapped. Only the picture and the wheel change: the race underneath is
+    /// the same, so times and medals count the same.
+    private(set) var mirrored = false
     /// How the street looks this time. It never changes how the vans drive.
     private(set) var light = Light.day
     /// Passing the phone: everybody's time so far this round.
@@ -85,7 +88,7 @@ struct Steering: Equatable {
     @ObservationIgnored private let defaults: UserDefaults
     /// The number goes up when the road changes enough to change the times.
     private static let bestKey = "best.circleToMakola.2.3laps", ghostKey = "ghost.circleToMakola.2.3laps"
-    static let wonKey = "won", quickKey = "fasterRivals"
+    static let wonKey = "won", quickKey = "fasterRivals", mirrorKey = "mirroredRoad"
 
     /// The autopilot for tests and pictures. It knows the market lane.
     private static let driver = { var d = Driver.good; d.usesLane = true; return d }()
@@ -110,6 +113,7 @@ struct Steering: Equatable {
     /// A new race of this kind, from the menu.
     func start(_ new: RaceMode, today: Date = .now) {
         mode = new; turns = []; roundBest = nil
+        mirrored = new == .free && (defaults.bool(forKey: Self.mirrorKey) || Flags.has("mirror"))
         if case .daily(let day) = new { dailyBest = defaults.integer(forKey: "daily.day") == day ? defaults.double(forKey: "daily.best") : nil }
         else { dailyBest = nil }
         restart()
@@ -155,7 +159,7 @@ struct Steering: Equatable {
         while owed >= Race.tick, race.phase != .finished {
             owed -= Race.tick
             previous = race.cars
-            for event in race.step(steer: autopilot ? Self.driver.steer(car: 0, in: race) : steering.value) { handle(event) }
+            for event in race.step(steer: autopilot ? Self.driver.steer(car: 0, in: race) : mirrored ? -steering.value : steering.value) { handle(event) }
             if race.phase != .countdown { run.record(race.player, step: race.ticks - Race.countdownSeconds * 60) }
         }
         publish()

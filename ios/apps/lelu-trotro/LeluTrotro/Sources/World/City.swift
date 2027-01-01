@@ -38,11 +38,13 @@ import UIKit
     let span = Entity()
     private let under: Double, over: Double
     private let spanHalf = 14.0
+    /// True on the part of the flyover that turns to glass.
+    func onSpan(_ s: Double) -> Bool { abs(s - over) < spanHalf + 8 }
     private var layer = ""
     private func setLayer(_ s: Double) { layer = abs(s - over) < spanHalf ? "span-" : "" }
 
     /// True where something may stand: flat ground, clear of every part of the road.
-    private func free(_ s: Double, _ offset: Double, reach: Double = 1) -> Bool {
+    func free(_ s: Double, _ offset: Double, reach: Double = 1) -> Bool {
         let p = track.place(at: s)
         if offset > 0, offset < 18, s > street.lane.from - 5, s < street.lane.to + 3 { return false }      // the market lane
         return p.height < 0.15 && track.clearance(of: p.offset(offset)) > abs(offset) - reach && abs(s - under) > 12

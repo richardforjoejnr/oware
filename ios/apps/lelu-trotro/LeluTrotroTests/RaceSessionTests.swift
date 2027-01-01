@@ -173,6 +173,23 @@ import XCTest
         s.start(.free); XCTAssertEqual(s.totalLaps, 3)
     }
 
+    func testTheMirroredRoadSwapsTheWheelAndNothingElse() {
+        defaults.set(true, forKey: RaceSession.mirrorKey)
+        let day = RaceSession(defaults: defaults); day.start(.today())
+        XCTAssertFalse(day.mirrored, "a setting must not change the day's race")
+        func after(_ mirrored: Bool, _ steering: Steering) {
+            defaults.set(mirrored, forKey: RaceSession.mirrorKey)
+            let s = RaceSession(autopilot: false, defaults: defaults); s.start(mirrored ? .free : .pass(2))
+            XCTAssertEqual(s.mirrored, mirrored)
+            for _ in 0..<(60 * 4) { s.advance(1.0 / 60) }
+            let before = s.race.player.offset
+            s.steering = steering
+            for _ in 0..<15 { s.advance(1.0 / 60) }
+            XCTAssertEqual(s.race.player.offset > before, steering.right != mirrored, "left on a flipped picture is the road's right")
+        }
+        after(true, Steering(left: true)); after(false, Steering(left: true)); after(true, Steering(right: true))
+    }
+
     func testTheLightChangesFromRaceToRace() {
         let s = RaceSession(defaults: defaults)
         s.start(.free); var seen = [s.light]

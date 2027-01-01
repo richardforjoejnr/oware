@@ -9,7 +9,7 @@ import UIKit
     let city: City
     private let camera = PerspectiveCamera()
     private let crossing: (under: Double, over: Double)?
-    private var glass = 0.0
+    private(set) var glass = 0.0
     private var suns: [DirectionalLight] = []
     private(set) var showing = Light.day
 

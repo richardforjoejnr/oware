@@ -58,7 +58,7 @@ extension Stage {
         board.quad(foot - across * 1.7, foot + across * 1.7, foot + across * 1.7 + [0, 1.3, 0], foot - across * 1.7 + [0, 1.3, 0])
         e.addChild(board.entity(Paint.painted(Paint.picture(512, 196) { c in
             Paint.fill(c, StreetPaint.rgb(0xFFF0CF), 0, 0, 512, 196); Paint.fill(c, StreetPaint.rgb(0x9E2A20), 8, 8, 496, 180)
-            Paint.write("MARKET", size: 78, color: StreetPaint.rgb(0xFFF0CF), centre: .init(x: 256, y: 62)); Paint.write("LANE  →", size: 78, color: StreetPaint.rgb(0xF2B21C), centre: .init(x: 256, y: 138))
+            Paint.write("MARKET", size: 78, color: StreetPaint.rgb(0xFFF0CF), centre: .init(x: 256, y: 62)); Paint.write(Paint.mirrored ? "←  LANE" : "LANE  →", size: 78, color: StreetPaint.rgb(0xF2B21C), centre: .init(x: 256, y: 138))
         }), name: "lane-board"))
         return e
     }
@@ -70,7 +70,7 @@ extension Treat.Kind {
     var words: String { switch self { case .water: "Cold water!"; case .kelewele: "Kelewele!"; case .sobolo: "Sobolo!" } }
 
     @MainActor var picture: any Material { Self.pictures[self]! }
-    @MainActor private static let pictures: [Treat.Kind: any Material] = [
+    @MainActor private static var pictures: [Treat.Kind: any Material] { [
         .water: Paint.painted(Paint.picture(256, 256) { c in
             Paint.fill(c, .white, 8, 8, 240, 240, round: 56); Paint.fill(c, StreetPaint.rgb(0x3AA7DC), 20, 20, 216, 216, round: 46)
             Paint.fill(c, StreetPaint.rgb(0x8FD8F4), 34, 34, 188, 60, round: 28)
@@ -92,7 +92,7 @@ extension Treat.Kind {
             Paint.fill(c, StreetPaint.rgb(0xC9366A), 76, 84, 20, 140, round: 10)
             Paint.fill(c, .white, 30, 128, 196, 60, round: 14); Paint.write("SOBOLO", size: 42, color: StreetPaint.rgb(0x8E1740), centre: .init(x: 128, y: 158))
         }, cutOut: true),
-    ]
+    ] }
 }
 
 /// The tro-tro that pulls in to load: plain white and gold, red lights when it slows, and its mate's arm out.
@@ -115,16 +115,47 @@ extension Treat.Kind {
     }
 }
 
+/// People beside the road who move: some wave at the vans, and the fitters work. They are adults, they stay
+/// on the pavement, and only those near the player are drawn.
+@MainActor final class Bystanders {
+    let root = Entity()
+    private(set) var people: [(mate: Mate, distance: Double, offset: Double, sign: Mate.Sign)] = []
+
+    init(stage: Stage) {
+        root.name = "bystanders"
+        let wavers: [(Double, Double, Int)] = [(118, -9.1, 0x2E7D4F), (690, -9.1, 0xF0AE1C), (764, 9.1, 0x1D4E89), (812, -9.1, 0xB3322A), (852, 9.1, 0x2E7D4F), (872, -9.1, 0xF0AE1C)]
+        let fitters: [(Double, Double, Int)] = [(703, 9.6, 0x1D4E89), (731, 9.6, 0x1D4E89)]
+        for (spots, sign) in [(wavers, Mate.Sign.wave), (fitters, .work)] {
+            for (s, offset, shirt) in spots where stage.city.free(s, offset, reach: 2) {
+                let m = Mate(shirt: shirt, standing: true)
+                // Wavers face the vans as they come; fitters face away from the road, into the engine.
+                stage.place(m.root, at: s, offset: offset, turn: sign == .wave ? .pi : offset > 0 ? .pi / 2 : -.pi / 2)
+                people.append((m, s, offset, sign)); root.addChild(m.root)
+            }
+        }
+    }
+
+    func update(player: Double, track: Track, clock: Double, calm: Bool) {
+        for p in people {
+            let ahead = track.wrap(p.distance - player + 15)
+            p.mate.root.isEnabled = ahead < 125
+            if ahead < 125 { p.mate.update(p.sign, clock: clock + p.distance, calm: calm) }
+        }
+    }
+}
+
 /// The mate: the van's conductor, leaning out of the door on the right. Every sign is made with the arm,
 /// so it works without a word. What the signs mean: docs/CULTURE_SOURCES.md.
 @MainActor final class Mate {
-    enum Sign: Equatable { case rest, circle, left, right, slowDown, dance }
+    enum Sign: Equatable { case rest, circle, left, right, slowDown, dance, wave, work }
     let root = Entity()
     private let body = Entity(), arm = Entity(), other = Entity()
     private var sign = Sign.rest
+    private let hips: SIMD3<Float>, flipped = Paint.mirrored
 
-    init(shirt: Int) {
-        root.name = "mate"
+    /// `standing`: on the pavement, not in the door of a van.
+    init(shirt: Int, standing: Bool = false) {
+        root.name = standing ? "person" : "mate"; hips = standing ? [0, 1.25, 0] : [1.42, 1.62, -0.55]
         let skin = 0x5A3825
         func piece(_ hex: Int, _ draw: (inout MeshBuilder) -> Void) -> Entity { var m = MeshBuilder(); draw(&m); return m.entity(Paint.flat(StreetPaint.rgb(hex)), name: "mate") }
         // Feet on the step, leaning out past the side of the van.
@@ -137,17 +168,21 @@ extension Treat.Kind {
             e.addChild(piece(shirt) { $0.box(foot: .zero, size: [0.2, 0.3, 0.2]) }); e.addChild(piece(skin) { m in m.box(foot: [0, 0.3, 0], size: [0.14, 0.55, 0.14]); m.box(foot: [0, 0.85, 0], size: [0.18, 0.17, 0.12]) })
             body.addChild(e)
         }
-        body.position = [1.42, 1.62, -0.55]; root.addChild(body)
+        body.position = hips; root.addChild(body)
+        if flipped { root.mirror() }
         update(.rest, clock: 0, calm: true)
     }
 
     /// Arms are built pointing up; `out` tips one away from the body, `forward` towards the nose.
-    private func set(_ e: Entity, out: Float, forward: Float) { e.orientation = simd_quatf(angle: -out, axis: [0, 0, 1]) * simd_quatf(angle: -forward, axis: [1, 0, 0]) }
+    private func set(_ e: Entity, out: Float, forward: Float) {
+        let q = simd_quatf(angle: -out, axis: [0, 0, 1]) * simd_quatf(angle: -forward, axis: [1, 0, 0])
+        e.orientation = flipped ? q.mirrored : q
+    }
 
     func update(_ sign: Sign, clock: Double, calm: Bool) {
         self.sign = sign
         let t = Float(clock), swing: Float = calm ? 0 : 1
-        var lean: Float = -0.3, lift: Float = 0, turn: Float = 0
+        var lean: Float = -0.3, lift: Float = 0, turn: Float = 0, bend: Float = 0
         set(other, out: -2.7, forward: 0)      // holding on
         switch sign {
         case .rest: set(arm, out: 2.5, forward: 0.3 + sin(t * 1.5) * 0.06 * swing)
@@ -155,12 +190,15 @@ extension Treat.Kind {
         case .right: lean = -0.42; set(arm, out: 1.45 + sin(t * 9) * 0.12 * swing, forward: 0)
         case .left: lean = -0.1; set(arm, out: -0.95 + sin(t * 9) * 0.12 * swing, forward: 0)
         case .slowDown: lean = -0.45; set(arm, out: 1.75 + sin(t * 8) * 0.3, forward: 0)
+        case .wave: lean = 0; lift = abs(sin(t * 5)) * 0.07 * swing; set(arm, out: 0.25 + sin(t * 10) * 0.35 * swing, forward: 0); set(other, out: -2.9, forward: 0)
+        case .work: lean = 0; bend = -0.75; set(arm, out: 2.9, forward: -1.0 + sin(t * 8) * 0.25 * swing); set(other, out: -2.9, forward: -1.0)      // bent over an engine
         case .dance:
             lean = -0.15 + sin(t * 6) * 0.22 * swing; lift = abs(sin(t * 6)) * 0.16 * swing; turn = sin(t * 3) * 0.5 * swing
             set(arm, out: 0.4 + sin(t * 12) * 0.3 * swing, forward: 0); set(other, out: -0.4 + sin(t * 12) * 0.3 * swing, forward: 0)
         }
-        body.position = [1.42, 1.62 + lift, -0.55]
-        body.orientation = simd_quatf(angle: lean, axis: [0, 0, 1]) * simd_quatf(angle: turn, axis: [0, 1, 0])
+        body.position = hips * [flipped ? -1 : 1, 1, 1] + [0, lift, 0]
+        let q = simd_quatf(angle: lean, axis: [0, 0, 1]) * simd_quatf(angle: turn, axis: [0, 1, 0]) * simd_quatf(angle: bend, axis: [1, 0, 0])
+        body.orientation = flipped ? q.mirrored : q
     }
 
     /// What to show at this point of a race.

@@ -19,12 +19,16 @@ struct RootView: View {
 
     private func start(_ mode: RaceMode) {
         guard !loading, !racing else { return }
-        if let race { race.session.start(mode); racing = true; return }
+        if let race {
+            race.session.start(mode)
+            if race.session.mirrored == race.scene.mirrored { racing = true; return }
+        }
         loading = true
         Task {
             try? await Task.sleep(for: .milliseconds(60))      // let the words appear before the city is built
-            let session = RaceSession(laps: max(1, Int(Flags.number("laps") ?? 3)), autopilot: Flags.has("autopilot"), keeps: Flags.has("keep"), speedUp: Flags.number("fast") ?? 1)
-            session.start(mode)
+            let session = race?.session ?? RaceSession(laps: max(1, Int(Flags.number("laps") ?? 3)), autopilot: Flags.has("autopilot"), keeps: Flags.has("keep"), speedUp: Flags.number("fast") ?? 1)
+            if race == nil { session.start(mode) }
+            race = nil      // let the old city go before the new one is built
             let scene = RaceScene()
             scene.build(session)
             race = (session, scene); loading = false; racing = true
@@ -39,6 +43,7 @@ struct HomeView: View {
     @AppStorage(RaceSound.key) private var soundOn = true
     @AppStorage(RaceSession.wonKey) private var won = false
     @AppStorage(RaceSession.quickKey) private var quick = false
+    @AppStorage(RaceSession.mirrorKey) private var mirror = false
     @State private var showHelp = false
 
     private var best: String? { RaceSession.savedBest().map { best in
@@ -100,7 +105,12 @@ struct HomeView: View {
         VStack(spacing: 14) {
             WoodPlank(title: loading ? "Getting Accra ready…" : "Race", subtitle: best ?? "three laps, three rivals", glyph: "play", height: 72) { start(.free) }
                 .disabled(loading).accessibilityIdentifier("race")
-            if won { WoodPlank(title: quick ? "Faster rivals: on" : "Faster rivals: off", glyph: "play") { quick.toggle() }.accessibilityIdentifier("quick") }
+            if won {
+                pair {
+                    WoodPlank(title: quick ? "Faster rivals: on" : "Faster rivals: off", glyph: "play", half: true) { quick.toggle() }.accessibilityIdentifier("quick")
+                    WoodPlank(title: mirror ? "Mirrored road: on" : "Mirrored road: off", glyph: "play", half: true) { mirror.toggle() }.accessibilityIdentifier("mirror")
+                }.disabled(loading)
+            }
             pair {
             WoodPlank(title: "Race of the day", glyph: "play", half: true) { start(.today()) }.disabled(loading).accessibilityIdentifier("daily")
             WoodPlank(title: "Pass the phone", glyph: "play", half: true) { passing = true }.disabled(loading).accessibilityIdentifier("pass")
@@ -127,6 +137,7 @@ private struct HelpView: View {
                 row("arrow.turn.up.right", "Keep to the inside of a bend: it is shorter.")
                 row("arrow.triangle.branch", "From the second lap the market lane is open. It is short, and narrow.")
                 row("car.fill", "The faint van is your own best run.")
+                row("arrow.left.arrow.right", "After your first win you can race faster rivals, or the same road mirrored.")
                 row("sun.max", "Race of the day is the same for everyone until midnight. Passing the phone is two laps each, and the quickest wins.")
                 row("flag.checkered", "Three laps. First over the line wins.")
                 WoodPlank(title: "Done", glyph: "round-close") { dismiss() }.padding(.top, 8)

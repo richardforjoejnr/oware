@@ -5,7 +5,7 @@ import SwiftUI
 /// The race. Hold the left or right side of the screen to steer; drive through water to go faster.
 ///
 /// Flags for tests: `--race` skips the menu, `--autopilot`, `--laps=1`, `--fast=8`, `--keep`
-/// (save the autopilot's time and run, to race against), `--light=1` (evening) or `2` (rain).
+/// (save the autopilot's time and run, to race against), `--light=1` (evening) or `2` (rain), `--mirror`.
 struct RaceView: View {
     @Bindable var session: RaceSession
     let scene: RaceScene
@@ -23,6 +23,7 @@ struct RaceView: View {
                     MainActor.assumeIsolated { scene.frame(event.deltaTime, session, calm: reduceMotion) }
                 }
             }
+            .scaleEffect(x: session.mirrored ? -1 : 1)
             .ignoresSafeArea()
             .accessibilityHidden(true)
             .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { scene.upright = $0 }
@@ -47,13 +48,19 @@ struct RaceView: View {
     var upright = true
     private var stage: Stage?
     private var racers: [Racer] = [], treats: [Entity] = [], tyres: Tyres?
-    private let loader = Loader(), mate = Mate(shirt: 0xB8322C), ghost = Entity()
-    private var tables = Entity(), sign = Entity()
+    // Made with the scene, because how they are painted depends on the road.
+    private lazy var loader = Loader()
+    private lazy var mate = Mate(shirt: 0xB8322C)
+    private let ghost = Entity()
+    private var tables = Entity(), sign = Entity(), bystanders: Bystanders?
+    private(set) var mirrored = false
     private var rush = 0.0, clock = 0.0, lastTick = 0, jolt = 0.0, counted = 0
     private var ahead: [Bool] = []
 
     func build(_ session: RaceSession) {
         guard stage == nil else { return }
+        mirrored = session.mirrored
+        Paint.mirrored = mirrored; defer { Paint.mirrored = false }
         let stage = Stage(track: session.race.track)
         self.stage = stage
         root.addChild(stage.root)
@@ -62,6 +69,7 @@ struct RaceView: View {
         tables = stage.laneTables(); sign = stage.laneSign()
         ghost.addChild(Racer(Livery.all[0]).root); ghost.name = "best-run"
         racers[0].root.addChild(mate.root)
+        let bystanders = Bystanders(stage: stage); self.bystanders = bystanders; root.addChild(bystanders.root)
         for e in racers.map(\.root) + treats + [loader.root, tables, sign, ghost] { root.addChild(e) }
         let tyres = Tyres(vans: racers.map(\.root))
         self.tyres = tyres
@@ -100,13 +108,16 @@ struct RaceView: View {
         for (n, w) in treats.enumerated() {
             let treat = session.race.treats[n]
             w.isEnabled = (session.taken != n || stage.track.wrap(player.distance - treat.distance) > 100) && (!treat.inLane || open)
+                && !(stage.glass > 0.05 && stage.city.onSpan(treat.distance))      // or it hangs before the camera, under the bridge
             if !calm { w.children.first?.position.y = Float(sin(clock * 3 + Double(n))) * 0.15 }
         }
         tables.isEnabled = !open; sign.isEnabled = open
         let bus = session.race.blocks.last!
         stage.place(loader.root, at: bus.distance, offset: bus.offset)
         loader.update(pulledIn: session.race.pulledIn, clock: clock, calm: calm)
-        mate.update(Mate.sign(session.race), clock: clock, calm: calm)
+        let point = Mate.sign(session.race)
+        mate.update(!mirrored ? point : point == .left ? .right : point == .right ? .left : point, clock: clock, calm: calm)
+        bystanders?.update(player: player.distance, track: stage.track, clock: clock, calm: calm)
         // The best run: faint, and fainter still when it is where the player is, so it never hides the road.
         if let g = session.ghostNow {
             stage.place(ghost, at: g.distance, offset: g.offset)

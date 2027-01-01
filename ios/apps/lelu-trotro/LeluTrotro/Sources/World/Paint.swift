@@ -14,9 +14,22 @@ import UIKit
         return m
     }
 
+    /// True while the mirrored road is being painted. That race shows its whole picture flipped, so every
+    /// sign is painted backwards here and reads the right way on the screen.
+    static var mirrored = false
+
+    private static func flip(_ image: UIImage) -> UIImage {
+        let w = CGFloat(image.cgImage?.width ?? 1), h = CGFloat(image.cgImage?.height ?? 1)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        return UIGraphicsImageRenderer(size: .init(width: w, height: h), format: format).image { c in
+            c.cgContext.translateBy(x: w, y: 0); c.cgContext.scaleBy(x: -1, y: 1)
+            image.draw(in: .init(x: 0, y: 0, width: w, height: h))
+        }
+    }
+
     static func painted(_ image: UIImage, cutOut: Bool = false) -> any Material {
         var m = PhysicallyBasedMaterial()
-        guard let cg = image.cgImage,
+        guard let cg = (mirrored ? flip(image) : image).cgImage,
               let texture = try? TextureResource(image: cg, options: .init(semantic: .color)) else { return flat(.magenta) }
         m.baseColor = .init(texture: .init(texture)); m.roughness = 0.95; m.metallic = 0.0
         if cutOut {

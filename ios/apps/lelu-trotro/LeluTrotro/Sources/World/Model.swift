@@ -36,6 +36,38 @@ import UIKit
     }
 }
 
+extension simd_quatf {
+    /// The same turn seen in a mirror.
+    var mirrored: simd_quatf { simd_quatf(ix: imag.x, iy: -imag.y, iz: -imag.z, r: real) }
+}
+
+@MainActor extension Entity {
+    /// Swaps left and right through and through: shapes, joints and normals. A negative scale would do the
+    /// same to the shape, but leaves it lit from the inside.
+    func mirror() {
+        position.x = -position.x; orientation = orientation.mirrored
+        if var model = components[ModelComponent.self] {
+            var contents = model.mesh.contents
+            contents.models = MeshModelCollection(contents.models.map { m in
+                MeshResource.Model(id: m.id, parts: m.parts.map { part in
+                    var p = part
+                    let flip = { (v: SIMD3<Float>) in SIMD3(-v.x, v.y, v.z) }
+                    p.positions = MeshBuffer(part.positions.elements.map(flip))
+                    if let n = part.normals { p.normals = MeshBuffer(n.elements.map(flip)) }
+                    p.tangents = nil; p.bitangents = nil
+                    if var t = part.triangleIndices?.elements {
+                        for i in stride(from: 0, to: t.count - 2, by: 3) { t.swapAt(i + 1, i + 2) }
+                        p.triangleIndices = MeshBuffer(t)
+                    }
+                    return p
+                })
+            })
+            if let mesh = try? MeshResource.generate(from: contents) { model.mesh = mesh; components.set(model) }
+        }
+        for c in children { c.mirror() }
+    }
+}
+
 /// A racing tro-tro: the owner's model, with wheels that roll and steer. If a model will not load, the
 /// plain van stands in for it.
 @MainActor final class Racer {
@@ -47,6 +79,7 @@ import UIKit
         root.name = "van-\(livery.number)"
         guard let model = Model.load("Trotro\(livery.number)") else { root.addChild(makeVan(livery)); return }
         root.addChild(model)
+        if Paint.mirrored { model.mirror() }      // so its number reads the right way on a flipped picture
         for (names, isFront) in [(["LeftFront", "RightFront"], true), (["LeftRear", "RightRear"], false)] {
             for n in names { if let w = model.findEntity(named: n) { if isFront { front.append((w, w.orientation)) } else { rear.append((w, w.orientation)) } } }
         }
