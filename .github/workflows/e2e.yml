@@ -141,14 +141,14 @@ jobs:
             -project Oware.xcodeproj -scheme Oware -configuration Debug \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
-      - name: Boot simulator
+      - name: Find the simulator to use
         id: boot
         env:
           SIM_NAME: ${{ steps.sim.outputs.name }}
         # The runner image carries newer iOS runtimes than the pinned Xcode's SDK, with the same
         # device names in each. Appium builds WebDriverAgent for the simulator's iOS version, and
         # Xcode refuses a deployment target above its SDK ("set to 27.2, but the range ... is 15.0
-        # to 27.0.x"). So boot the device on the newest runtime that is not newer than the SDK.
+        # to 27.0.x"). So use the device on the newest runtime that is not newer than the SDK.
         run: |
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
           udid=$(xcrun simctl list devices available -j | SDK="$sdk" python3 -c '
@@ -168,10 +168,7 @@ jobs:
           version, udid = max(found)
           print("Using iOS %d.%d (SDK %s)" % (version + (os.environ["SDK"],)), file=sys.stderr)
           print(udid)')
-          xcrun simctl shutdown all || true
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
-          echo "Booted $SIM_NAME ($udid)"
+          echo "Will use $SIM_NAME ($udid)"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Warm up Xcode tool caches
         # The XCUITest driver shells out to xcrun/xcodebuild with a hard-coded 15 s timeout.
@@ -209,6 +206,24 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/wda" \
             GCC_TREAT_WARNINGS_AS_ERRORS=0 COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --quiet
           echo "OWARE_WDA_PATH=$RUNNER_TEMP/wda" >> "$GITHUB_ENV"
+      - name: Boot simulator and let it settle
+        # Booted only now, after every build. A simulator keeps the runner busy for minutes after it says
+        # it has booted, and building WebDriverAgent on top of that locked the runner up for good.
+        timeout-minutes: 12
+        env:
+          OWARE_SIM_UDID: ${{ steps.boot.outputs.udid }}
+        run: |
+          xcrun simctl shutdown all || true
+          xcrun simctl boot "$OWARE_SIM_UDID" || true
+          xcrun simctl bootstatus "$OWARE_SIM_UDID" -b
+          cores=$(sysctl -n hw.ncpu)
+          for check in $(seq 1 20); do
+            load=$(sysctl -n vm.loadavg | awk '{print $2}')
+            echo "$(date -u +%T) load $load on $cores cores"
+            if awk -v l="$load" -v c="$cores" 'BEGIN { exit !(l < c * 2) }'; then break; fi
+            sleep 15
+          done
+          ps -Aceo %cpu,rss,comm -r | head -8
       - name: Keep an eye on the machine
         # A run has locked the runner up so hard that no later step could print or upload a log. So while
         # the suite runs this prints load, memory and Appium's last words every 20 s.
