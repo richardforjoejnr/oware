@@ -207,6 +207,21 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
   drivers are not people: medals and rivals need real thumbs.
 - iPhone 16e, the street without the race: 60 fps, slowest 1% of frames 56 fps.
 
+**2027-01-01, Accra in the race** (same branch; steps B to F and H of section 10, built for the owner to review later)
+- B: your best run drives beside you as a faint van. After a win, "Faster rivals" can be switched on.
+- C: water, kelewele (short and fierce) and sobolo (long and smooth) on the road. A tro-tro pulls in to load at
+  Circle, a handcart at Makola, potholes in the red earth, leaves before a broken-down lorry.
+- D: the mate leans out on the right, circles a finger at the start, points into bends, dances when you win.
+- E: a market lane opens on lap 2. The festival crowd comes on lap 3.
+- F: the monument at Circle, phone stall, marked drains, red dust.
+- H: day, evening and rain from race to race (only the look changes). Race of the day: the same rivals and light
+  for everybody on that date. Pass the phone: two to four people, two laps each, the quickest wins.
+- Medals are now gold under 1:13, silver 1:18, bronze 1:25, and best times start again.
+- The cloth on the home picture and on the spare van is plain: both looked like Kente.
+- Simulated, 60 races a driver: one who takes 80% of the treats wins all 60, 60% wins 33, 40% wins 3. Faster rivals:
+  all of them wins 47 (57 through the lane), 60% wins 1. Real thumbs still have to say.
+- Not measured: speed on a phone with all this in it (no phone was connected), and everything listed before.
+
 ## 10. The plan for this track
 
 **The bar, in the owner's words:** fun and "forever loved like Mario Kart", but for Accra: our culture, life
@@ -268,8 +283,8 @@ Rules for everything above:
 ### Needs somebody's permission first
 - **Folklore.** Ghana's National Folklore Board says commercial use of folklore needs its permission
   ([GNA](https://gna.org.gh/2023/07/seek-permission-before-using-folklore-expressions-for-commercial-purposes-folklore-board/)),
-  and a headline names Adinkra. It is unclear how this reaches an app sold from abroad. Until answered: no
-  Adinkra, kpanlogo or other traditional rhythm in this game. **It may matter for Lelu Oware, which uses Adinkra.**
+  and a headline names Adinkra. It is unclear how this reaches an app sold from abroad. So: no
+  Adinkra, Kente designs, kpanlogo or other traditional rhythm in this game. Lelu Oware and Lelu Ludo drop theirs in #137.
 - **Por por**, the horn music of Accra's drivers
   ([Smithsonian notes](https://folkways-media.si.edu/docs/folkways/artwork/SFW40541.pdf)): mostly played at drivers'
   funerals. Ask the La group before using it. The horns in the game now are ordinary horns.

@@ -9,6 +9,13 @@ Everything here is waiting for the owner's review.
 | Akwaaba (Twi: welcome) | Billboard at Circle | Used in Lelu Oware too |
 | Open gutters, roof water tanks, breeze blocks, container kiosks, taxis with yellow corners | `City.swift` | To confirm |
 | Flyover at Circle | `City.swift` | One crossing. The real one has three levels |
+| Kelewele and sobolo as the other two treats | `Street.swift`, `StreetLife.swift` | To confirm: the look of both |
+| Leaves on the road as the warning before a broken-down lorry | `Street.swift` | To confirm |
+| Open drains marked with a tyre and a stick | `City.swift` | [Graphic](https://www.graphic.com.gh/features/features/where-are-the-drain-covers-on-our-roads.html) |
+| The mate leans out on the right and circles a finger for Circle | `StreetLife.swift` | [Columbia](https://news.climate.columbia.edu/2010/09/29/report-from-the-field-the-tro-tro-an-essential-mode-of-transport-in-accra-ghana/). The pointing and dancing are ours |
+| A monument with a fountain basin at Circle | `City.swift` | A simple column with a star, not a copy. To confirm |
+| The market lane beside Makola, and the crowd on lap 3 | `Street.swift`, `City.swift` | Made up |
+| Adinkra and Kente designs | Nowhere in the app | They need permission: `docs/DESIGN_PRINCIPLES.md` |
 | Real brands (telecoms, banks) | Nowhere in the app | They appear in `art/reference/`, which does not ship |
 | Back-window sayings: No Hurry, Still Blessed, Try and See, One Day; plates such as GR 2300-20 | `Van.swift` | Sayings in the local style ("Try and See" seen in a photograph). Plates made up, in the real pattern |
 
