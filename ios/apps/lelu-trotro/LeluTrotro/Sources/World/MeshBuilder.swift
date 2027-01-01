@@ -6,6 +6,11 @@ extension Ground {
     func at(_ height: Float) -> SIMD3<Float> { [Float(x), height, Float(z)] }
 }
 
+extension Track.Place {
+    /// A point beside the centreline, `up` metres above the road surface there, flyover or not.
+    func at(_ offset: Double, _ up: Float) -> SIMD3<Float> { self.offset(offset).at(up + Float(height)) }
+}
+
 /// Collects many shapes into one mesh, so a street of buildings costs one draw call per material
 /// instead of one each. (GPU instancing needs iOS 26; this works from iOS 18.)
 struct MeshBuilder {
@@ -43,6 +48,17 @@ struct MeshBuilder {
             let a = Float(i) / Float(sides) * 2 * .pi, b = Float(i + 1) / Float(sides) * 2 * .pi
             func p(_ t: Float, _ r: Float, _ y: Float) -> SIMD3<Float> { foot + [sin(t) * r, y, cos(t) * r] }
             quad(p(a, radius, 0), p(b, radius, 0), p(b, max(topRadius, 0.01), height), p(a, max(topRadius, 0.01), height))
+        }
+    }
+
+    /// Loose triangles, three corners each, flat-shaded.
+    mutating func triangles(_ corners: [SIMD3<Float>]) {
+        for i in stride(from: 0, to: corners.count - 2, by: 3) {
+            let (a, b, c) = (corners[i], corners[i + 1], corners[i + 2]), n = cross(b - a, c - a), l = length(n)
+            guard l > 1e-9 else { continue }
+            let base = UInt32(positions.count)
+            positions += [a, b, c]; normals += Array(repeating: n / l, count: 3); uvs += Array(repeating: .zero, count: 3)
+            indices += [base, base + 1, base + 2]
         }
     }
 

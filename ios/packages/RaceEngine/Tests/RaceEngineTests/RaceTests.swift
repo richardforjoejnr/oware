@@ -92,13 +92,13 @@ import Testing
         let w = Race().water[0]
         var r = racing(); r.placeForTesting(distance: w.distance - 0.3, offset: w.offset + 2.3, speed: 34)
         #expect(!r.step(steer: 0).contains(.water(0)) && r.player.boost == 0)
-        r.placeForTesting(distance: 1200 + w.distance - 0.3, offset: w.offset, speed: 34)
+        r.placeForTesting(distance: 1000 + w.distance - 0.3, offset: w.offset, speed: 34)
         #expect(r.step(steer: 0).contains(.water(0)))
     }
 
     @Test func waterIsReachableAndOnBothSides() {
         let water = Race().water
-        #expect(water.allSatisfy { abs($0.offset) < 5 && $0.distance > 40 && $0.distance < 1200 })
+        #expect(water.allSatisfy { abs($0.offset) < 5 && $0.distance > 40 && $0.distance < 1000 })
         #expect(water.contains { $0.offset < -2 } && water.contains { $0.offset > 2 })
     }
 
@@ -106,9 +106,9 @@ import Testing
 
     @Test func aGoodDriveTakesAboutAMinuteAndAHalf() {
         let (r, events) = drive()
-        #expect((75...110).contains(r.time), "\(r.time)")
+        #expect((62...100).contains(r.time), "\(r.time)")
         #expect(events.last == .finish && events.contains(.lap(2)) && events.contains(.lap(3)))
-        #expect(events.count { if case .water = $0 { true } else { false } } >= 15)
+        #expect(events.count { if case .water = $0 { true } else { false } } >= 13)
     }
 
     /// Easy to win once you steer for the water; hard to win by doing nothing; never the same twice.
@@ -145,17 +145,29 @@ import Testing
         #expect(r.cars.allSatisfy { $0.speed > 15 }, "a bump should not stop anyone")
     }
 
+    /// Leaning on the van beside you moves it over; the two never drive through each other.
+    @Test(arguments: [-1.0, 1.0]) func steeringIntoTheVanBesideYouDoesNotGoThroughIt(side: Double) {
+        var r = racing(rivals: 1)
+        r.placeForTesting(0, distance: 20, offset: 0, speed: 34); r.placeForTesting(1, distance: 20.5, offset: side * 2.5, speed: 34)
+        for _ in 0..<90 {
+            r.step(steer: side)
+            let a = r.cars[0], b = r.cars[1]
+            guard abs(a.distance - b.distance) < 2.5 else { break }
+            #expect((b.offset - a.offset) * side > r.handling.vanWidth - 0.3)
+        }
+    }
+
     @Test func positionCountsVansAheadThenFreezesAtTheLine() {
         var r = racing(rivals: 3)
         #expect(r.position == 4)
-        r.placeForTesting(0, distance: 3600 - 0.1, offset: 0, speed: 34)
-        r.placeForTesting(1, distance: 3600 - 0.05, offset: 4, speed: 34)
+        r.placeForTesting(0, distance: 3000 - 0.1, offset: 0, speed: 34)
+        r.placeForTesting(1, distance: 3000 - 0.05, offset: 4, speed: 34)
         r.step(steer: 0)
         #expect(r.phase == .finished && r.position == 2)
     }
 
     @Test func theFinishIsTimedBetweenTicks() {
-        var r = racing(); r.placeForTesting(distance: 3600 - 0.1, offset: 0, speed: 34)
+        var r = racing(); r.placeForTesting(distance: 3000 - 0.1, offset: 0, speed: 34)
         let before = r.time
         r.step(steer: 0)
         #expect(abs(r.time - before - 0.1 / 34) < 0.0005)
@@ -165,11 +177,23 @@ import Testing
 
     @Test func theInsideLineIsShorter() {
         func after1s(_ offset: Double) -> Double {
-            var r = racing(); r.placeForTesting(distance: 230, offset: offset, speed: 34)
+            let track = Track.circleToMakola, bend = stride(from: 0.0, to: 1000, by: 1).max { track.place(at: $0).curvature < track.place(at: $1).curvature }! - 17
+            var r = racing(); r.placeForTesting(distance: bend, offset: offset, speed: 34)
             for _ in 0..<60 { r.step(steer: 0); r.placeForTesting(distance: r.player.distance, offset: offset, speed: 34) }
             return r.player.distance
         }
         #expect(after1s(4.5) > after1s(-4.5) + 1)
+    }
+
+    @Test func tyresSlideOnBendsBothWaysAndAtTheStartButNotOnStraights() {
+        var r = racing(), left = 0.0, right = 0.0
+        for _ in 0..<12 { r.step(steer: 0) }
+        #expect(abs(r.player.slide) > 0.3, "wheels spin off the line")
+        r.placeForTesting(distance: 40, offset: 0, speed: 34)
+        for _ in 0..<30 { r.step(steer: 0) }
+        #expect(abs(r.player.slide) < 0.05)
+        while r.player.distance < 1000 { r.step(steer: Self.good(r)); left = min(left, r.player.slide); right = max(right, r.player.slide) }
+        #expect(left < -0.5 && right > 0.5, "\(left) \(right)")
     }
 
     @Test func theSameSeedAndDrivingGiveTheSameRace() {

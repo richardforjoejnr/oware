@@ -2,12 +2,12 @@ import RaceEngine
 import RealityKit
 import UIKit
 
-/// The street around the track, in five stretches after the brief: Circle, the shops, Makola, the
-/// fitters' yards, and the festival straight. Everything stands beyond the kerb, off the road.
+/// The city around the track: Circle and its flyover, Makola, the fitters' yards, a stretch of red earth
+/// and the festival straight. What is real and what is made up: docs/CULTURE_SOURCES.md. Everything stands beyond the kerb, off the road.
 ///
 /// Shapes that share a material are merged, so all this is a few dozen draw calls.
 @MainActor final class City {
-    enum Stretch { case circle, shops, makola, fitters, festival }
+    enum Stretch { case circle, makola, flyover, fitters, earth, festival }
 
     let root = Entity()
     private(set) var figures = 0
@@ -21,13 +21,29 @@ import UIKit
 
     init(track: Track) {
         self.track = track
-        road(); buildings(); traders(); streetFurniture(); parkedVehicles(); landmarks(); people(); skyline()
-        for (name, mesh) in meshes.sorted(by: { $0.key < $1.key }) { root.addChild(mesh.entity(materials[name]!, name: name)) }
+        let crossing = track.crossing
+        under = crossing?.under ?? -1000; over = crossing?.over ?? -1000
+        road(); flyover(); buildings(); houses(); traders(); stalls(); streetFurniture(); parkedVehicles(); landmarks(); people(); skyline()
+        for (name, mesh) in meshes.sorted(by: { $0.key < $1.key }) { (name.hasPrefix("span-") ? span : root).addChild(mesh.entity(materials[name]!, name: name)) }
+        root.addChild(span)
         sky()
     }
 
     static func stretch(at s: Double) -> Stretch {
-        switch s { case ..<230: .circle; case ..<430: .shops; case ..<760: .makola; case ..<960: .fitters; default: .festival }
+        switch s { case ..<165: .circle; case ..<360: .makola; case ..<650: .flyover; case ..<745: .fitters; case ..<880: .earth; default: .festival }
+    }
+
+    /// The flyover's open span, in its own entity so it can turn to glass while the player is under it.
+    let span = Entity()
+    private let under: Double, over: Double
+    private let spanHalf = 14.0
+    private var layer = ""
+    private func setLayer(_ s: Double) { layer = abs(s - over) < spanHalf ? "span-" : "" }
+
+    /// True where something may stand: flat ground, clear of every part of the road.
+    private func free(_ s: Double, _ offset: Double, reach: Double = 1) -> Bool {
+        let p = track.place(at: s)
+        return p.height < 0.15 && track.clearance(of: p.offset(offset)) > abs(offset) - reach && abs(s - under) > 12
     }
 
     // MARK: Placing things
@@ -40,10 +56,11 @@ import UIKit
 
     private func spot(_ s: Double, _ offset: Double) -> Spot {
         let place = track.place(at: s), r = place.right, k = offset > 0 ? -1.0 : 1.0
-        return Spot(origin: place.offset(offset).at(0), yaw: Float(atan2(r.x * k, r.z * k)))
+        return Spot(origin: place.at(offset, 0), yaw: Float(atan2(r.x * k, r.z * k)))
     }
 
     private func paint(_ name: String, _ material: @autoclosure () -> any Material, _ draw: (inout MeshBuilder) -> Void) {
+        let name = layer + name
         if materials[name] == nil { materials[name] = material() }
         draw(&meshes[name, default: MeshBuilder()])
     }
@@ -54,40 +71,174 @@ import UIKit
 
     // MARK: Road
 
+    /// Four lanes of 3.5 m, one way: the lower of the two widths in the Ghana Road Design Guide. Grey
+    /// bleached by the sun, white broken lane lines, plain concrete kerbs 15 cm high and sand drifting in.
     private func road() {
         let half = track.width / 2, step = 2.0, count = Int(track.length / step)
         for i in 0..<count {
-            let a = track.place(at: Double(i) * step), b = track.place(at: Double(i + 1) * step)
-            func strip(_ m: inout MeshBuilder, _ l: Double, _ r: Double, _ y: Float) { m.quad(a.offset(l).at(y), a.offset(r).at(y), b.offset(r).at(y), b.offset(l).at(y)) }
-            flat("road", 0x55504E) { strip(&$0, -half, half, 0.02) }
-            if i % 4 < 2 { flat("lines", 0xF3EAD6) { strip(&$0, -0.1, 0.1, 0.045) } }
+            let s = Double(i) * step, a = track.place(at: s), b = track.place(at: s + step), raised = max(a.height, b.height) > 0.15
+            setLayer(s + 1); defer { layer = "" }
+            func strip(_ m: inout MeshBuilder, _ l: Double, _ r: Double, _ y: Float) { m.quad(a.at(l, y), a.at(r, y), b.at(r, y), b.at(l, y)) }
+            flat("road", 0x6E6862) { strip(&$0, -half, half, 0.02) }
+            if i % 5 < 2 { flat("lines", 0xF3EAD6) { m in for x in [-3.5, 0, 3.5] { strip(&m, x - 0.08, x + 0.08, 0.045) } } }
             for side in [-1.0, 1.0] {
                 func both(_ m: inout MeshBuilder, _ near: Double, _ far: Double, _ y: Float) { strip(&m, min(side * near, side * far), max(side * near, side * far), y) }
-                flat("dust", 0x8E6A50) { both(&$0, half - 0.9, half, 0.03) }              // red dust drifts in from the edge
-                flat(i % 2 == 0 ? "kerb-black" : "kerb-white", i % 2 == 0 ? 0x2A2726 : 0xF1EBDD) { m in   // painted kerbs
-                    both(&m, half, half + 0.45, 0.2)
-                    let p = a.offset(side * half), q = b.offset(side * half)
-                    if side > 0 { m.quad(q.at(0), p.at(0), p.at(0.2), q.at(0.2)) } else { m.quad(p.at(0), q.at(0), q.at(0.2), p.at(0.2)) }
+                if raised { continue }
+                // Sand lies against the kerb, deeper where there are no shops to sweep it.
+                func drift(_ s: Double) -> Double { side * (half - (Self.stretch(at: s) == .earth ? 1.7 : 0.7) - 0.3 * sin(s * 0.21 + side) - 0.15 * sin(s * 0.57)) }
+                flat("dust", 0x94795F) { m in
+                    if side > 0 { m.quad(a.at(drift(s), 0.03), a.at(half, 0.03), b.at(half, 0.03), b.at(drift(s + step), 0.03)) }
+                    else { m.quad(a.at(-half, 0.03), a.at(drift(s), 0.03), b.at(drift(s + step), 0.03), b.at(-half, 0.03)) }
                 }
-                if i % 5 == 0 { concrete { both(&$0, half + 0.45, half + 1.25, 0.19) } }    // slabs over the open gutter
-                else { flat("gutter", 0x3A332C) { both(&$0, half + 0.45, half + 1.25, 0.06) } }
-                flat("pavement", 0xC9A27C) { both(&$0, half + 1.25, frontage + 0.4, 0.14) }
+                flat("kerb", 0xA39A8C) { m in
+                    both(&m, half, half + 0.3, 0.15)
+                    let p = a.at(side * half, 0), q = b.at(side * half, 0), up = SIMD3<Float>(0, 0.15, 0)
+                    if side > 0 { m.quad(q, p, p + up, q + up) } else { m.quad(p, q, q + up, p + up) }
+                }
+                if i % 5 == 0 { concrete { both(&$0, half + 0.3, half + 1.15, 0.14) } }    // slabs over the open gutter
+                else { flat("gutter", 0x3A332C) { both(&$0, half + 0.3, half + 1.15, 0.05) } }
+                if Self.stretch(at: s) != .earth { flat("pavement", 0xC9A27C) { both(&$0, half + 1.15, frontage + 0.4, 0.12) } }
             }
         }
-        // Patches, cracks and skid marks: without something on the road to rush past, speed cannot be seen.
-        for i in 0..<430 {
-            let s = Double(i) * track.length / 430, x = Double((i * 47) % 113) / 113 * 11.4 - 5.7, long = 1.2 + Double(i * 31 % 17) / 5
-            let a = track.place(at: s), b = track.place(at: s + long), wide = i % 4 == 0 ? 0.13 : 0.5 + Double(i * 13 % 7) / 7
+        // Patches, cracks and tar: without something on the road to rush past, speed cannot be seen.
+        for i in 0..<300 {
+            let s = Double(i) * track.length / 300, x = Double((i * 47) % 113) / 113 * 11.4 - 5.7, long = 1.2 + Double(i * 31 % 17) / 5
+            let a = track.place(at: s), b = track.place(at: s + long), wide = i % 2 == 0 ? 0.07 : 0.35 + Double(i * 13 % 7) / 12
             let l = max(-6.6, x - wide), r = min(6.6, x + wide)
-            flat(["patch-dark", "patch-light", "patch-dark", "patch-dust"][i % 4], [0x403C3B, 0x6B6462, 0x403C3B, 0x7A6353][i % 4]) { $0.quad(a.offset(l).at(0.03), a.offset(r).at(0.03), b.offset(r).at(0.03), b.offset(l).at(0.03)) }
+            setLayer(s)
+            flat(["crack", "patch-dark", "crack", "patch-light"][i % 4], [0x4C4743, 0x635D58, 0x4C4743, 0x767069][i % 4]) { $0.quad(a.at(l, 0.03), a.at(r, 0.03), b.at(r, 0.03), b.at(l, 0.03)) }
         }
-        flat("earth", 0xB4683F) { $0.quad([-600, 0, 600], [900, 0, 600], [900, 0, -800], [-600, 0, -800]) }
+        layer = ""
+        flat("earth", 0xA0623E) { $0.quad([-900, 0, 800], [900, 0, 800], [900, 0, -1000], [-900, 0, -1000]) }
         flat("lines", 0xF3EAD6) { m in
             for i in 0..<14 { for row in 0..<2 where (i + row) % 2 == 0 {
                 let a = track.place(at: 2 + Double(row)), b = track.place(at: 3 + Double(row)), l = -7 + Double(i)
-                m.quad(a.offset(l).at(0.05), a.offset(l + 1).at(0.05), b.offset(l + 1).at(0.05), b.offset(l).at(0.05))
+                m.quad(a.at(l, 0.05), a.at(l + 1, 0.05), b.at(l + 1, 0.05), b.at(l, 0.05))
             } }
         }
+    }
+
+    /// The Ring Road over Circle, from photographs of the Kwame Nkrumah Interchange: ramps between solid
+    /// concrete walls, a low parapet with a dark steel rail on posts, and lamps with two arms.
+    private func flyover() {
+        let half = track.width / 2, step = 2.0
+        for i in 0..<Int(track.length / step) {
+            let s = Double(i) * step, a = track.place(at: s), b = track.place(at: s + step)
+            guard max(a.height, b.height) > 0.15 else { continue }
+            let open = abs(s + 1 - over) < spanHalf
+            setLayer(s + 1); defer { layer = "" }
+            for side in [-1.0, 1.0] {
+                func wall(_ m: inout MeshBuilder, _ x: Double, _ low: (Track.Place) -> Float, _ high: (Track.Place) -> Float, outward: Bool) {
+                    let p = a.offset(side * x), q = b.offset(side * x)
+                    let (u, v) = (side > 0) == outward ? (a, b) : (b, a), (uu, vv) = (side > 0) == outward ? (p, q) : (q, p)
+                    m.quad(uu.at(low(u)), vv.at(low(v)), vv.at(high(v)), uu.at(high(u)))
+                }
+                let top: (Track.Place) -> Float = { Float($0.height) + 0.6 }
+                flat("parapet", 0xC2B8A6) { m in
+                    wall(&m, half, { Float($0.height) }, top, outward: false)
+                    let l = side > 0 ? half : -half - 0.35, r = side > 0 ? half + 0.35 : -half
+                    m.quad(a.at(l, 0.6), a.at(r, 0.6), b.at(r, 0.6), b.at(l, 0.6))
+                }
+                flat("flyover-wall", 0xA99F8F) { m in wall(&m, half + 0.35, { open ? Float($0.height) - 1.3 : 0 }, top, outward: true) }
+                dark { m in
+                    for y: Float in [0.95, 1.25] { m.quad(a.at(side * (half + 0.17), y), b.at(side * (half + 0.17), y), b.at(side * (half + 0.17), y + 0.09), a.at(side * (half + 0.17), y + 0.09)); m.quad(b.at(side * (half + 0.17), y), a.at(side * (half + 0.17), y), a.at(side * (half + 0.17), y + 0.09), b.at(side * (half + 0.17), y + 0.09)) }
+                    m.box(foot: a.at(side * (half + 0.17), 0.6), size: [0.12, 0.75, 0.12])
+                }
+            }
+            if open {   // beams under the deck
+                flat("soffit", 0x6F675D) { m in
+                    m.quad(b.at(-half - 0.35, -1.3), b.at(half + 0.35, -1.3), a.at(half + 0.35, -1.3), a.at(-half - 0.35, -1.3))
+                }
+            }
+        }
+        for end in [-1.0, 1.0] {   // the walls facing the road below, and a row of columns beside its kerbs
+            let p = track.place(at: over + end * spanHalf), l = p.at(-half - 0.35, 0), r = p.at(half + 0.35, 0)
+            func low(_ v: SIMD3<Float>) -> SIMD3<Float> { [v.x, 0, v.z] }
+            flat("flyover-wall", 0xA99F8F) { m in if end > 0 { m.quad(low(l), low(r), r, l) } else { m.quad(low(r), low(l), l, r) } }
+            let q = track.place(at: over + end * 9)
+            concrete { m in for x in [-5.0, 0, 5] { m.cone(foot: q.offset(x).at(0), radius: 0.6, topRadius: 0.6, height: Float(q.height) - 1.3, sides: 10) } }
+        }
+        for k in -4...4 where k != 0 { lamp(track.place(at: over + Double(k) * 24), side: k % 2 == 0 ? 1 : -1) }
+    }
+
+    /// A tall steel lamp with an arm each way.
+    private func lamp(_ p: Track.Place, side: Double) {
+        let foot = p.at(side * (p.height > 0.15 ? 7.2 : 8.75), 0), yaw = Float(atan2(p.forward.x, p.forward.z)) + .pi / 2
+        flat("steel", 0x8B8C88) { m in
+            m.cone(foot: foot, radius: 0.11, topRadius: 0.06, height: 8.6, sides: 6)
+            m.box(foot: foot + [0, 8.5, 0], size: [0.09, 0.09, 3.6], yaw: yaw)
+            for e: Float in [-1.9, 1.9] { m.box(foot: foot + [0, 8.42, 0] + simd_quatf(angle: yaw, axis: [0, 1, 0]).act([0, 0, e]), size: [0.28, 0.12, 0.7], yaw: yaw) }
+        }
+    }
+
+    // MARK: The city behind the street
+
+    private func nearest(_ g: Ground) -> Double {
+        stride(from: 0, to: track.length, by: 10).min { track.place(at: $0).centre.distance(to: g) < track.place(at: $1).centre.distance(to: g) }!
+    }
+
+    /// Roofs to the horizon: low houses under rusting sheets, trees between them. From a raised camera
+    /// this is most of what makes it Accra.
+    private func houses() {
+        var n = 0
+        for gx in -20...20 { for gz in -25...18 {
+            n += 1
+            let h = (gx * 73 + gz * 151 + 9_001) % 997, j = Double(h % 13) - 6, k = Double(h % 17) - 8
+            let g = Ground(Double(gx) * 17 + j, Double(gz) * 17 + k), gap = track.clearance(of: g)
+            // Nearer where no shops face the road: beside the flyover and along the red earth.
+            let s = nearest(g), open = track.place(at: s).height > 0.15 || Self.stretch(at: s) == .earth
+            guard gap > (open ? 19 : 31), gap < 230 else { continue }
+            if h % 6 == 0 { if gap < 130 { tree(g.at(0), 1.2 + Float(h % 5) * 0.15) }; continue }
+            if h % 23 == 0 { palm(Spot(origin: g.at(0), yaw: Float(h)), 1.1); continue }
+            let w = Float(8 + h % 6), d = Float(7 + h % 5), tall: Float = h % 5 == 0 ? 6 : 3.1, yaw = Float(h % 7) * 0.22 - 0.6, at = Spot(origin: g.at(0), yaw: yaw)
+            let wall = [0xD9C6A0, 0xC7B79C, 0xCFA27C, 0xB9C2B4, 0xE2D6BE][h % 5]
+            flat("house-\(wall)", wall) { $0.box(foot: at.p(0, 0, 0), size: [w, tall, d], yaw: yaw) }
+            flat("glass", 0x40525B) { m in for x: Float in [-0.28, 0.28] { m.box(foot: at.p(w * x, tall - 1.9, 0), size: [1.3, 1.1, d + 0.08], yaw: yaw) } }
+            if h % 7 == 0 {   // a flat roof waiting for its next floor
+                concrete { $0.box(foot: at.p(0, tall, 0), size: [w + 0.4, 0.25, d + 0.4], yaw: yaw) }
+                if gap < 110 { tank(at.p(w * 0.25, tall + 0.2, 0)) }
+                continue
+            }
+            let ow = w / 2 + 0.7, od = d / 2 + 0.7, up = tall + 1.9, ridge = max(0.4, w / 2 - d / 2)
+            iron(h) { m in
+                m.quad(at.p(-ow, tall - 0.1, od), at.p(ow, tall - 0.1, od), at.p(ridge, up, 0), at.p(-ridge, up, 0), uv: [2, 1])
+                m.quad(at.p(ow, tall - 0.1, -od), at.p(-ow, tall - 0.1, -od), at.p(-ridge, up, 0), at.p(ridge, up, 0), uv: [2, 1])
+                m.quad(at.p(ow, tall - 0.1, od), at.p(ow, tall - 0.1, -od), at.p(ridge, up, 0), at.p(ridge, up, 0), uv: [2, 1])
+                m.quad(at.p(-ow, tall - 0.1, -od), at.p(-ow, tall - 0.1, od), at.p(-ridge, up, 0), at.p(-ridge, up, 0), uv: [2, 1])
+            }
+        } }
+        for i in 0..<150 {   // worn tracks, old grass and swept yards, so the ground is not one flat colour
+            let g = Ground(Double(i * 97 % 600) - 300, Double(i * 211 % 620) - 400), gap = track.clearance(of: g), r = Float(6 + i % 9)
+            guard gap > Double(r) + 9 else { continue }
+            flat(["yard", "grass", "clay"][i % 3], [0xB98259, 0x85813F, 0x8C5233][i % 3]) { $0.cone(foot: g.at(0.02 + Float(i % 3) * 0.01), radius: r, height: 0.02, sides: 11) }
+        }
+        // Scrub and worn grass, thickest along the red earth stretch.
+        for i in 0..<220 {
+            let s = Double(i * 61 % 1000) * track.length / 1000, side = i % 2 == 0 ? 1.0 : -1, off = side * (13 + Double(i * 29 % 15))
+            guard Self.stretch(at: s) == .earth || i % 3 == 0, free(s, off, reach: 2) else { continue }
+            let c = track.place(at: s).offset(off).at(0)
+            if i % 3 == 0 { flat("grass", 0x8E8A4C) { $0.cone(foot: c, radius: Float(2 + i % 4), topRadius: Float(1 + i % 3), height: 0.05, sides: 9) ; $0.cone(foot: c + [0, 0.05, 0], radius: Float(1 + i % 3), height: 0.02, sides: 9) } }
+            else { flat("leaves", 0x3E6B2C) { $0.cone(foot: c, radius: 0.7, topRadius: 0.45, height: 0.55, sides: 6); $0.cone(foot: c + [0, 0.55, 0], radius: 0.45, height: 0.25, sides: 6) } }
+        }
+    }
+
+    // MARK: The owner's models
+
+    private var models: [String: Model] = [:]
+    private func stamp(_ name: String, _ at: Spot, _ scale: Float = 1) {
+        if models[name] == nil { models[name] = Model(name) }
+        guard let model = models[name] else { return }
+        for part in model.parts { flat("model-\(part.hex)", part.hex) { m in m.triangles(part.corners.map { at.p($0.x * scale, $0.y * scale, $0.z * scale) }) } }
+    }
+    private func palm(_ at: Spot, _ scale: Float) { stamp("Palm", at, scale) }
+
+    /// Detailed stalls at the spots a player passes closest, and the fitters' workshop.
+    private func stalls() {
+        for (name, s, side) in [("Adjoa", 34.0, -1.0), ("Fruit", 62, 1), ("Prints", 188, -1), ("Fruit", 214, -1), ("Prints", 243, 1), ("Adjoa", 268, -1), ("Prints", 296, -1), ("Fruit", 322, 1), ("Adjoa", 716, -1), ("Fruit", 905, 1), ("Adjoa", 938, -1), ("Prints", 962, 1)] {
+            if free(s, side * 9.6) { stamp(name, spot(s, side * 9.6)) }
+        }
+        for (s, side) in [(700.0, 1.0), (728, 1)] where free(s, side * 13.5, reach: 2) { stamp("Workshop", spot(s, side * 13.5)) }
+        for i in 0..<9 { let s = 765 + Double(i) * 27, side = i % 2 == 0 ? 1.0 : -1; if free(s, side * 12.5, reach: 2) { palm(spot(s, side * 12.5), 0.9 + Float(i % 4) * 0.1) } }
     }
 
     // MARK: Buildings
@@ -109,13 +260,14 @@ import UIKit
             var s = side > 0 ? 4.0 : 9.0, n = side > 0 ? 0 : 3
             while s < track.length - 6 {
                 let where_ = Self.stretch(at: s), roll = (n * 7 + 3) % 5
-                let isKiosk = switch where_ { case .fitters: roll != 1; case .makola: roll == 4; case .shops: roll < 2; default: roll < 3 }
+                let isKiosk = switch where_ { case .fitters: roll != 1; case .makola: roll == 4; default: roll < 3 }
                 let width: Double = isKiosk ? 6.4 : 17
                 // On the inside of a bend a metre of frontage takes more than a metre of track.
                 let bend = track.place(at: s + width / 2).curvature * side * frontage
                 let along = width / max(0.35, 1 - bend), middle = s + along / 2
                 s += along + (isKiosk ? 1.0 : 1.6); n += 1
-                if abs(middle - 105) < 9 { continue }                       // the flyover crosses here
+                let flat = [middle - along / 2, middle, middle + along / 2].allSatisfy { track.place(at: $0).height < 0.15 }
+                if !flat || where_ == .earth && roll != 1 { continue }
                 let depth: Double = isKiosk ? 4 : 11, at = spot(middle, side * frontage)
                 let clear = [(-width / 2, 0.0), (width / 2, 0), (-width / 2, -depth), (width / 2, -depth), (0, -depth)].allSatisfy { x, z in
                     let p = at.p(Float(x), 0, Float(z)); return track.clearance(of: Ground(Double(p.x), Double(p.z))) > frontage - 1.6
@@ -188,14 +340,14 @@ import UIKit
     // MARK: Street life
 
     /// How closely traders sit, in metres: shoulder to shoulder at Makola.
-    private func gap(_ s: Double) -> Double { switch Self.stretch(at: s) { case .makola: 5.2; case .circle: 11; case .shops: 14; case .fitters: 22; case .festival: 17 } }
+    private func gap(_ s: Double) -> Double { switch Self.stretch(at: s) { case .makola: 5.2; case .circle: 8; case .flyover: 12; case .fitters: 16; case .earth: 34; case .festival: 12 } }
 
     private func traders() {
         for side in [-1.0, 1.0] {
             var s = side > 0 ? 16.0 : 20.0, n = side > 0 ? 0 : 5
             while s < track.length - 8 {
                 defer { s += gap(s); n += 1 }
-                if abs(s - 105) < 7 { continue }
+                guard free(s, side * 10.5) else { continue }
                 let at = spot(s, side * 10.5)
                 timber { m in
                     m.box(foot: at.p(0, 0.14, 0), size: [2.2, 0.8, 1], yaw: at.yaw)
@@ -228,12 +380,14 @@ import UIKit
         let every = 30.0, count = Int(track.length / every)
         func head(_ i: Int, _ wire: Int) -> SIMD3<Float> { spot(Double(i % count) * every + 12, -8.8).p(-0.9 + Float(wire % 3) * 0.9, 7.7 - Float(wire / 3) * 0.7, 0) }
         for i in 0..<count {
-            let pole = spot(Double(i) * every + 12, -8.8), s = Double(i) * every + 12
-            timber { m in
+            let s = Double(i) * every + 12, pole = spot(s, -8.8)
+            if i % 2 == 0, track.place(at: s + 15).height < 0.15, abs(s + 15 - under) > 14 { lamp(track.place(at: s + 15), side: 1) }
+            let stands = free(s, -8.8), next = free(s + every, -8.8) && abs(s + every / 2 - under) > 16 && i + 1 < count
+            if stands { timber { m in
                 m.cone(foot: pole.p(0, 0, 0), radius: 0.16, topRadius: 0.1, height: 8.2, sides: 6)
                 for y: Float in [7.6, 6.9] { m.box(foot: pole.p(0, y, 0), size: [2.2, 0.12, 0.12], yaw: pole.yaw) }
-            }
-            dark { m in
+            } }
+            if stands && next { dark { m in
                 for w in 0..<6 {
                     let a = head(i, w), b = head(i + 1, w), sag: Float = 0.7 + Float((i + w) % 3) * 0.45
                     func at(_ t: Float) -> SIMD3<Float> { a + (b - a) * t - [0, sag * 4 * t * (1 - t), 0] }
@@ -242,13 +396,13 @@ import UIKit
                         m.quad(p, q, q + up, p + up); m.quad(q, p, p + up, q + up)
                     }
                 }
-            }
-            let lamp = spot(s + 15, 8.7)
-            concrete { m in m.cone(foot: lamp.p(0, 0, 0), radius: 0.11, topRadius: 0.07, height: 8, sides: 6); m.box(foot: lamp.p(0, 7.9, 1), size: [0.12, 0.1, 2.2], yaw: lamp.yaw) }
-            // Broad shade trees, not palms: neem and mango line these roads.
-            if i % 2 == 0, Self.stretch(at: s + 7) != .makola { tree(spot(s + 7, (i % 4 == 0 ? 1 : -1) * 11.3).origin, 0.9 + Float(i % 3) * 0.15) }
+            } }
+            // Broad shade trees: neem and mango line these roads.
+            let far = (i % 4 < 2 ? 1 : -1) * 12.2
+            if Self.stretch(at: s + 7) != .makola, free(s + 7, far) { tree(spot(s + 7, far).origin, 0.9 + Float(i % 3) * 0.15) }
         }
-        for (s, top, bottom, hex) in [(185.0, "AKWAABA", "WELCOME TO ACCRA", 0x0D5C3B), (420.0, "ACCRA CITY CUP", "CIRCLE TO MAKOLA", 0x9E2A20), (905.0, "DRINK WATER", "ADJOA'S IS THE COLDEST", 0x1D4E89)] {
+        for (s, top, bottom, hex) in [(70.0, "AKWAABA", "WELCOME TO ACCRA", 0x0D5C3B), (312.0, "MAKOLA", "CLOTH, BEADS, EVERYTHING", 0x9E2A20), (778.0, "ACCRA CITY CUP", "CIRCLE TO MAKOLA", 0x9E2A20), (915.0, "DRINK WATER", "ADJOA'S IS THE COLDEST", 0x1D4E89)] {
+            guard free(s, -11.6) else { continue }
             let b = spot(s, -11.6), turn = b.yaw - 0.9
             func p(_ x: Float, _ y: Float) -> SIMD3<Float> { b.origin + simd_quatf(angle: turn, axis: [0, 1, 0]).act([x, y, 0]) }
             paint("board-\(Int(s))", Paint.painted(StreetPaint.billboard(top, bottom, StreetPaint.rgb(hex)))) { $0.quad(p(-3.6, 6.4), p(3.6, 6.4), p(3.6, 10), p(-3.6, 10)) }
@@ -271,11 +425,12 @@ import UIKit
     // MARK: Parked vehicles (in side bays beyond the kerb, never on the course)
 
     private func parkedVehicles() {
-        for (i, s) in [28.0, 50, 72, 140, 162, 245, 290, 335, 380, 985, 1020, 1100, 1150].enumerated() {
+        for (i, s) in [22.0, 48, 78, 84, 128, 134, 140, 226, 284, 340, 692, 738, 812, 872, 894, 926, 950, 984].enumerated() {
+            guard free(s, (i % 2 == 0 ? 1 : -1) * 10.6) else { continue }
             let at = spot(s, (i % 2 == 0 ? 1 : -1) * 10.6)
             if i % 3 == 1 { waitingTrotro(at) } else { taxi(at) }
         }
-        lorry(spot(436, 10.9)); lorry(spot(705, -10.9))
+        for (s, o) in [(255.0, 10.9), (710, -10.9), (846, 10.9)] where free(s, o) { lorry(spot(s, o)) }
     }
 
     private func taxi(_ at: Spot) {
@@ -295,7 +450,7 @@ import UIKit
     private func waitingTrotro(_ at: Spot) {
         flat("trotro-white", 0xE9E2D2) { m in m.box(foot: at.p(0, 0.45, 0), size: [4.8, 1, 1.9], yaw: at.yaw); m.box(foot: at.p(0.1, 2.05, 0), size: [4.3, 0.3, 1.7], yaw: at.yaw, top: 0.92) }
         flat("glass", 0x40525B) { $0.box(foot: at.p(0.05, 1.45, 0), size: [4.6, 0.62, 1.8], yaw: at.yaw, top: 0.95) }
-        flat("trotro-stripe", 0x1D4E89) { $0.box(foot: at.p(0, 0.95, 0), size: [4.84, 0.2, 1.94], yaw: at.yaw) }
+        flat("trotro-stripe", 0xF0AE1C) { $0.box(foot: at.p(0, 0.95, 0), size: [4.84, 0.2, 1.94], yaw: at.yaw) }
         // Luggage on the roof.
         for k in 0..<4 { flat(["umbrella-\(0xB8322C)", "timber"][k % 2], [0xB8322C, 0x7A4E2B][k % 2]) { $0.box(foot: at.p(-1.5 + Float(k) * 0.95, 2.35, 0), size: [0.8, 0.35 + Float(k % 3) * 0.15, 1.1], yaw: at.yaw) } }
         wheels(at, [-1.5, 1.5], 0.95)
@@ -315,46 +470,44 @@ import UIKit
     // MARK: Landmarks
 
     private func landmarks() {
-        // The interchange at Circle: two decks at different heights, one crossing at a slant.
-        let p = track.place(at: 105), turn = spot(105, -1).yaw
-        concrete { m in
-            m.box(foot: p.centre.at(7), size: [10, 1.2, 110], yaw: turn)
-            m.box(foot: p.centre.at(12.2), size: [8, 1.1, 170], yaw: turn + 0.5)
-            for x: Float in [-4.8, 4.8] { m.box(foot: Spot(origin: p.centre.at(0), yaw: turn).p(x, 8.2, 0), size: [0.3, 0.9, 110], yaw: turn) }
-            for o in [-34.0, -10.8, 10.8, 34] { m.cone(foot: p.offset(o).at(0), radius: 0.95, topRadius: 0.95, height: 7, sides: 10) }
-            for o in [-24.0, 24] { m.cone(foot: p.offset(o).at(0), radius: 0.8, topRadius: 0.8, height: 12.2, sides: 10) }
+        // The brown office tower with masts on its roof that stands beside Circle.
+        let tower: SIMD3<Float> = [-46, 0, -152]
+        for f in 0..<12 {
+            flat("tower", 0x8B6A52) { $0.box(foot: tower + [0, Float(f) * 3.3, 0], size: [17, 1.7, 15]) }
+            flat("glass", 0x40525B) { $0.box(foot: tower + [0, Float(f) * 3.3 + 1.7, 0], size: [16.2, 1.6, 14.2]) }
         }
-        roadSign(at: 72, "CIRCLE"); roadSign(at: 470, "MAKOLA")
-        for s in stride(from: 1000.0, through: 1190, by: 19) { bunting(at: s) }
+        dark { m in for x: Float in [-4, -1, 3] { m.cone(foot: tower + [x, 39.6, 0], radius: 0.2, topRadius: 0.05, height: 9, sides: 5) } }
+        roadSign(at: 62, "CIRCLE"); roadSign(at: 172, "MAKOLA"); roadSign(at: 384, "RING ROAD")
+        for s in [900.0, 922, 944] { bunting(at: s) }      // well before the arch, so its words stay clear
         // Finish arch in festival white.
-        let a = track.place(at: 1198)
-        flat("lines", 0xF3EAD6) { m in for o in [-8.0, 8] { m.box(foot: a.offset(o).at(0), size: [0.7, 7.6, 0.7]) } }
+        let a = track.place(at: track.length - 1)
+        flat("lines", 0xF3EAD6) { m in for o in [-8.0, 8] { m.box(foot: a.at(o, 0), size: [0.5, 13, 0.5]) } }
         paint("arch", Paint.painted(Paint.banner("ACCRA CITY CUP"))) { m in
-            m.quad(a.offset(-8).at(5.4), a.offset(8).at(5.4), a.offset(8).at(7.4), a.offset(-8).at(7.4)); m.quad(a.offset(8).at(5.4), a.offset(-8).at(5.4), a.offset(-8).at(7.4), a.offset(8).at(7.4))
+            m.quad(a.at(-8, 11), a.at(8, 11), a.at(8, 13), a.at(-8, 13)); m.quad(a.at(8, 11), a.at(-8, 11), a.at(-8, 13), a.at(8, 13))   // above the camera
         }
     }
 
     /// The big green gantry signs over the road.
     private func roadSign(at s: Double, _ text: String) {
         let p = track.place(at: s)
-        concrete { m in for o in [-8.4, 8.4] { m.box(foot: p.offset(o).at(0), size: [0.35, 6.9, 0.35]) }; for y: Float in [6.1, 6.8] { m.quad(p.offset(-8.4).at(y), p.offset(8.4).at(y), p.offset(8.4).at(y + 0.16), p.offset(-8.4).at(y + 0.16)) } }
+        concrete { m in for o in [-8.4, 8.4] { m.box(foot: p.at(o, 0), size: [0.3, 12.6, 0.3]) }; for y: Float in [11.5, 12.3] { m.quad(p.at(-8.4, y), p.at(8.4, y), p.at(8.4, y + 0.16), p.at(-8.4, y + 0.16)) } }   // above the camera
         paint("sign-\(text)", Paint.painted(Paint.picture(768, 256) { c in
             Paint.fill(c, StreetPaint.rgb(0xFFF0CF), 0, 0, 768, 256); Paint.fill(c, StreetPaint.rgb(0x0F5A3C), 10, 10, 748, 236)
             Paint.write(text + "  ↑", size: 120, color: StreetPaint.rgb(0xFFF0CF), centre: .init(x: 384, y: 128))
         })) { m in
             let f = track.place(at: s - 0.5)   // hung in front of the gantry
-            m.quad(f.offset(-0.5).at(5.4), f.offset(6.5).at(5.4), f.offset(6.5).at(7.7), f.offset(-0.5).at(7.7))
+            m.quad(f.at(0.4, 10.9), f.at(6.6, 10.9), f.at(6.6, 12.95), f.at(0.4, 12.95))
         }
     }
 
     private func bunting(at s: Double) {
         let p = track.place(at: s), n = 22
         for i in 0..<n {
-            func at(_ k: Int) -> SIMD3<Float> { let t = Double(k) / Double(n); return p.offset(-8.6 + 17.2 * t).at(Float(7 - 1.6 * 4 * t * (1 - t))) }
+            func at(_ k: Int) -> SIMD3<Float> { let t = Double(k) / Double(n); return p.at(-8.6 + 17.2 * t, Float(13 - 1.4 * 4 * t * (1 - t))) }
             let a = at(i), b = at(i + 1), tip = (a + b) / 2 - [0, 0.75, 0], hex = [0xC1272D, 0xF2B21C, 0x1E7A4C][i % 3]
             flat("flag-\(hex)", hex) { m in m.quad(tip, tip, b, a); m.quad(tip, tip, a, b) }
         }
-        timber { m in for o in [-8.6, 8.6] { m.box(foot: p.offset(o).at(0), size: [0.12, 7, 0.12]) } }
+        timber { m in for o in [-8.6, 8.6] { m.box(foot: p.at(o, 0), size: [0.14, 13, 0.14]) } }
     }
 
     // MARK: People
@@ -375,15 +528,15 @@ import UIKit
                 var (name, height) = cast[n % 5]
                 let behindStall = name == "banana-porter"      // painted from the waist up: she stands at a table
                 if behindStall && Self.stretch(at: s) != .makola { (name, height) = cast[(n + 1) % 4] }
-                guard let shape = pictures[name] else { continue }
-                let p = track.place(at: s), near = 8.75 + Double(n * 5 % 4) * 0.14
+                let p = track.place(at: s), near = 8.9 + Double(n * 5 % 4) * 0.14
+                guard let shape = pictures[name], free(s, side * near) else { continue }
                 let back = SIMD3<Float>(Float(-p.forward.x), 0, Float(-p.forward.z)), inward = SIMD3<Float>(Float(p.right.x), 0, Float(p.right.z)) * Float(-side)
                 let front = normalize(back + inward * 0.4), half = height * Float(shape) / 2, across = cross([0, 1, 0], front) * half
-                let low: Float = name == "banana-porter" ? 0.5 : 0.2, foot = p.offset(side * near).at(low)
+                let low: Float = name == "banana-porter" ? 0.5 : 0.2, foot = p.at(side * near, low)
                 paint("people-\(name)", Paint.flat(.magenta)) { $0.quad(foot - across, foot + across, foot + across + [0, height, 0], foot - across + [0, height, 0]) }
                 timber { m in
-                    if name == "banana-porter" { m.box(foot: p.offset(side * near).at(0.14) + front * 0.32, size: [half * 2, 0.95, 0.55], yaw: atan2(front.x, front.z)) }
-                    else { m.box(foot: p.offset(side * near).at(0.14), size: [half * 1.4, 0.1, 0.5], yaw: atan2(front.x, front.z)) }
+                    if name == "banana-porter" { m.box(foot: p.at(side * near, 0.14) + front * 0.32, size: [half * 2, 0.95, 0.55], yaw: atan2(front.x, front.z)) }
+                    else { m.box(foot: p.at(side * near, 0.14), size: [half * 1.4, 0.1, 0.5], yaw: atan2(front.x, front.z)) }
                 }
                 figures += 1
             }
@@ -396,8 +549,8 @@ import UIKit
     private func skyline() {
         for i in 0..<26 {
             let a = Double(i) / 26 * 2 * .pi, r = 330.0 + Double(i * 37 % 60)
-            let foot = Ground(170 + cos(a) * r, -85 + sin(a) * r).at(0), h = Float(16 + i * 13 % 26)
-            flat("skyline-\(i % 2)", [0xD9CFBD, 0xC2BFB4][i % 2]) { $0.box(foot: foot, size: [Float(20 + i * 7 % 16), h, 18], yaw: Float(a)) }
+            let foot = Ground(cos(a) * r, -80 + sin(a) * r).at(0), h = Float(10 + i * 13 % 17)
+            flat("skyline-\(i % 2)", [0xCFCBBE, 0xC3C6C0][i % 2]) { $0.box(foot: foot, size: [Float(20 + i * 7 % 16), h, 18], yaw: Float(a)) }
         }
         concrete { m in for k in 0..<5 { m.cone(foot: [90, Float(k) * 7, -430], radius: 24, topRadius: 26, height: 4.5, sides: 18) } }
         dark { m in for k in 0..<5 { m.cone(foot: [90, Float(k) * 7 + 4.5, -430], radius: 22, topRadius: 22, height: 2.5, sides: 18) } }
@@ -409,7 +562,7 @@ import UIKit
         var m = UnlitMaterial(applyPostProcessToneMap: false)
         m.color = .init(texture: .init(t)); m.faceCulling = .none
         let dome = ModelEntity(mesh: .generateSphere(radius: 900), materials: [m])
-        dome.name = "sky"; dome.position = [150, 0, -80]
+        dome.name = "sky"; dome.position = [0, 0, -80]
         root.addChild(dome)
     }
 }

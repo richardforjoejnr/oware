@@ -18,7 +18,7 @@ public struct Handling: Sendable {
     /// Rubbing the barrier: slower for a moment, never stopped.
     public var scrapeSpeed = 25.0
     public var scrapeTime = 0.35
-    public var halfWidth = 1.1, vanLength = 4.7, vanWidth = 2.05
+    public var halfWidth = 1.25, vanLength = 4.7, vanWidth = 2.45
     public init() {}
 }
 
@@ -37,6 +37,9 @@ public struct Car: Equatable, Sendable {
     public internal(set) var drift = 0.0
     public internal(set) var boost = 0.0
     public internal(set) var scrape = 0.0
+    /// How much the tyres are sliding, -1 to 1, positive with the nose to the right. For smoke, marks and
+    /// sound only: it never costs speed.
+    public internal(set) var slide = 0.0
     /// Race time when it crossed the line, exact to the moment.
     public internal(set) var finish: Double?
 }
@@ -77,7 +80,7 @@ public struct Race: Sendable {
 
     /// One roughly every three seconds, crossing from side to side so there is always a reason to steer.
     static func water(on track: Track) -> [Water] {
-        let sides = [-3.6, 3.2, 0, 3.8, -3.2, -4.0, 2.4, -1.8, 4.0, -3.4, 0.8]
+        let sides = [-3.6, 3.2, 0, 3.8, -3.2, 2.4, -4.0, 3.6, -1.2]
         let gap = track.length / Double(sides.count)
         return sides.enumerated().map { Water(distance: 75 + Double($0) * gap, offset: $1) }
     }
@@ -119,7 +122,7 @@ public struct Race: Sendable {
             // Rivals ease off when well ahead of the player and push on when behind, so there is nearly
             // always somebody to race. They still drive every metre: nobody jumps forward.
             let gap = i == 0 ? 0 : cars[i].distance - player.distance
-            let pace = i == 0 ? 1 : rivals[i - 1].pace - min(0.18, max(-0.14, gap / 330))
+            let pace = i == 0 ? 1 : rivals[i - 1].pace - min(0.18, max(-0.18, gap / 260))
             let happened = move(i, steer: wheels[i], pace: pace)
             if i == 0 { events += happened }
         }
@@ -139,6 +142,11 @@ public struct Race: Sendable {
         // Sideways: the wheel, less the push of the bend. A van just pulling away turns more gently.
         car.drift += (steer * h.steering - car.drift) * min(1, h.response * dt)
         car.offset += (car.drift * min(1, 0.4 + car.speed / 20) - bend * car.speed * car.speed * h.pull) * dt
+        // Tyres slide on a hard bend, more when steering into it, and spin for a moment at the start.
+        let load = bend * car.speed * car.speed, into = bend * steer > 0 ? 1.0 : 0.45
+        let corner = min(1, max(0, (abs(load) - 11) / 14)) * into * (load < 0 ? -1 : 1)
+        let launch = car.speed < 15 ? 0.6 * (steer < 0 ? -1 : 1) : 0
+        car.slide += ((abs(corner) > abs(launch) ? corner : launch) - car.slide) * min(1, 7 * dt)
         let edge = track.width / 2 - h.halfWidth
         if abs(car.offset) > edge {
             car.offset = car.offset > 0 ? edge : -edge
@@ -178,7 +186,7 @@ public struct Race: Sendable {
         }
     }
 
-    /// Vans that touch ease apart sideways; the one behind cannot drive through the one in front.
+    /// Vans side by side are solid. Nose to tail they ease apart sideways, and the one behind cannot drive through the one in front.
     /// True if the player touched somebody.
     private mutating func separate() -> Bool {
         let h = handling, edge = track.width / 2 - h.halfWidth
@@ -187,10 +195,16 @@ public struct Race: Sendable {
             let along = cars[i].distance - cars[j].distance, across = cars[i].offset - cars[j].offset
             guard abs(along) < h.vanLength, abs(across) < h.vanWidth else { continue }
             bumped = bumped || i == 0
-            let push = (h.vanWidth - abs(across)) * 0.12 * (across >= 0 ? 1 : -1)
-            cars[i].offset = min(edge, max(-edge, cars[i].offset + push))
-            cars[j].offset = min(edge, max(-edge, cars[j].offset - push))
-            if abs(along) > h.vanLength * 0.55 {       // nose to tail
+            let side = across >= 0 ? 1.0 : -1, overlap = h.vanWidth - abs(across), noseToTail = abs(along) > h.vanLength * 0.55
+            let push = noseToTail ? overlap * 0.12 : min(0.3, overlap / 2)
+            func clamp(_ x: Double) -> Double { min(edge, max(-edge, x)) }
+            cars[i].offset = clamp(cars[i].offset + side * push)
+            cars[j].offset = clamp(cars[j].offset - side * push)
+            if !noseToTail {      // against the barrier only one of them can give way
+                let left = min(0.3, h.vanWidth - (cars[i].offset - cars[j].offset) * side)
+                if left > 0.001 { if abs(cars[i].offset) >= edge { cars[j].offset = clamp(cars[j].offset - side * left) } else if abs(cars[j].offset) >= edge { cars[i].offset = clamp(cars[i].offset + side * left) } }
+            }
+            if noseToTail {
                 let (back, front) = along < 0 ? (i, j) : (j, i)
                 // Water is never wasted: a van on a boost shoulders past instead of being held up.
                 guard cars[back].boost == 0 else { continue }
@@ -201,7 +215,7 @@ public struct Race: Sendable {
     }
 
     mutating func placeForTesting(_ i: Int = 0, distance: Double, offset: Double, speed: Double) {
-        cars[i].distance = distance; cars[i].offset = offset; cars[i].speed = speed; cars[i].drift = 0; cars[i].boost = 0
+        cars[i].distance = distance; cars[i].offset = offset; cars[i].speed = speed; cars[i].drift = 0; cars[i].boost = 0; cars[i].slide = 0
     }
 }
 

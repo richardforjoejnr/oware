@@ -95,7 +95,7 @@ import UIKit
 
     static var sky: UIImage {
         picture(16, 512) { c in
-            let colors = [UIColor(red: 0.25, green: 0.56, blue: 0.86, alpha: 1), UIColor(red: 0.66, green: 0.87, blue: 0.98, alpha: 1),
+            let colors = [UIColor(red: 0.42, green: 0.62, blue: 0.82, alpha: 1), UIColor(red: 0.74, green: 0.85, blue: 0.91, alpha: 1),
                           UIColor(red: 1, green: 0.97, blue: 0.88, alpha: 1), UIColor(red: 0.85, green: 0.70, blue: 0.50, alpha: 1)].map(\.cgColor)
             let g = CGGradient(colorsSpace: nil, colors: colors as CFArray, locations: [0, 0.38, 0.5, 0.56])!
             c.drawLinearGradient(g, start: .zero, end: .init(x: 0, y: 512), options: .drawsAfterEndLocation)

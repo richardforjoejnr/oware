@@ -34,16 +34,20 @@ struct Steering: Equatable {
     @ObservationIgnored private var owed = 0.0
     @ObservationIgnored private let laps: Int
     @ObservationIgnored private let autopilot: Bool
-    @ObservationIgnored private let speedUp: Double
+    @ObservationIgnored let speedUp: Double
     @ObservationIgnored private let defaults: UserDefaults
-    private static let bestKey = "best.circleToMakola.3laps"
+    private static let bestKey = "best.circleToMakola.eight.3laps"
 
     init(laps: Int = 3, autopilot: Bool = false, speedUp: Double = 1, defaults: UserDefaults = .standard) {
         self.laps = laps; self.autopilot = autopilot; self.speedUp = speedUp; self.defaults = defaults
         race = Race(laps: laps, seed: autopilot ? 1 : .random(in: 1...(.max)))
         previous = race.cars
-        let saved = defaults.double(forKey: Self.bestKey)
-        best = saved > 0 ? saved : nil
+        best = Self.savedBest(defaults)
+    }
+
+    static func savedBest(_ defaults: UserDefaults = .standard) -> Double? {
+        let saved = defaults.double(forKey: bestKey)
+        return saved > 0 ? saved : nil
     }
 
     var totalLaps: Int { laps }
@@ -72,10 +76,10 @@ struct Steering: Equatable {
     }
 
     /// A van between two engine steps, so it glides on any screen.
-    func shown(_ i: Int) -> (distance: Double, offset: Double, drift: Double, speed: Double) {
+    func shown(_ i: Int) -> (distance: Double, offset: Double, drift: Double, speed: Double, slide: Double) {
         let t = race.phase == .finished ? 1 : owed / Race.tick, a = previous[i], b = race.cars[i]
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
-        return (mix(a.distance, b.distance), mix(a.offset, b.offset), mix(a.drift, b.drift), mix(a.speed, b.speed))
+        return (mix(a.distance, b.distance), mix(a.offset, b.offset), mix(a.drift, b.drift), mix(a.speed, b.speed), mix(a.slide, b.slide))
     }
 
     private func handle(_ event: Race.Event) {

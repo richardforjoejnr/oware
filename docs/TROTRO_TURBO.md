@@ -176,3 +176,17 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
 - Every handling number is in `Handling`, every rival in `Driver.rivals` (`RaceEngine/Race.swift`).
 - **The gate: the owner plays it on a phone and wants another go.** Tuning repeats here until then.
 - Next, the rest of stage 3: the spanner pickup, if the race needs it.
+
+**2027-01-01, one track, done properly** (same branch; replaces the course and camera above)
+- The owner's direction: perfect one track, in the spirit of Super Cars 2. Under and over a flyover, tyre
+  smoke, sellers, single races, Oware's wood for the menus, as close to real Accra roads as we can get.
+  **No Unity for now:** the game stays in Swift and RealityKit.
+- The course is a 1,000 m figure of eight: under the flyover at Circle, round Makola, over the flyover, past
+  the fitters, through red earth and back up the festival straight. Best times start again.
+- Raised camera. The flyover turns to glass while you are under it.
+- The owner's van models, with wheels that roll and steer; tyre smoke, skid marks and a skid sound.
+- Wood Home screen (Race, How to play, Sound) and wood cards for pause and finish.
+- Vans side by side can no longer pass through each other.
+- What the road is based on, and what is still unconfirmed: `ios/apps/lelu-trotro/docs/CULTURE_SOURCES.md`.
+- **Speed on an iPhone 16e**, Release build, upright, 30 seconds of the street with four vans: 60 fps, slowest 1% of frames 57 fps, 271,000 triangles, no warming.
+  That run has no tyre smoke or race screen in it. Not measured: landscape, ten minutes, an older phone.

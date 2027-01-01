@@ -5,9 +5,9 @@ import RaceEngine
 /// Follows the Silent switch, and mixes with the player's own music.
 @MainActor final class RaceSound {
     static let key = "sound"
-    private let engine = AVAudioEngine(), motor = AVAudioPlayerNode(), pitch = AVAudioUnitVarispeed(), effects = AVAudioPlayerNode()
+    private let engine = AVAudioEngine(), motor = AVAudioPlayerNode(), pitch = AVAudioUnitVarispeed(), effects = AVAudioPlayerNode(), tyres = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-    private var hum: AVAudioPCMBuffer?, splash: AVAudioPCMBuffer?, knock: AVAudioPCMBuffer?, go: AVAudioPCMBuffer?
+    private var squeal: AVAudioPCMBuffer?, hum: AVAudioPCMBuffer?, splash: AVAudioPCMBuffer?, knock: AVAudioPCMBuffer?, go: AVAudioPCMBuffer?
     private var ready = false
     private var on: Bool { UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true }
 
@@ -30,6 +30,13 @@ import RaceEngine
         }
         knock = buffer(0.18) { t in (tone(95, t) * 0.8 + noise() * 0.25) * Float(exp(-t * 28)) }
         go = buffer(0.45) { t in (tone(660, t) + tone(990, t) * 0.4) * 0.35 * Float(exp(-t * 6)) }
+        // Rubber on tarmac: a wavering note under a hiss, fading into its own start so it loops.
+        var hiss: Float = 0
+        squeal = buffer(1) { t in
+            let n = noise(); hiss += (n - hiss) * 0.35
+            return (tone(870 + 0, t) * (0.5 + 0.3 * tone(13, t)) * 0.3 + (n - hiss) * 0.28) * 0.5
+        }
+        engine.attach(tyres); engine.connect(tyres, to: engine.mainMixerNode, format: format)
         for n in [motor, effects, pitch] { engine.attach(n) }
         engine.connect(motor, to: pitch, format: format); engine.connect(pitch, to: engine.mainMixerNode, format: format)
         engine.connect(effects, to: engine.mainMixerNode, format: format)
@@ -50,9 +57,17 @@ import RaceEngine
         if !engine.isRunning {
             guard (try? engine.start()) != nil, let hum else { return }
             motor.stop(); motor.scheduleBuffer(hum, at: nil, options: .loops); motor.play(); effects.play()
+            if let squeal { tyres.stop(); tyres.volume = 0; tyres.scheduleBuffer(squeal, at: nil, options: .loops); tyres.play() }
         }
         pitch.rate = Float(0.8 + speed / 34 * 1.1)
         motor.volume = Float(0.16 + speed / 34 * 0.12)
+    }
+
+    /// Called every frame, 0 to 1. Quiet: it should be felt more than heard.
+    func skid(_ amount: Double) {
+        guard engine.isRunning else { return }
+        let want = Float(max(0, amount - 0.3) * 0.28)
+        tyres.volume += (want - tyres.volume) * 0.2
     }
 
     func play(_ event: Race.Event) {

@@ -8,9 +8,12 @@ import UIKit
     let track: Track
     let city: City
     private let camera = PerspectiveCamera()
+    private let crossing: (under: Double, over: Double)?
+    private var glass = 0.0
 
     init(track: Track) {
         self.track = track
+        crossing = track.crossing
         city = City(track: track)
         root.addChild(city.root)
         light([40, 70, 35], 4200, shadow: true)
@@ -25,7 +28,7 @@ import UIKit
         let sun = DirectionalLight()
         sun.light.intensity = intensity
         sun.light.color = UIColor(red: 1, green: 0.94, blue: 0.85, alpha: 1)
-        if shadow { sun.shadow = .init(maximumDistance: 70, depthBias: 2) }
+        if shadow { sun.shadow = .init(maximumDistance: 90, depthBias: 2) }
         sun.look(at: .zero, from: from, relativeTo: nil)
         root.addChild(sun)
     }
@@ -34,27 +37,29 @@ import UIKit
     func place(_ van: Entity, at distance: Double, offset: Double, turn: Double = 0, lean: Double = 0) {
         let p = track.place(at: distance)
         let yaw = atan2(-p.forward.x, -p.forward.z) - turn
-        van.position = p.offset(offset).at(0.02)
-        van.orientation = simd_quatf(angle: Float(yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(lean), axis: [0, 0, 1])
+        van.position = p.at(offset, 0.02)
+        van.orientation = simd_quatf(angle: Float(yaw), axis: [0, 1, 0]) * simd_quatf(angle: Float(atan(p.slope)), axis: [1, 0, 0]) * simd_quatf(angle: Float(lean), axis: [0, 0, 1])
     }
 
-    /// Follows from behind, looking through the bend.
-    func follow(_ distance: Double, offset: Double, back: Double = 10.5) {
-        let behind = track.place(at: distance - back), ahead = track.place(at: distance + 14)
-        camera.look(at: ahead.offset(offset * 0.45).at(1.2), from: behind.offset(offset * 0.75).at(4.6), relativeTo: nil)
-    }
-
-    /// The racing camera: low and close so the road rushes under it. `rush`, 0 to 1, widens the view
-    /// and lets the van pull ahead.
-    func chase(_ distance: Double, offset: Double, rush: Double) {
-        camera.camera.fieldOfViewInDegrees = Float(66 + rush * 14)
-        let behind = track.place(at: distance - 8.2 - rush * 0.8), ahead = track.place(at: distance + 16)
-        camera.look(at: ahead.offset(offset * 0.5).at(1.0), from: behind.offset(offset * 0.8).at(3.3 - Float(rush) * 0.4), relativeTo: nil)
+    /// The racing camera: raised, as in the old top-down racers, so the road ahead, the flyover and the
+    /// roofs are all in view. It looks into the bend. `rush`, 0 to 1, widens the view and drops it lower.
+    func chase(_ distance: Double, offset: Double, rush: Double, upright: Bool) {
+        let back = (upright ? 11.0 : 11.5) + rush * 0.6, ahead = upright ? 11.5 : 13.0, up: Float = (upright ? 10.2 : 8.2) - Float(rush) * 1.0
+        camera.camera.fieldOfViewInDegrees = Float((upright ? 64 : 46) + rush * 9)
+        let here = track.place(at: distance), behind = track.place(at: distance - back), front = track.place(at: distance + ahead)
+        // Height follows the van's own piece of road, so climbing the ramp does not tip the view.
+        let ground = Float(here.height * 0.7 + front.height * 0.3)
+        camera.look(at: front.offset(offset * 0.55).at(ground + 0.6), from: behind.offset(offset * 0.8).at(ground + up), relativeTo: nil)
+        // Under the flyover the deck would hide everything, so it turns to glass.
+        if let c = crossing {
+            let s = track.wrap(distance), near = max(0, 1 - max(0, max(c.under - 15 - s, s - c.under - 25)) / 9)
+            if abs(near - glass) > 0.02 || (near == 0 && glass != 0) { glass = near; city.span.components.set(OpacityComponent(opacity: Float(1 - 0.82 * near))) }
+        }
     }
 
     /// A sachet of water to drive through, with an arrow painted on the road before it.
     func sachet(at distance: Double, offset: Double) -> Entity {
-        let e = Entity(), p = track.place(at: distance), here = p.offset(offset).at(0.35)
+        let e = Entity(), p = track.place(at: distance), here = p.at(offset, 0.35)
         let across = SIMD3<Float>(Float(p.right.x), 0, Float(p.right.z))
         e.position = here
         var bag = MeshBuilder()
@@ -64,8 +69,8 @@ import UIKit
         for k in 0..<3 {
             let tip = track.place(at: distance - 4 - Double(k) * 3), tail = track.place(at: distance - 5.6 - Double(k) * 3)
             for side in [-1.0, 1.0] {
-                let a = tail.offset(offset + side * 1.3).at(0.06), b = tip.offset(offset).at(0.06), back = track.place(at: distance - 6.5 - Double(k) * 3)
-                let c = tail.offset(offset).at(0.06), d = back.offset(offset + side * 1.3).at(0.06)
+                let a = tail.at(offset + side * 1.3, 0.06), b = tip.at(offset, 0.06), back = track.place(at: distance - 6.5 - Double(k) * 3)
+                let c = tail.at(offset, 0.06), d = back.at(offset + side * 1.3, 0.06)
                 if side > 0 { arrow.quad(d, a, b, c) } else { arrow.quad(d, c, b, a) }
             }
         }
@@ -83,7 +88,7 @@ import UIKit
 
     /// The pavement from the kerb, for judging the figures.
     func lookAtPavement(_ distance: Double) {
-        camera.look(at: track.place(at: distance + 1).offset(10.2).at(1.5), from: track.place(at: distance - 5.5).offset(4.6).at(2), relativeTo: nil)
+        camera.look(at: track.place(at: distance + 1).at(10.2, 1.5), from: track.place(at: distance - 5.5).at(4.6, 2), relativeTo: nil)
     }
 }
 

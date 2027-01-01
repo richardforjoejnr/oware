@@ -10,6 +10,6 @@ swift test --package-path ios/packages/RaceEngine     # the course, from the rep
 swift art/make_cutouts.swift                          # redraw the painted figures, from this folder
 ```
 
-Launch flags: `--autopilot`, `--laps=1` and `--fast=6` run a race for tests. These open the street
+Launch flags: `--race` skips the menu. `--autopilot`, `--laps=1` and `--fast=6` run a race for tests. These open the street
 without a race: `--at=560` holds still 560 m along the course, `--close=1` with it looks at the
 pavement, `--measure=60` prints the frame rate after a minute.

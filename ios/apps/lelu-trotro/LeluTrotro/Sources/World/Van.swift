@@ -4,9 +4,11 @@ import UIKit
 /// The four racers. The player is first.
 struct Livery {
     let body: UIColor, lower: UIColor, number: String
+    /// The saying on the back window, and a made-up plate in the real Greater Accra pattern.
+    let words: String, plate: String
     @MainActor static let all = [
-        Livery(body: Paint.yellow, lower: Paint.teal, number: "23"), Livery(body: Paint.cream, lower: Paint.red, number: "7"),
-        Livery(body: StreetPaint.rgb(0x73B3D4), lower: StreetPaint.rgb(0x1F3366), number: "41"), Livery(body: StreetPaint.rgb(0xE67333), lower: StreetPaint.rgb(0x333333), number: "58"),
+        Livery(body: Paint.yellow, lower: Paint.teal, number: "23", words: "NO HURRY", plate: "GR 2300-20"), Livery(body: Paint.cream, lower: Paint.red, number: "7", words: "STILL BLESSED", plate: "GT 7007-19"),
+        Livery(body: StreetPaint.rgb(0x73B3D4), lower: StreetPaint.rgb(0x1F3366), number: "41", words: "TRY AND SEE", plate: "GW 4141-21"), Livery(body: StreetPaint.rgb(0xE67333), lower: StreetPaint.rgb(0x333333), number: "58", words: "ONE DAY", plate: "GE 5858-18"),
     ]
 }
 

@@ -37,6 +37,7 @@ struct RideView: View {
 
     @ObservationIgnored private var stage: Stage?
     @ObservationIgnored private var vans: [Entity] = []
+    @ObservationIgnored private let rise = Flags.number("rise")
     @ObservationIgnored private var distance = 0.0
     @ObservationIgnored private let hold = Flags.number("at")
     @ObservationIgnored private let closeUp = Flags.number("close") != nil
@@ -52,7 +53,7 @@ struct RideView: View {
         self.stage = stage
         scenery = "\(stage.city.triangles / 1000)k triangles, \(stage.city.figures) figures"
         root.addChild(stage.root)
-        vans = Livery.all.map { makeVan($0) }
+        vans = Livery.all.map { Racer($0).root }
         for van in vans { root.addChild(van); van.isEnabled = !closeUp }
         place()
     }
@@ -77,7 +78,7 @@ struct RideView: View {
         guard let stage else { return }
         let s = hold ?? distance
         for (van, line) in zip(vans, [(0.0, 0.8), (11, -2.6), (19, 3.0), (30, -0.8)]) { stage.place(van, at: s + line.0, offset: line.1) }
-        if closeUp { stage.lookAtPavement(s) } else { stage.follow(s, offset: 0.8) }
+        if closeUp { stage.lookAtPavement(s) } else { stage.chase(s, offset: 0.8, rush: 0, upright: rise == nil) }
     }
 }
 
