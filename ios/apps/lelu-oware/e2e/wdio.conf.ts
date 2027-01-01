@@ -45,6 +45,10 @@ function resolveSimulatorUdid(name: string): string | undefined {
 }
 const DEVICE_UDID = ANDROID ? undefined : resolveSimulatorUdid(DEVICE_NAME);
 
+// Where CI has already built WebDriverAgent, Appium's helper app on the simulator. Without it Appium
+// builds the helper itself inside the first session request, which takes minutes on a hosted runner.
+const WDA_PATH = process.env.OWARE_WDA_PATH;
+
 const IOS_CAPABILITIES = {
   platformName: "iOS",
   "appium:automationName": "XCUITest",
@@ -57,6 +61,10 @@ const IOS_CAPABILITIES = {
   // The simulator is booted before the suite, but Appium checks again and gives up after 2 min
   // by default, which a busy hosted runner can exceed.
   "appium:simulatorStartupTimeout": 300_000,
+  // CI boots the simulator without a window. Unless told that is fine, Appium shuts it down and
+  // boots it again with one, which costs over two minutes of the first session request.
+  "appium:isHeadless": Boolean(process.env.CI),
+  ...(WDA_PATH ? { "appium:usePrebuiltWDA": true, "appium:derivedDataPath": WDA_PATH } : {}),
   "appium:showXcodeLog": Boolean(process.env.CI),
   "appium:autoAcceptAlerts": true,
   "appium:noReset": false,
@@ -122,9 +130,9 @@ export const config: WebdriverIO.Config = {
       {
         args: { relaxedSecurity: true },
         ...(process.env.CI ? { logPath: path.resolve(__dirname, "logs") } : {}),
-        // Android only (the iOS run is as it was): on a machine busy with an emulator Appium can
-        // take longer than the default half minute to start, and every spec then fails unstarted.
-        ...(ANDROID ? { appiumStartTimeout: 180_000 } : {}),
+        // On a machine busy with an emulator or a simulator Appium can take longer than the default
+        // half minute to start, and every spec then fails unstarted.
+        appiumStartTimeout: 180_000,
       },
     ],
   ],

@@ -184,11 +184,35 @@ jobs:
         working-directory: ios/apps/lelu-oware/e2e
         # npm ci is not used: sharp's optional platform binaries are not reconciled in the lock file by npm.
         # The XCUITest driver is a devDependency, so Appium discovers it from package.json.
+        # It has hung for 40 minutes on a runner, so each attempt is stopped after 6 (macOS has no `timeout`).
         run: |
-          npm install --no-audit --no-fund
-          npx appium driver list --installed
+          for attempt in 1 2; do
+            if perl -e 'alarm 360; exec @ARGV' npm install --no-audit --no-fund; then
+              npx appium driver list --installed
+              exit 0
+            fi
+            echo "npm install attempt $attempt failed or hung; retrying"
+          done
+          exit 1
+      - name: Build WebDriverAgent (Appium's helper app)
+        # Built here, not by Appium: inside the first session request the build has to finish within
+        # that request's time limit, and on a busy runner it does not.
+        working-directory: ios/apps/lelu-oware/e2e
+        timeout-minutes: 15
+        env:
+          OWARE_SIM_UDID: ${{ steps.boot.outputs.udid }}
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project node_modules/appium-xcuitest-driver/node_modules/appium-webdriveragent/WebDriverAgent.xcodeproj \
+            -scheme WebDriverAgentRunner -destination "id=$OWARE_SIM_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/wda" \
+            GCC_TREAT_WARNINGS_AS_ERRORS=0 COMPILER_INDEX_STORE_ENABLE=NO | xcbeautify --quiet
+          echo "OWARE_WDA_PATH=$RUNNER_TEMP/wda" >> "$GITHUB_ENV"
       - name: Run TypeScript e2e suite
         working-directory: ios/apps/lelu-oware/e2e
+        # Shorter than the job's limit, so a stuck run still shows its log and uploads its report.
+        timeout-minutes: 20
         env:
           OWARE_SIM_NAME: ${{ steps.sim.outputs.name }}
           OWARE_SIM_UDID: ${{ steps.boot.outputs.udid }}
