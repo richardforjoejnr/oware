@@ -88,6 +88,8 @@ Names: bundle `com.richardforjoe.lelutrotro`, store name and icon label
 
 ## 4. Stages
 
+*From 2027-01-01 the order of work for the track is §10. Stages 4 to 7 below still list what a release needs.*
+
 Each stage is one or two pull requests, tests first, with a playable build at the end.
 
 | # | Stage | Done when |
@@ -190,3 +192,101 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
 - What the road is based on, and what is still unconfirmed: `ios/apps/lelu-trotro/docs/CULTURE_SOURCES.md`.
 - **Speed on an iPhone 16e**, Release build, upright, 30 seconds of the street with four vans: 60 fps, slowest 1% of frames 57 fps, 271,000 triangles, no warming.
   That run has no tyre smoke or race screen in it. Not measured: landscape, ten minutes, an older phone.
+
+**2027-01-01, the "solid" batch** (same branch)
+- The finish is an event: horns, the vans roll on over the line, then the card. Medals (gold under 1:14, silver
+  1:19, bronze 1:26), who beat you and by how much, and the next time to aim for.
+- "Last lap!" with the horn. Beeps for 3, 2, 1. A 3, 2, 1 after a pause too.
+- Bumps knock at most twice a second, as hard as the hit. Barriers throw sparks, grind and shake the view.
+  Each sound has its own player, so a knock no longer cuts off the water.
+- Rivals with habits: 7 hugs the inside, 41 goes for the water, 58 gets in the way. Without water none goes
+  more than 3% faster than the player.
+- Smaller, fainter arrows; speed in the corner; signs well above the camera.
+- Red and white kerbs at Circle, yellow taxi corners.
+- Simulated, 80 races a driver: one who takes 60% of the water wins 40, 30% wins 6, all of it wins 80. Simulated
+  drivers are not people: medals and rivals need real thumbs.
+- iPhone 16e, the street without the race: 60 fps, slowest 1% of frames 56 fps.
+
+## 10. The plan for this track
+
+**The bar, in the owner's words:** fun and "forever loved like Mario Kart", but for Accra: our culture, life
+style and roads. One track until it is loved. Five research reports were made on 2027-01-01; what follows is
+what they mean for this game. "Judgement" marks what no source proves.
+
+### What makes these games last
+- **Easy at once, with more to find.** Nintendo's stated aim for Mario Kart 7
+  ([Iwata Asks](https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Mario-Kart-7/Vol-2-In-house-Staff/2-Instantly-Enjoyable-But-Deep/2-Instantly-Enjoyable-But-Deep-231022.html)).
+  Two thumbs stay; the depth is in the line and in what you go for.
+- **Never nothing to do.** Coins were added to Mario Kart 7 to fill empty stretches (same page).
+- **Close races, with the help hidden and fading at the end**
+  ([Game Developer, on Pure](https://gamedeveloper.com/design/the-pure-advantage-advanced-racing-game-ai)).
+- **Sound tells the story of the race**
+  ([Iwata Asks](https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Mario-Kart-7/Vol-2-In-house-Staff/4-The-Go-go-Track/4-The-Go-go-Track-231113.html)).
+- **The place changes the driving.** Micro Machines made rulers into bridges
+  ([Time Extension](https://www.timeextension.com/features/the-making-of-micro-machines-the-best-racer-on-the-nes)).
+  A review of the Nigerian game Lagos Run warned of "an endless runner in a danfo costume"
+  ([TechNext](https://technext24.com/reviews/lagos-run-danfo-game-review-nigeria/)). Accra must be in the race, not only beside it.
+
+### Order of work
+
+| # | Step | What the player gets | Done when |
+|---|---|---|---|
+| A | Solid (done, above) | Every hit, boost and finish is felt | The owner says it feels solid |
+| B | **A reason to race again** | Your best run drives beside you as a faint van. Win, and "Faster rivals" opens | A player who wins easily still presses Race again |
+| C | **Accra in the race** | Six waters a lap, and two new things to go for: kelewele (short and fierce) and sobolo (long and smooth). A tro-tro pulls in to load, with brake lights and the mate's arm as warning. A handcart at Makola. Potholes in the red earth, always in the same places. Leaves on the road before a broken-down lorry | No more than 3 seconds without a choice; each thing seen in time by a new player |
+| D | **The mate** | Leans out on the right, circles a finger at the start for Circle, points into the next bend, calls the last lap, dances when you win | A Ghanaian player smiles without being told why |
+| E | **The track changes each lap** | Lap 2 a market lane opens as a shorter, tighter way. Lap 3 the festival crowd fills the straight | The last lap feels different from the first |
+| F | **The place** | Nkrumah Circle's monument and fountain, phone stalls, open drains marked with a tyre and stick, mechanics at work, dust behind vans on red earth, people who wave, warmer light | Someone from Accra names each stretch from a still |
+| G | **Sound by people** | The mate's voice, market and crowd recordings, one commissioned highlife tune that lifts on the last lap | Nothing in it is made by a computer except the van's own noises |
+| H | **More from one track** | Evening, rain as a look, the other way round, a race of the day, pass the phone | |
+| I | Release | §4, stages 4 to 7 | |
+
+Nearby play comes after that; it is the most work. A second track comes last.
+
+Rules for everything above:
+- It is seen on the road before it happens, and it works every time. No hidden boosts, no new button.
+- Nobody is ever hurt. People stay on the pavement and cannot be hit; animals always get away. Ghana counted
+  2,949 road deaths in 2025 ([Graphic](https://www.graphic.com.gh/news/general-news/road-crashes-killed-2-949-in-ghana-in-2025-the-highest-in-35-years-road-safety-authority.html)).
+- Sellers are adults. No jokes about religion, ethnic groups, the Kantamanto fire or stadium disasters. No
+  party colours. No fantasy coffins in a crash game.
+
+### True to the road: found, and still open
+- Kerbs round the interchange were repainted
+  ([MyJoyOnline](https://www.myjoyonline.com/ama-kerb-and-median-repainting-gathers-momentum-across-accra/)); red and
+  white comes from one outlet. **Owner to confirm.**
+- Taxi wings "a shade of yellow"
+  ([Graphic](https://www.graphic.com.gh/features/opinion/uber-branding-saga-why-ghana-mot-and-gprtu-got-it-wrong.html)). The
+  rules changed in 2026; not checked. **Owner to confirm.**
+- Hand signals: a circling finger for Circle; the mate leans out on the right
+  ([Columbia](https://news.climate.columbia.edu/2010/09/29/report-from-the-field-the-tro-tro-an-essential-mode-of-transport-in-accra-ghana/)).
+- Statue at Circle, and a fountain that was dry in September 2026
+  ([MyJoyOnline](https://www.myjoyonline.com/is-nkrumahs-glory-fading-nkrumahs-iconic-fountain-at-circle-runs-dry/)).
+- Uncovered drains marked with tyres, sticks and stones
+  ([Graphic](https://www.graphic.com.gh/features/features/where-are-the-drain-covers-on-our-roads.html)).
+- No source found: the colour of direction signs, the mate's exact calls, bunting or arches at a festival.
+
+### Needs somebody's permission first
+- **Folklore.** Ghana's National Folklore Board says commercial use of folklore needs its permission
+  ([GNA](https://gna.org.gh/2023/07/seek-permission-before-using-folklore-expressions-for-commercial-purposes-folklore-board/)),
+  and a headline names Adinkra. It is unclear how this reaches an app sold from abroad. Until answered: no
+  Adinkra, kpanlogo or other traditional rhythm in this game. **It may matter for Lelu Oware, which uses Adinkra.**
+- **Por por**, the horn music of Accra's drivers
+  ([Smithsonian notes](https://folkways-media.si.edu/docs/folkways/artwork/SFW40541.pdf)): mostly played at drivers'
+  funerals. Ask the La group before using it. The horns in the game now are ordinary horns.
+- Ga and Twi speakers check every word that is spoken or written.
+
+### Could it move to Unity later?
+**Yes, it is possible; it is not worth it now.** Checked 2027-01-01, nothing installed.
+- Unity 6.7 LTS builds for iOS 16 and later
+  ([requirements](https://docs.unity.com/en-us/engine/6000.7/manual/get-started/install-and-upgrade/getting-started-installing-unity/system-requirements)).
+  Not confirmed: that it works with our Xcode.
+- Unity Personal is free below $200,000 in twelve months; Pro is $210 a month
+  ([pricing](https://unity.com/products/pricing-updates)).
+- The rules (about 400 lines), the numbers, models and figures would carry over. The city drawing, menus, race
+  screen and app tests would be written again.
+- It pays off if Android or consoles become a real goal, or if RealityKit cannot do something we need. Compare
+  Godot then too.
+- Use a personal Mac, and check the employer's rules on software and ownership first. Cloud builds do not
+  replace the editor.
+- Keep the door open cheaply: the engine stays free of Apple code; shared test vectors for TroTro and the
+  course in a data file, which an Android version needs anyway; originals kept of every model.

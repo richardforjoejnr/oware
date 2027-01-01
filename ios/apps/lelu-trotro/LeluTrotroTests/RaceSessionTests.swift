@@ -63,6 +63,52 @@ import XCTest
         XCTAssertGreaterThan(s.shown(0).drift, 8, "the nose turns at once, so the press is seen to work")
     }
 
+    func testTheFinishIsSeenBeforeTheCard() {
+        let s = RaceSession(laps: 1, autopilot: true, defaults: defaults)
+        finish(s)
+        XCTAssertFalse(s.showResult)
+        XCTAssertFalse(s.boosting, "the water sign does not stay up behind the card")
+        let time = s.time, at = s.shown(0).distance
+        for _ in 0..<60 { s.advance(1.0 / 60) }
+        XCTAssertFalse(s.showResult)
+        XCTAssertGreaterThan(s.shown(0).distance, at + 10, "the van rolls on over the line")
+        for _ in 0..<120 { s.advance(1.0 / 60) }
+        XCTAssertTrue(s.showResult)
+        XCTAssertEqual(s.time, time)
+        s.restart()
+        XCTAssertFalse(s.showResult)
+    }
+
+    func testCarryingOnCountsDownBeforeTheVanMoves() {
+        let s = RaceSession(defaults: defaults)
+        for _ in 0..<300 { s.advance(1.0 / 60) }
+        s.interrupt(); s.resume()
+        let at = s.race.player.distance
+        XCTAssertEqual(s.resuming, 3)
+        for _ in 0..<60 { s.advance(1.0 / 60) }
+        XCTAssertEqual(s.race.player.distance, at)
+        for _ in 0..<60 { s.advance(1.0 / 60) }
+        XCTAssertEqual(s.resuming, 0)
+        XCTAssertGreaterThan(s.race.player.distance, at)
+    }
+
+    func testTheLastLapIsCalledOnceAndForAMoment() {
+        let s = RaceSession(laps: 2, autopilot: true, defaults: defaults)
+        var calls = 0, was = false, shown = 0
+        for _ in 0..<40_000 where s.phase != .finished { s.advance(1.0 / 60); if s.lastLapCall { shown += 1; if !was { calls += 1 } }; was = s.lastLapCall }
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(Double(shown) / 60, 2.2, accuracy: 0.2)
+    }
+
+    func testMedals() {
+        XCTAssertEqual(RaceSession.Medal.earned(70), .gold)
+        XCTAssertEqual(RaceSession.Medal.earned(80), .bronze)
+        XCTAssertNil(RaceSession.Medal.earned(95))
+        XCTAssertEqual(RaceSession.Medal.next(after: nil), .bronze)
+        XCTAssertEqual(RaceSession.Medal.next(after: 80), .silver)
+        XCTAssertNil(RaceSession.Medal.next(after: 70))
+    }
+
     func testClock() {
         XCTAssertEqual(RaceSession.clock(95.078), "1:35.07")
         XCTAssertEqual(RaceSession.clock(5.25, places: 1), "0:05.2")

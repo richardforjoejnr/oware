@@ -90,7 +90,8 @@ import UIKit
                     if side > 0 { m.quad(a.at(drift(s), 0.03), a.at(half, 0.03), b.at(half, 0.03), b.at(drift(s + step), 0.03)) }
                     else { m.quad(a.at(-half, 0.03), a.at(drift(s), 0.03), b.at(drift(s + step), 0.03), b.at(-half, 0.03)) }
                 }
-                flat("kerb", 0xA39A8C) { m in
+                let painted = Self.stretch(at: s) == .circle      // freshly painted round the interchange
+                flat(painted ? (i % 2 == 0 ? "kerb-red" : "lines") : "kerb", painted ? (i % 2 == 0 ? 0xB3382C : 0xF3EAD6) : 0xA39A8C) { m in
                     both(&m, half, half + 0.3, 0.15)
                     let p = a.at(side * half, 0), q = b.at(side * half, 0), up = SIMD3<Float>(0, 0.15, 0)
                     if side > 0 { m.quad(q, p, p + up, q + up) } else { m.quad(p, q, q + up, p + up) }
@@ -438,7 +439,7 @@ import UIKit
         paint("taxi", Paint.painted(StreetPaint.taxiSide())) { m in
             m.quad(at.p(-l, 0.4, w), at.p(l, 0.4, w), at.p(l, 1, w), at.p(-l, 1, w)); m.quad(at.p(l, 0.4, -w), at.p(-l, 0.4, -w), at.p(-l, 1, -w), at.p(l, 1, -w))
         }
-        flat("taxi-orange", 0xF08A1D) { m in
+        flat("trotro-stripe", 0xF0AE1C) { m in
             m.quad(at.p(l, 0.4, w), at.p(l, 0.4, -w), at.p(l, 1, -w), at.p(l, 1, w)); m.quad(at.p(-l, 0.4, -w), at.p(-l, 0.4, w), at.p(-l, 1, w), at.p(-l, 1, -w))
             m.quad(at.p(-l, 1, w), at.p(l, 1, w), at.p(l, 1, -w), at.p(-l, 1, -w))
             m.box(foot: at.p(0, 1.62, 0), size: [0.7, 0.22, 0.3], yaw: at.yaw)
@@ -481,33 +482,33 @@ import UIKit
         for s in [900.0, 922, 944] { bunting(at: s) }      // well before the arch, so its words stay clear
         // Finish arch in festival white.
         let a = track.place(at: track.length - 1)
-        flat("lines", 0xF3EAD6) { m in for o in [-8.0, 8] { m.box(foot: a.at(o, 0), size: [0.5, 13, 0.5]) } }
+        flat("lines", 0xF3EAD6) { m in for o in [-8.0, 8] { m.box(foot: a.at(o, 0), size: [0.5, 13.6, 0.5]) } }
         paint("arch", Paint.painted(Paint.banner("ACCRA CITY CUP"))) { m in
-            m.quad(a.at(-8, 11), a.at(8, 11), a.at(8, 13), a.at(-8, 13)); m.quad(a.at(8, 11), a.at(-8, 11), a.at(-8, 13), a.at(8, 13))   // above the camera
+            m.quad(a.at(-8, 11.6), a.at(8, 11.6), a.at(8, 13.6), a.at(-8, 13.6)); m.quad(a.at(8, 11.6), a.at(-8, 11.6), a.at(-8, 13.6), a.at(8, 13.6))   // above the camera
         }
     }
 
     /// The big green gantry signs over the road.
     private func roadSign(at s: Double, _ text: String) {
         let p = track.place(at: s)
-        concrete { m in for o in [-8.4, 8.4] { m.box(foot: p.at(o, 0), size: [0.3, 12.6, 0.3]) }; for y: Float in [11.5, 12.3] { m.quad(p.at(-8.4, y), p.at(8.4, y), p.at(8.4, y + 0.16), p.at(-8.4, y + 0.16)) } }   // above the camera
+        concrete { m in for o in [-8.4, 8.4] { m.box(foot: p.at(o, 0), size: [0.3, 14, 0.3]) }; for y: Float in [12.6, 13.4] { m.quad(p.at(-8.4, y), p.at(8.4, y), p.at(8.4, y + 0.16), p.at(-8.4, y + 0.16)) } }   // above the camera
         paint("sign-\(text)", Paint.painted(Paint.picture(768, 256) { c in
             Paint.fill(c, StreetPaint.rgb(0xFFF0CF), 0, 0, 768, 256); Paint.fill(c, StreetPaint.rgb(0x0F5A3C), 10, 10, 748, 236)
             Paint.write(text + "  ↑", size: 120, color: StreetPaint.rgb(0xFFF0CF), centre: .init(x: 384, y: 128))
         })) { m in
             let f = track.place(at: s - 0.5)   // hung in front of the gantry
-            m.quad(f.at(0.4, 10.9), f.at(6.6, 10.9), f.at(6.6, 12.95), f.at(0.4, 12.95))
+            m.quad(f.at(0.4, 11.8), f.at(6.6, 11.8), f.at(6.6, 13.85), f.at(0.4, 13.85))
         }
     }
 
     private func bunting(at s: Double) {
         let p = track.place(at: s), n = 22
         for i in 0..<n {
-            func at(_ k: Int) -> SIMD3<Float> { let t = Double(k) / Double(n); return p.at(-8.6 + 17.2 * t, Float(13 - 1.4 * 4 * t * (1 - t))) }
+            func at(_ k: Int) -> SIMD3<Float> { let t = Double(k) / Double(n); return p.at(-8.6 + 17.2 * t, Float(14 - 1.4 * 4 * t * (1 - t))) }
             let a = at(i), b = at(i + 1), tip = (a + b) / 2 - [0, 0.75, 0], hex = [0xC1272D, 0xF2B21C, 0x1E7A4C][i % 3]
             flat("flag-\(hex)", hex) { m in m.quad(tip, tip, b, a); m.quad(tip, tip, a, b) }
         }
-        timber { m in for o in [-8.6, 8.6] { m.box(foot: p.at(o, 0), size: [0.14, 13, 0.14]) } }
+        timber { m in for o in [-8.6, 8.6] { m.box(foot: p.at(o, 0), size: [0.14, 14, 0.14]) } }
     }
 
     // MARK: People

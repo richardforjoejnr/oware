@@ -20,9 +20,17 @@ struct Steering: Equatable {
     private(set) var boosting = false
     private(set) var best: Double?
     private(set) var isNewBest = false
+    private(set) var isFirstFinish = false
+    /// The card waits a moment after the line, so the finish is seen.
+    private(set) var showResult = false
+    /// "Last lap!" is up.
+    private(set) var lastLapCall = false
+    /// 3, 2, 1 after a pause, so nobody is thrown back in at full speed. 0: driving.
+    private(set) var resuming = 0
     /// Go up by one each time, to set off a tap in the hand.
     private(set) var boosts = 0
     private(set) var knocks = 0
+    private(set) var knockStrength = 0.5
     var paused = false
     var steering = Steering()
 
@@ -32,6 +40,10 @@ struct Steering: Equatable {
     @ObservationIgnored private(set) var taken: Int?
     @ObservationIgnored var onEvent: ((Race.Event) -> Void)?
     @ObservationIgnored private var owed = 0.0
+    @ObservationIgnored private var sinceFinish = 0.0
+    @ObservationIgnored private var hold = 0.0
+    @ObservationIgnored private var callUntil = 0.0
+    static let rollOut = 2.4, hush = 0.6
     @ObservationIgnored private let laps: Int
     @ObservationIgnored private let autopilot: Bool
     @ObservationIgnored let speedUp: Double
@@ -54,7 +66,7 @@ struct Steering: Equatable {
 
     func restart() {
         race = Race(laps: laps, seed: autopilot ? 1 : .random(in: 1...(.max)))
-        previous = race.cars; owed = 0; taken = nil; paused = false; isNewBest = false; steering = Steering()
+        previous = race.cars; owed = 0; callUntil = 0; taken = nil; paused = false; isNewBest = false; isFirstFinish = false; showResult = false; lastLapCall = false; resuming = 0; hold = 0; sinceFinish = 0; steering = Steering()
         publish()
     }
 
@@ -64,8 +76,21 @@ struct Steering: Equatable {
         if phase != .finished { paused = true }
     }
 
+    /// Carries on from a pause, after 3, 2, 1.
+    func resume() {
+        paused = false
+        if phase == .racing { hold = 3 * Self.hush; resuming = 3 }
+    }
+
     func advance(_ seconds: Double) {
-        guard !paused, phase != .finished, seconds.isFinite, seconds > 0 else { return }
+        guard !paused, seconds.isFinite, seconds > 0 else { return }
+        if hold > 0 {
+            hold -= min(seconds, 0.1)
+            let left = max(0, Int((hold / Self.hush).rounded(.up)))
+            if left != resuming { resuming = left }
+            return
+        }
+        if race.phase == .finished { coast(min(seconds, 0.1)); return }
         owed += min(seconds, 0.1) * speedUp      // after a hitch the race waits, it does not leap ahead
         while owed >= Race.tick, race.phase != .finished {
             owed -= Race.tick
@@ -75,9 +100,23 @@ struct Steering: Equatable {
         publish()
     }
 
+    private func coast(_ seconds: Double) {
+        guard sinceFinish < 8 else { return }      // then the picture rests behind the card
+        sinceFinish += seconds * speedUp
+        owed += seconds
+        while owed >= Race.tick { owed -= Race.tick; previous = race.cars; race.rollOut() }
+        if !showResult, sinceFinish >= Self.rollOut { showResult = true }
+    }
+
+    /// The van one place ahead at the flag, and by how much. Nil for the winner.
+    var beatenBy: (car: Int, gap: Double)? {
+        guard let mine = race.player.finish else { return nil }
+        return race.cars.indices.dropFirst().compactMap { i in race.cars[i].finish.flatMap { $0 < mine ? (i, mine - $0) : nil } }.min { $0.1 < $1.1 }
+    }
+
     /// A van between two engine steps, so it glides on any screen.
     func shown(_ i: Int) -> (distance: Double, offset: Double, drift: Double, speed: Double, slide: Double) {
-        let t = race.phase == .finished ? 1 : owed / Race.tick, a = previous[i], b = race.cars[i]
+        let t = owed / Race.tick, a = previous[i], b = race.cars[i]
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * t }
         return (mix(a.distance, b.distance), mix(a.offset, b.offset), mix(a.drift, b.drift), mix(a.speed, b.speed), mix(a.slide, b.slide))
     }
@@ -86,15 +125,17 @@ struct Steering: Equatable {
         onEvent?(event)
         switch event {
         case .water(let n): boosts += 1; taken = n
-        case .scrape, .bump: knocks += 1
+        case .scrape: knockStrength = 0.5; knocks += 1
+        case .bump(let hard): knockStrength = 0.35 + hard * 0.65; knocks += 1
         case .finish:
             guard let t = race.player.finish else { return }
             if best.map({ t < $0 }) ?? true {
-                isNewBest = best != nil
+                isNewBest = best != nil; isFirstFinish = best == nil
                 best = t
                 if !autopilot { defaults.set(t, forKey: Self.bestKey) }
             }
-        case .go, .lap: break
+        case .lap(let n): if n == laps { callUntil = race.time + 2.2 }
+        case .go: break
         }
     }
 
@@ -103,8 +144,17 @@ struct Steering: Equatable {
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<RaceSession, T>, _ value: T) { if self[keyPath: path] != value { self[keyPath: path] = value } }
         set(\.phase, race.phase); set(\.countdown, race.countdown); set(\.lap, race.lap)
         set(\.time, race.phase == .finished ? race.time : (race.time * 10).rounded(.down) / 10)
-        set(\.position, race.position)
-        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.player.boost > 0)
+        set(\.position, race.position); set(\.lastLapCall, race.phase == .racing && race.time < callUntil && race.lap == laps && laps > 1)
+        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.phase == .racing && race.player.boost > 0)
+    }
+
+    /// What a time is worth. Gold is a clean drive that finds nearly all the water.
+    enum Medal: String, CaseIterable {
+        case gold, silver, bronze
+        var under: Double { switch self { case .gold: 74; case .silver: 79; case .bronze: 86 } }
+        static func earned(_ time: Double) -> Medal? { allCases.first { time < $0.under } }
+        /// The one to go for next, given the best so far.
+        static func next(after best: Double?) -> Medal? { allCases.last { (best ?? .infinity) >= $0.under } }
     }
 
     static func clock(_ t: Double, places: Int = 2) -> String {

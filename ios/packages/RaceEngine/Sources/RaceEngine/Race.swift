@@ -48,11 +48,13 @@ public struct Car: Equatable, Sendable {
 /// inputs always give the same race.
 public struct Race: Sendable {
     public enum Phase: Equatable, Sendable { case countdown, racing, finished }
-    /// What happened to the player.
-    public enum Event: Equatable, Sendable { case go, lap(Int), water(Int), scrape, bump, finish }
+    /// What happened to the player. A bump says how hard, 0 to 1.
+    public enum Event: Equatable, Sendable { case go, lap(Int), water(Int), scrape, bump(Double), finish }
 
     public static let tick = 1.0 / 60
     public static let countdownSeconds = 3
+    /// Vans leaning on each other knock once, not thirty times a race.
+    static let bumpPause = 30
 
     public let track: Track
     public let handling: Handling
@@ -62,7 +64,7 @@ public struct Race: Sendable {
     public private(set) var cars: [Car]
     public private(set) var ticks = 0
     private let rivals: [Driver]
-    private var touching = false
+    private var touching = false, lastBump = -1000
 
     public var player: Car { cars[0] }
 
@@ -122,16 +124,28 @@ public struct Race: Sendable {
             // Rivals ease off when well ahead of the player and push on when behind, so there is nearly
             // always somebody to race. They still drive every metre: nobody jumps forward.
             let gap = i == 0 ? 0 : cars[i].distance - player.distance
-            let pace = i == 0 ? 1 : rivals[i - 1].pace - min(0.18, max(-0.18, gap / 260))
+            // Without water a rival never goes much faster than the player can: what wins is on the road.
+            let pace = i == 0 ? 1 : min(Driver.topPace, rivals[i - 1].pace - min(0.18, max(-0.18, gap / 260)))
             let happened = move(i, steer: wheels[i], pace: pace)
             if i == 0 { events += happened }
         }
         let bumped = separate()
-        if bumped && !touching { events.append(.bump) }
-        touching = bumped
+        if let bumped, !touching, ticks - lastBump >= Self.bumpPause { events.append(.bump(bumped)); lastBump = ticks }
+        touching = bumped != nil
         if player.finish != nil { phase = .finished; events.append(.finish) }
         else if lap > lapBefore { events.append(.lap(lap)) }
         return events
+    }
+
+    /// After the flag: everyone rolls on over the line, for the finish to be seen. The player's van drives
+    /// itself and eases off. Places and the player's time are settled and do not change.
+    public mutating func rollOut() {
+        guard phase == .finished else { return }
+        ticks += 1
+        let wheels = [Driver.good.steer(car: 0, in: self)] + rivals.indices.map { rivals[$0].steer(car: $0 + 1, in: self) }
+        for i in cars.indices { _ = move(i, steer: wheels[i], pace: cars[i].finish == nil ? rivals[max(0, i - 1)].pace : 0.55) }
+        cars[0].boost = 0
+        _ = separate()
     }
 
     private mutating func move(_ i: Int, steer: Double, pace: Double) -> [Event] {
@@ -187,15 +201,15 @@ public struct Race: Sendable {
     }
 
     /// Vans side by side are solid. Nose to tail they ease apart sideways, and the one behind cannot drive through the one in front.
-    /// True if the player touched somebody.
-    private mutating func separate() -> Bool {
+    /// How hard the player touched somebody, if they did.
+    private mutating func separate() -> Double? {
         let h = handling, edge = track.width / 2 - h.halfWidth
-        var bumped = false
+        var bumped: Double?
         for i in cars.indices { for j in cars.indices where j > i {
             let along = cars[i].distance - cars[j].distance, across = cars[i].offset - cars[j].offset
             guard abs(along) < h.vanLength, abs(across) < h.vanWidth else { continue }
-            bumped = bumped || i == 0
             let side = across >= 0 ? 1.0 : -1, overlap = h.vanWidth - abs(across), noseToTail = abs(along) > h.vanLength * 0.55
+            if i == 0 { bumped = max(bumped ?? 0, min(1, abs(noseToTail ? cars[i].speed - cars[j].speed : cars[i].drift - cars[j].drift) / 13)) }
             let push = noseToTail ? overlap * 0.12 : min(0.3, overlap / 2)
             func clamp(_ x: Double) -> Double { min(edge, max(-edge, x)) }
             cars[i].offset = clamp(cars[i].offset + side * push)
@@ -229,12 +243,17 @@ public struct Driver: Sendable {
     public var thirst: Double
     /// How much of the water it bothers with, 0 to 1, and which: the mood changes every race.
     public var appetite = 1.0
+    /// Moves across to sit in front of the player, now and then. Never on a boost, so it can be passed.
+    public var blocks = false
     var mood: UInt64 = 0
 
+    /// The most a rival reaches without water, of the cruising speed.
+    static let topPace = 1.03
+
     static let rivals = [
-        Driver(pace: 0.985, inside: 3.6, straight: 1.5, thirst: 40, appetite: 0.45),      // the clean inside line
-        Driver(pace: 0.960, inside: 1.5, straight: -2.5, thirst: 40, appetite: 0.7),  // always after water
-        Driver(pace: 0.970, inside: 2.5, straight: -0.5, thirst: 40, appetite: 0.58),   // a bit of both
+        Driver(pace: 1.000, inside: 4.4, straight: 1.5, thirst: 40, appetite: 0.45),                  // 7 hugs the inside
+        Driver(pace: 0.945, inside: 1.0, straight: -2.5, thirst: 60, appetite: 0.74),                 // 41 goes for the water
+        Driver(pace: 0.990, inside: 2.8, straight: -0.5, thirst: 35, appetite: 0.60, blocks: true),   // 58 gets in the way
     ]
     /// Someone who has played a few times.
     public static let good = Driver(pace: 1, inside: 3.5, straight: 0, thirst: 55)
@@ -250,6 +269,8 @@ public struct Driver: Sendable {
             if choice.unit() < appetite { target = race.water[n].offset }
             else if abs(target - race.water[n].offset) < 2.6 { target = race.water[n].offset + (race.water[n].offset > 0 ? -2.8 : 2.8) }
         }
+        let behind = car.distance - race.player.distance
+        if blocks, i > 0, behind > 6, behind < 22, race.player.boost == 0, UInt64(car.distance / 120) % 2 == mood % 2 { target = min(4.5, max(-4.5, race.player.offset)) }
         // Go round a slower van in front, on the side with more room.
         for (j, other) in race.cars.enumerated() where j != i {
             let gap = other.distance - car.distance

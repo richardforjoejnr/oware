@@ -30,8 +30,9 @@ struct RaceView: View {
             if session.phase != .finished && !session.paused { SteeringPads(steering: $session.steering) }
             RaceHUD(session: session, goHome: goHome)
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: session.boosts)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: session.knocks)
+        .sensoryFeedback(.impact(weight: .heavy), trigger: session.boosts)
+        .sensoryFeedback(trigger: session.knocks) { _, _ in .impact(weight: .medium, intensity: session.knockStrength) }
+        .sensoryFeedback(.success, trigger: session.phase) { _, now in now == .finished }
         .onChange(of: scenePhase) { _, now in if now != .active { session.interrupt() } }
         .onDisappear { scene.updates?.cancel(); scene.sound.stop() }
         .defersSystemGestures(on: .all)      // or iOS holds back touches near the edges, in case they are swipes
@@ -44,7 +45,8 @@ struct RaceView: View {
     var upright = true
     private var stage: Stage?
     private var racers: [Racer] = [], water: [Entity] = [], tyres: Tyres?
-    private var rush = 0.0, clock = 0.0, lastTick = 0
+    private var rush = 0.0, clock = 0.0, lastTick = 0, jolt = 0.0, counted = 0
+    private var ahead: [Bool] = []
 
     func build(_ session: RaceSession) {
         guard stage == nil else { return }
@@ -57,7 +59,14 @@ struct RaceView: View {
         let tyres = Tyres(vans: racers.map(\.root))
         self.tyres = tyres
         root.addChild(tyres.root)
-        session.onEvent = { [sound] in sound.play($0) }
+        session.onEvent = { [weak self, weak session] event in
+            self?.sound.play(event, lastLap: session?.totalLaps ?? 3)
+            switch event {
+            case .bump(let hard): self?.jolt = max(self?.jolt ?? 0, 0.4 + hard * 0.6)
+            case .scrape: self?.jolt = max(self?.jolt ?? 0, 0.5)
+            default: break
+            }
+        }
         frame(0, session, calm: true)
     }
 
@@ -66,13 +75,14 @@ struct RaceView: View {
         guard let stage else { return }
         if session.race.ticks < lastTick { tyres?.clean() }
         lastTick = session.race.ticks
-        let going = session.phase == .racing && !session.paused, player = session.shown(0)
+        let going = session.phase != .countdown && !session.paused && session.resuming == 0 && !session.showResult, player = session.shown(0)
         for (i, racer) in racers.enumerated() {
             let car = session.shown(i)
             // The nose follows the wheel, even while waiting to start, and swings into the bend in a slide.
             stage.place(racer.root, at: car.distance, offset: car.offset, turn: car.drift * 0.014 + car.slide * 0.1, lean: calm ? 0 : car.drift * 0.006 + car.slide * 0.05)
             racer.turnWheels(metres: going ? car.speed * min(seconds, 0.1) * session.speedUp : 0, steer: car.drift / 13)
             tyres?.update(i, van: racer.root, slide: car.slide, moving: going)
+            tyres?.scrape(i, side: going && session.race.cars[i].scrape > 0 ? (car.offset > 0 ? 1 : -1) : 0)
             // A rival between the camera and the player would hide the road, so it fades while it is there.
             let back = player.distance - car.distance
             if i > 0 { racer.root.components.set(OpacityComponent(opacity: Float(min(1, max(0.2, max((5 - back) / 2, (back - 13) / 2)))))) }
@@ -84,9 +94,16 @@ struct RaceView: View {
         }
         let want = calm ? 0 : min(1, max(0, (player.speed - 30) / 16))
         rush += (want - rush) * min(1, seconds * 5)
-        stage.chase(player.distance, offset: player.offset, rush: rush, upright: upright)
-        sound.engine(speed: player.speed, running: !session.paused && session.phase != .finished)
+        stage.chase(player.distance, offset: player.offset, rush: rush, upright: upright, shake: calm ? 0 : jolt)
+        jolt = max(0, jolt - seconds * 4)
+        sound.engine(speed: player.speed, running: !session.paused && !session.showResult)
         sound.skid(going ? abs(player.slide) : 0)
+        sound.scrape(going && session.race.player.scrape > 0)
+        let count = session.phase == .countdown ? session.countdown : session.resuming
+        if count != counted { counted = count; if count > 0 { sound.count() } }
+        let now = session.race.cars.dropFirst().map { $0.distance > session.race.player.distance }
+        if session.phase == .racing, going, zip(now, ahead).contains(where: { $0 != $1 }) { sound.passing() }
+        ahead = now
     }
 }
 
@@ -123,7 +140,7 @@ struct SteeringPads: View {
                 Spacer()
                 arrow("arrowtriangle.right.fill", "Steer right", "steer-right", steering.right)
             }
-            .padding(.horizontal, 28).padding(.bottom, 18)
+            .padding(.horizontal, 16).padding(.bottom, 8)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
         }
@@ -131,10 +148,10 @@ struct SteeringPads: View {
 
     private func arrow(_ symbol: String, _ label: LocalizedStringKey, _ id: String, _ held: Bool) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: 36)).foregroundStyle(held ? Look.night : Look.ivory)
-            .frame(width: 96, height: 96)
-            .background(held ? Look.goldLight : Look.night.opacity(0.5), in: Circle())
-            .overlay(Circle().stroke(Look.brass, lineWidth: 2))
+            .font(.system(size: 28)).foregroundStyle(held ? Look.night : Look.ivory)
+            .frame(width: 72, height: 72)
+            .background(held ? Look.goldLight.opacity(0.85) : Look.night.opacity(0.28), in: Circle())
+            .overlay(Circle().stroke(Look.ivory.opacity(0.5), lineWidth: 1.5))
             .accessibilityElement().accessibilityLabel(label)
             .accessibilityAddTraits([.isButton, .allowsDirectInteraction]).accessibilityIdentifier(id)
     }
@@ -176,6 +193,14 @@ enum Look {
     static let red = Color(red: 0.70, green: 0.15, blue: 0.12), leaf = Color(red: 0.12, green: 0.44, blue: 0.29)
 }
 
+struct MedalBadge: View {
+    let medal: RaceSession.Medal
+    private var color: Color { switch medal { case .gold: Look.goldLight; case .silver: Color(white: 0.8); case .bronze: Color(red: 0.72, green: 0.45, blue: 0.24) } }
+    var body: some View {
+        Label(medal.rawValue.capitalized, systemImage: "medal.fill").font(.title2.weight(.semibold)).foregroundStyle(color).accessibilityIdentifier("medal")
+    }
+}
+
 struct RaceHUD: View {
     @Bindable var session: RaceSession
     let goHome: () -> Void
@@ -199,38 +224,42 @@ struct RaceHUD: View {
                         .buttonStyle(.plain).accessibilityLabel("Pause").accessibilityIdentifier("pause")
                     }
                 }
-                if session.boosting && !session.paused {
+                if session.phase == .racing && !session.paused {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(session.speed)").font(.title2.weight(.heavy)).monospacedDigit()
+                        Text("km/h").font(.footnote.weight(.semibold))
+                    }
+                    .foregroundStyle(session.boosting ? Look.goldLight : Look.ivory).padding(.horizontal, 12).frame(minWidth: 104, minHeight: 36).background(WoodSurface(cornerRadius: 10))
+                    .frame(maxWidth: .infinity, alignment: .trailing).accessibilityElement(children: .combine).allowsHitTesting(false)
+                }
+                if session.phase == .finished && !session.showResult || session.lastLapCall {
+                    Text(session.lastLapCall ? "Last lap!" : session.position == 1 ? "You won!" : "Finish!")
+                        .font(.system(size: 52, weight: .bold, design: .serif)).foregroundStyle(Look.goldLight).shadow(color: .black.opacity(0.8), radius: 5, y: 2)
+                        .transition(.scale.combined(with: .opacity)).allowsHitTesting(false).accessibilityIdentifier("call")
+                } else if session.boosting && !session.paused {
                     Label("Cold water!", systemImage: "drop.fill").font(.title2.weight(.bold)).foregroundStyle(Look.night)
                         .padding(.horizontal, 18).frame(height: 44).background(Look.goldLight, in: Capsule())
                         .transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
                 }
                 Spacer()
-                if session.phase == .racing && !session.paused {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(session.speed)").font(.system(size: 34, weight: .heavy)).monospacedDigit()
-                        Text("km/h").font(.subheadline.weight(.semibold))
-                    }
-                    .foregroundStyle(session.boosting ? Look.goldLight : Look.ivory).shadow(color: .black.opacity(0.7), radius: 3, y: 1)
-                    .padding(.bottom, 14).accessibilityElement(children: .combine).allowsHitTesting(false)
-                }
             }
             .padding(.horizontal, 20).padding(.top, 10)
-            .animation(.snappy(duration: 0.2), value: session.boosting)
+            .animation(.snappy(duration: 0.2), value: session.boosting).animation(.bouncy(duration: 0.35), value: session.lastLapCall).animation(.bouncy(duration: 0.35), value: session.phase)
 
-            if session.phase == .countdown && !session.paused {
+            if (session.phase == .countdown || session.resuming > 0) && !session.paused {
                 VStack {
-                    Text("\(session.countdown)").font(.system(size: 110, weight: .bold, design: .serif)).foregroundStyle(Look.goldLight).padding(.top, 48)
-                    VStack(spacing: 4) {
+                    Text("\(session.resuming > 0 ? session.resuming : session.countdown)").font(.system(size: 110, weight: .bold, design: .serif)).foregroundStyle(Look.goldLight).padding(.top, 48)
+                    if session.resuming == 0 { VStack(spacing: 4) {
                         Text("Hold left or right to steer")
                         Label("Drive through the water", systemImage: "drop.fill")
                     }
                     .font(.headline).multilineTextAlignment(.center).foregroundStyle(Look.ivory)
-                    .padding(.horizontal, 16).padding(.vertical, 10).background(WoodSurface(cornerRadius: 12))
+                    .padding(.horizontal, 16).padding(.vertical, 10).background(WoodSurface(cornerRadius: 12)) }
                     Spacer()
                 }
                 .shadow(color: .black.opacity(0.5), radius: 5).allowsHitTesting(false)
             }
-            if session.phase == .finished { finished } else if session.paused { pausedCard }
+            if session.showResult { finished } else if session.paused { pausedCard }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
@@ -246,7 +275,10 @@ struct RaceHUD: View {
         card {
             Text(session.position == 1 ? "You won!" : "You came \(Self.place(session.position))").font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(Look.goldLight)
             Text(RaceSession.clock(session.time)).font(.system(.title, design: .serif)).monospacedDigit().accessibilityIdentifier("result-time")
-            if session.isNewBest { Text("Your best yet") } else if let best = session.best { Text("Best \(RaceSession.clock(best))").monospacedDigit() }
+            if let medal = RaceSession.Medal.earned(session.time), session.totalLaps == 3 { MedalBadge(medal: medal) }
+            if session.isNewBest { Text("Your best yet") } else if session.isFirstFinish { Text("Your first finish. Well driven!") } else if let best = session.best { Text("Best \(RaceSession.clock(best))").monospacedDigit() }
+            if let (car, gap) = session.beatenBy { Text("Number \(Livery.all[car].number) was \(gap, format: .number.precision(.fractionLength(1))) s ahead").font(.callout) }
+            if session.totalLaps == 3, let next = RaceSession.Medal.next(after: session.best) { Text("For \(next.rawValue): under \(RaceSession.clock(next.under, places: 1))").font(.callout).foregroundStyle(Look.goldLight) }
             WoodPlank(title: "Race again", glyph: "play", height: 64) { session.restart() }.accessibilityIdentifier("race-again")
             quiet("Home", id: "home", goHome)
         }
@@ -255,7 +287,7 @@ struct RaceHUD: View {
     private var pausedCard: some View {
         card {
             Text("Paused").font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(Look.goldLight)
-            WoodPlank(title: "Carry on", glyph: "play", height: 64) { session.paused = false }.accessibilityIdentifier("resume")
+            WoodPlank(title: "Carry on", glyph: "play", height: 64) { session.resume() }.accessibilityIdentifier("resume")
             Toggle("Sound", isOn: $soundOn).tint(Look.green).font(.title3).frame(width: 200)
             HStack(spacing: 28) { quiet("Start again", id: "restart") { session.restart() }; quiet("Home", id: "home", goHome) }
         }

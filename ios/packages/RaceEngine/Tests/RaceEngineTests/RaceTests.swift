@@ -137,7 +137,7 @@ import Testing
         r.placeForTesting(0, distance: 40, offset: 0, speed: 47); r.placeForTesting(1, distance: 48, offset: 0, speed: 25)
         var bumped = false
         for _ in 0..<60 {
-            bumped = r.step(steer: 0).contains(.bump) || bumped
+            bumped = r.step(steer: 0).contains { if case .bump = $0 { true } else { false } } || bumped
             let a = r.cars[0], b = r.cars[1]
             #expect(abs(a.distance - b.distance) > 2.2 || abs(a.offset - b.offset) > 1.0)
         }
@@ -173,6 +173,33 @@ import Testing
         #expect(abs(r.time - before - 0.1 / 34) < 0.0005)
         let done = r.cars
         #expect(r.step(steer: 1) == [] && r.cars == done)
+    }
+
+    @Test func afterTheFlagEveryoneRollsOnButNothingIsDecidedAgain() {
+        var (r, _) = drive()
+        let time = r.time, place = r.position, at = r.cars.map(\.distance)
+        for _ in 0..<240 { r.rollOut() }
+        #expect(r.time == time && r.position == place && r.phase == .finished)
+        #expect(zip(r.cars, at).allSatisfy { $0.distance > $1 + 30 })
+        #expect(r.player.speed < 22, "the player eases off")
+    }
+
+    @Test func leaningOnAVanKnocksNowAndThenNotAllTheTime() {
+        var knocks = 0, r = racing(rivals: 1)
+        r.placeForTesting(0, distance: 20, offset: 0, speed: 34); r.placeForTesting(1, distance: 20.5, offset: 2.4, speed: 34)
+        for i in 0..<120 { knocks += r.step(steer: i % 10 < 5 ? 1 : -1).count { if case .bump = $0 { true } else { false } } }
+        #expect((1...4).contains(knocks), "\(knocks) in two seconds")
+    }
+
+    /// No unseen help: a rival that is far behind and has no water is barely quicker than the player.
+    @Test func rivalsOnlyGoFastOnWater() {
+        for seed in 1...6 {
+            var r = Race(seed: UInt64(seed)), dry = [0, 0, 0, 0]
+            while r.phase != .finished {
+                r.step(steer: Self.good(r))
+                for i in 1...3 { dry[i] = r.cars[i].boost > 0 ? 0 : dry[i] + 1; if dry[i] > 90 { #expect(r.cars[i].speed <= 34 * 1.03 + 0.01) } }
+            }
+        }
     }
 
     @Test func theInsideLineIsShorter() {

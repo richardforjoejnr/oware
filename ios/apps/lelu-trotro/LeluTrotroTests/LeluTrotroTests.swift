@@ -49,7 +49,7 @@ import XCTest
         }
     }
 
-    /// The camera flies 7 to 10 m above the road, so no sign or bunting may hang there. (The flyover's own
+    /// The camera flies 7 to 11 m above the road, so no sign or bunting may hang there. (The flyover's own
     /// span may: it turns to glass.)
     func testNothingHangsWhereTheCameraFlies() {
         let track = Track.circleToMakola, city = City(track: track)
@@ -59,7 +59,7 @@ import XCTest
         } } }
         var found: Set<String> = []
         for s in stride(from: 0, to: track.length, by: 3) {
-            let p = track.place(at: s), low = Float(p.height) + 7, top = Float(p.height) + 10.4
+            let p = track.place(at: s), low = Float(p.height) + 7, top = Float(p.height) + 11.2
             for (v, name) in high where v.y > low && v.y < top && p.centre.distance(to: Ground(Double(v.x), Double(v.z))) < 4.5 { found.insert("\(name) at \(Int(s)) m") }
         }
         XCTAssertEqual(found.sorted(), [])

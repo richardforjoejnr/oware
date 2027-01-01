@@ -37,7 +37,9 @@ struct HomeView: View {
     @AppStorage(RaceSound.key) private var soundOn = true
     @State private var showHelp = false
 
-    private var best: String? { RaceSession.savedBest().map { "Your best \(RaceSession.clock($0))" } }
+    private var best: String? { RaceSession.savedBest().map { best in
+        "Best \(RaceSession.clock(best))" + (RaceSession.Medal.next(after: best).map { " · \($0.rawValue) under \(RaceSession.clock($0.under, places: 1))" } ?? " · gold")
+    } }
 
     var body: some View {
         GeometryReader { geo in

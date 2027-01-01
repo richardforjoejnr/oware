@@ -5,7 +5,7 @@ import UIKit
 /// Smoke from sliding tyres and the black marks they leave.
 @MainActor final class Tyres {
     let root = Entity()
-    private var smoke: [Entity] = []
+    private var smoke: [Entity] = [], sparks: [Entity] = []
     private var last: [[SIMD3<Float>?]]
     private let marks: LowLevelMesh?
     private var next = 0
@@ -32,6 +32,7 @@ import UIKit
         }
         for van in vans {
             let puff = Entity(); puff.position = [0, 0.25, 1.7]; puff.components.set(Self.emitter()); van.addChild(puff); smoke.append(puff)
+            let spark = Entity(); spark.components.set(Self.sparkler()); van.addChild(spark); sparks.append(spark)
         }
     }
 
@@ -46,6 +47,25 @@ import UIKit
         p.mainEmitter.opacityCurve = .linearFadeOut; p.mainEmitter.blendMode = .alpha
         p.mainEmitter.color = .constant(.single(UIColor(red: 0.93, green: 0.9, blue: 0.86, alpha: 0.85)))
         return p
+    }
+
+    private static func sparkler() -> ParticleEmitterComponent {
+        var p = ParticleEmitterComponent()
+        p.emitterShape = .box; p.emitterShapeSize = [0.1, 0.5, 2.6]; p.birthLocation = .volume
+        p.speed = 5; p.speedVariation = 3
+        p.mainEmitter.birthRate = 0
+        p.mainEmitter.lifeSpan = 0.35; p.mainEmitter.size = 0.07; p.mainEmitter.sizeVariation = 0.03
+        p.mainEmitter.acceleration = [0, -9, 0]; p.mainEmitter.spreadingAngle = 1.2
+        p.mainEmitter.blendMode = .additive
+        p.mainEmitter.color = .constant(.single(UIColor(red: 1, green: 0.72, blue: 0.25, alpha: 1)))
+        return p
+    }
+
+    /// Sparks along the side that is rubbing the barrier: -1 left, 1 right, 0 none.
+    func scrape(_ i: Int, side: Float) {
+        sparks[i].position = [side * 1.15, 0.8, 0]
+        let rate: Float = side == 0 ? 0 : 140
+        if var p = sparks[i].components[ParticleEmitterComponent.self], p.mainEmitter.birthRate != rate { p.mainEmitter.birthRate = rate; sparks[i].components.set(p) }
     }
 
     /// Each frame for each van: `slide` from 0 to 1, or nothing under it at all when `slide` is 0.

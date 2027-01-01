@@ -43,13 +43,14 @@ import UIKit
 
     /// The racing camera: raised, as in the old top-down racers, so the road ahead, the flyover and the
     /// roofs are all in view. It looks into the bend. `rush`, 0 to 1, widens the view and drops it lower.
-    func chase(_ distance: Double, offset: Double, rush: Double, upright: Bool) {
+    func chase(_ distance: Double, offset: Double, rush: Double, upright: Bool, shake: Double = 0) {
         let back = (upright ? 11.0 : 11.5) + rush * 0.6, ahead = upright ? 11.5 : 13.0, up: Float = (upright ? 10.2 : 8.2) - Float(rush) * 1.0
         camera.camera.fieldOfViewInDegrees = Float((upright ? 64 : 46) + rush * 9)
         let here = track.place(at: distance), behind = track.place(at: distance - back), front = track.place(at: distance + ahead)
         // Height follows the van's own piece of road, so climbing the ramp does not tip the view.
         let ground = Float(here.height * 0.7 + front.height * 0.3)
         camera.look(at: front.offset(offset * 0.55).at(ground + 0.6), from: behind.offset(offset * 0.8).at(ground + up), relativeTo: nil)
+        if shake > 0.01 { camera.position += camera.orientation.act([Float(sin(distance * 9) * shake * 0.22), Float(cos(distance * 13) * shake * 0.16), 0]) }
         // Under the flyover the deck would hide everything, so it turns to glass.
         if let c = crossing {
             let s = track.wrap(distance), near = max(0, 1 - max(0, max(c.under - 15 - s, s - c.under - 25)) / 9)
