@@ -32,8 +32,6 @@ enum Art {
     static let tileLearn = "Tile-learn"
     /// For the tip jar (release stage).
     static let tileSupport = "Tile-support"
-    /// The four-loop knot from the plaque art, single colour, to tint (KnotGlyph).
-    static let knot = "Knot"
 
     // The win, lose and home-run art (art/make_celebration.py). Bubbles and ribbons are blank: the
     // app sets the words.
@@ -50,7 +48,7 @@ enum Art {
 
     static var all: [String] {
         PlayerColor.allCases.map(pawn) + PlayerColor.allCases.map(pawnTop) + (1...6).map(die)
-            + [dieFlag, diceCup, boardPlaque, woodGrain, maple, darkWood, darkWoodAcross, linen, boardBox, menuTitle, launchSplash, splashContent, tileStart, tileFriends, tileSettings, tileLearn, tileSupport, knot]
+            + [dieFlag, diceCup, boardPlaque, woodGrain, maple, darkWood, darkWoodAcross, linen, boardBox, menuTitle, launchSplash, splashContent, tileStart, tileFriends, tileSettings, tileLearn, tileSupport]
             + PlayerColor.allCases.map(cheer) + PlayerColor.allCases.map(toppled)
             + [bubbleYellow, ribbonGreen, ribbonRed, glowRing, glowRays, glowSparkles]
     }

@@ -81,7 +81,7 @@ const val REVIEW_ASK_MS = 1500L
 
 /** A round chip with a word on it: Home and Undo. At least 48 dp, as Android asks. */
 @Composable
-private fun Chip(text: String, tag: String, label: String, enabled: Boolean = true, glyph: Adinkra? = null, onClick: () -> Unit) {
+private fun Chip(text: String, tag: String, label: String, enabled: Boolean = true, glyph: ActionIcon? = null, onClick: () -> Unit) {
     Box(
         Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -95,8 +95,8 @@ private fun Chip(text: String, tag: String, label: String, enabled: Boolean = tr
             .padding(horizontal = if (glyph != null) 0.dp else 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // An Adinkra symbol where one has that meaning (Sankofa for Undo, Nyansapo for Hint); a word otherwise.
-        if (glyph != null) AdinkraGlyph(glyph, size = 22.dp, color = Theme.bone) else BasicText(text, style = Theme.body(15))
+        // An icon for Undo and Hint; a word otherwise.
+        if (glyph != null) ActionGlyph(glyph, size = 22.dp, color = Theme.bone) else BasicText(text, style = Theme.body(15))
     }
 }
 
@@ -309,8 +309,8 @@ fun GameScreen(
                 if (mode !is GameMode.Remote && !state.isOver) {
                     Chip("⚑", TestTags.Online.END_GAME, "End game", enabled = session.canEndGame && !busy) { confirmResign.value = true }
                 }
-                // Nyansapo, the wisdom knot: what the strong engine would play, lit for a moment.
-                if (mode !is GameMode.Remote) Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy, glyph = Adinkra.Nyansapo) {
+                // Hint: what the strong engine would play, lit for a moment.
+                if (mode !is GameMode.Remote) Chip("Hint", TestTags.HINT_BUTTON, "Hint", enabled = session.canHint && !busy, glyph = ActionIcon.Bulb) {
                     val position = session.state
                     val thinking = session.hintThinking()
                     if (thinking != null) {
@@ -322,8 +322,8 @@ fun GameScreen(
                         }
                     }
                 }
-                // Sankofa, go back and fetch it: take the move back.
-                if (mode !is GameMode.Remote) Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy, glyph = Adinkra.Sankofa) { session.undo() }
+                // Undo: take the move back.
+                if (mode !is GameMode.Remote) Chip("Undo", TestTags.UNDO, "Undo", enabled = session.canUndo && !busy, glyph = ActionIcon.Back) { session.undo() }
             }
         }
         if (mode is GameMode.Remote) RemoteGameLayer(session, confirmLeave, confirmResign, onLeave = leaveGame)

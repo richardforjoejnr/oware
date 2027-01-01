@@ -1,5 +1,8 @@
 # Lelu Ludo — game plan
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 Ludo as it is played in Ghana, on a carved wooden board in the colours of the flag. The second
 "Lelu" game, built in the same monorepo as Lelu Oware: same principles (`../../../../docs/DESIGN_PRINCIPLES.md`),
 same test pyramid, same release pipeline. Started 3 October 2026.

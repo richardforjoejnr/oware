@@ -32,7 +32,6 @@ final class BoardScene: SKScene, BoardAnimator {
     private let boardNode = SKSpriteNode()
     private let boardShadow = SKShapeNode()
     private let boardShadowSoft = SKShapeNode()
-    private var lastBandSizes: [CGSize] = []
     private var lastScorched = false
     private let rusticLayer = SKNode()
     /// Whose each house is: a carved ring in its holder's colour round every house, and the name
@@ -47,8 +46,6 @@ final class BoardScene: SKScene, BoardAnimator {
     var sideNames = ["", ""] { didSet { if built, sideNames != oldValue { drawSides(current) } } }
     /// Seeds being carried while sowing; hovers over the board between houses.
     private let handNode = SKNode()
-    private var lastFrameTexture = ""
-    private var rimNodes: [SKSpriteNode] = []
     private var houseNodes: [SKSpriteNode] = []
     private let pitTexture = SKTexture(imageNamed: "pit")
     private let pitHewnTexture = SKTexture(imageNamed: "pitHewn")
@@ -118,12 +115,6 @@ final class BoardScene: SKScene, BoardAnimator {
         addChild(boardShadow)
         boardNode.zPosition = -1
         addChild(boardNode)
-        for _ in 0..<4 {
-            let rim = SKSpriteNode()
-            rim.zPosition = 0
-            addChild(rim)
-            rimNodes.append(rim)
-        }
         for player in Player.allCases {
             let rail = SKSpriteNode(texture: railTextures[player.rawValue])
             rail.zPosition = 0.2
@@ -197,20 +188,11 @@ final class BoardScene: SKScene, BoardAnimator {
         boardNode.color = theme.uiTint
         boardNode.colorBlendFactor = theme.tintStrength
         rusticLayer.isHidden = !theme.rustic
-        if !animating, lastScorched != theme.rustic || lastFrameTexture != theme.frameTexture {
+        if !animating, lastScorched != theme.rustic {
             lastScorched = theme.rustic
-            lastFrameTexture = theme.frameTexture
             lastBoardSize = .zero
-            lastBandSizes = []
             relayout()
             return
-        }
-        for (k, rim) in rimNodes.enumerated() {
-            // Upright, the rails take the long sides (bands 0 and 1) instead.
-            rim.isHidden = !theme.carvedFrame || (k < 2 && layout.railRect(.south) != nil)
-            rim.alpha = theme.rimOpacity
-            rim.color = theme.uiTint
-            rim.colorBlendFactor = theme.tintStrength * 0.6
         }
         for house in houseNodes {
             house.texture = theme.rustic ? pitHewnTexture : pitTexture
@@ -264,37 +246,6 @@ final class BoardScene: SKScene, BoardAnimator {
         boardShadow.path = CGPath(roundedRect: shadowRect, cornerWidth: layout.cell * 0.55, cornerHeight: layout.cell * 0.55, transform: nil)
         let softRect = r.offsetBy(dx: layout.cell * 0.06, dy: -layout.cell * 0.14).insetBy(dx: -layout.cell * 0.08, dy: -layout.cell * 0.08)
         boardShadowSoft.path = CGPath(roundedRect: softRect, cornerWidth: layout.cell * 0.7, cornerHeight: layout.cell * 0.7, transform: nil)
-
-        // Carved Kente relief framing all four edges.
-        let bandThickness = layout.cell * 0.30
-        let inset = layout.cell * 0.04
-        let longSide = layout.orientation == .horizontal ? r.width - inset * 2 : r.height - inset * 2
-        // With the rails up the long sides, the end bands run between them instead.
-        let railWidth = layout.railRect(.south)?.width
-        let shortSide = (layout.orientation == .horizontal ? r.height : r.width) - inset * 2
-            - (railWidth.map { $0 * 2 + layout.cell * 0.04 } ?? bandThickness * 2)
-        let sizes = [CGSize(width: longSide, height: bandThickness), CGSize(width: longSide, height: bandThickness),
-                     CGSize(width: shortSide, height: bandThickness), CGSize(width: shortSide, height: bandThickness)]
-        if sizes != lastBandSizes {
-            lastBandSizes = sizes
-            for (k, rim) in rimNodes.enumerated() {
-                rim.texture = BoardTexture.band(named: theme.frameTexture, length: sizes[k].width, thickness: sizes[k].height)
-                rim.size = sizes[k]
-            }
-        }
-        let half = bandThickness / 2
-        switch layout.orientation {
-        case .horizontal:
-            rimNodes[0].zRotation = 0;        rimNodes[0].position = CGPoint(x: r.midX, y: r.maxY - inset - half)
-            rimNodes[1].zRotation = .pi;      rimNodes[1].position = CGPoint(x: r.midX, y: r.minY + inset + half)
-            rimNodes[2].zRotation = .pi / 2;  rimNodes[2].position = CGPoint(x: r.minX + inset + half, y: r.midY)
-            rimNodes[3].zRotation = -.pi / 2; rimNodes[3].position = CGPoint(x: r.maxX - inset - half, y: r.midY)
-        case .vertical:
-            rimNodes[0].zRotation = .pi / 2;  rimNodes[0].position = CGPoint(x: r.minX + inset + half, y: r.midY)
-            rimNodes[1].zRotation = -.pi / 2; rimNodes[1].position = CGPoint(x: r.maxX - inset - half, y: r.midY)
-            rimNodes[2].zRotation = 0;        rimNodes[2].position = CGPoint(x: r.midX, y: r.maxY - inset - half)
-            rimNodes[3].zRotation = .pi;      rimNodes[3].position = CGPoint(x: r.midX, y: r.minY + inset + half)
-        }
 
         for player in Player.allCases {
             let rail = railNodes[player.rawValue]

@@ -1,5 +1,8 @@
 # Design brief — Lelu Oware (owner's notes, 2026-09-26) and how they are applied
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 The owner supplied a brief on Ghanaian woodcraft, Oware mechanics and mobile UI. The repo-wide
 distillation is `../../../docs/DESIGN_PRINCIPLES.md`. This file maps the brief to the app.
 

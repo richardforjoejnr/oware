@@ -119,7 +119,7 @@ tasks.withType<Test>().configureEach {
     // The one check against the real relay's dev stage runs only when asked for (OnlineLiveTest).
     inputs.property("relayLive", System.getenv("LELU_RELAY_LIVE") ?: "")
     inputs.files(
-        listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/AdinkraIcons.swift", "Support/Links.swift",
+        listOf("Game/Journey.swift", "Game/Tutorial.swift", "Game/GameSession.swift", "Screens/HeritageView.swift", "Screens/GameView.swift", "Support/Links.swift",
             "Support/RiddleReminder.swift", "Screens/SettingsView.swift", "Screens/HomeView.swift")
             .map { rootProject.file("../ios/apps/lelu-oware/Oware/Sources/$it") },
     )

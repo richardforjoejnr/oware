@@ -13,7 +13,7 @@ brought up to date 2026-11-28; nothing is built yet.
 | `OwareAI` (`Search`, `Evaluation`, `Difficulty`, `SeededGenerator`) | Same module | SplitMix64 gives the same numbers in Kotlin with `ULong`. The search is compared at a fixed depth with no clock. A level's random slips are not compared: they use Swift's own `Double.random` and `randomElement` (shared plan §5.1). |
 | `puzzles.json`, `puzzles-namnam.json` | The same files, copied by the asset script | Still made by `oware puzzles` on the Swift side: one source. |
 | `BoardLayout.swift` | Ported as it is | It is arithmetic on a rectangle. Its tests port with it. |
-| `BoardScene.swift` (SpriteKit) | A Compose `Canvas` and one animation clock | The largest piece of new work. Same sprites: wood, trough, pit, seeds 1–8, rims, rings, plaques, Kente line. |
+| `BoardScene.swift` (SpriteKit) | A Compose `Canvas` and one animation clock | The largest piece of new work. Same sprites: wood, trough, pit, seeds 1–8, rims, rings, plaques. |
 | `GameSession`, `GameStore`, `Journey`, `Tutorial`, `PuzzleLibrary` | Kotlin classes with the same names, tested without a phone | Saves are JSON. The two platforms do not need to read each other's saves. |
 | `SoundPlayer.swift` (built in code) | The same sounds as files, `SoundPool` | Four detuned takes of each, as now. |
 | `Haptics.swift` | One small class | See the shared plan §7.4. |
@@ -139,7 +139,7 @@ example in `shared/vectors/room-v2` and `relay-v1`, `RoomTests`, `RoomSaveTests`
 |---|---|---|
 | `GameFlowTests`, `EndGameTests`, `RoundMessageTests`, `RulesFollowSettingsTests` | `GameFlowTest`, `GameFlowScreenTest`, `EndGameTest`, `RoundMessageTest`, `RulesFollowSettingsTest`, `GameSessionTest`, `ComputerGameTest` | Undoing the computer's own opening (not offered on Android yet) |
 | `AppSettingsTests`, `AppVersionTests`, `LinksTests`, `SplashScheduleTests`, `OwareAppTests` | Same names with `Test`, `LaunchOptionsTest` | The iOS-only preferences repair; Game Center, tips |
-| `AccessibilityTests`, `ThemeContrastTests`, `AdinkraIconsTests`, `BoardLayoutTests`, `BoardSceneTimingTests`, `SoundPlayerTests` | `AccessibilityTest`, `ThemeContrastTest`, `ThemeTokensTest`, `AdinkraIconsTest`, `BoardLayoutTest`, `SoundAndTouchTest`, and `SeedFieldTest` for the seeds' movement (iOS has no test of that) | "A board does not start the audio engine" (Android loads sounds with the game screen) |
+| `AccessibilityTests`, `ThemeContrastTests`, `ActionIconsTests`, `BoardLayoutTests`, `BoardSceneTimingTests`, `SoundPlayerTests` | `AccessibilityTest`, `ThemeContrastTest`, `ThemeTokensTest`, `ActionIconsTest`, `BoardLayoutTest`, `SoundAndTouchTest`, and `SeedFieldTest` for the seeds' movement (iOS has no test of that) | "A board does not start the audio engine" (Android loads sounds with the game screen) |
 | `LessonClarityTests`, `RiddleStreakTests`, `RiddleReminderTests`, `ReviewMomentsTests` | Same names with `Test`, `PuzzleLibraryTest`, `JourneyTest`, `WordsMatchIosTest` | |
 | `RoomVectorTests`, `ReadyHandshakeTests`, `RematchTests`, `RemoteGameTests`, `OnlinePairTests`, `OnlineThoroughTests`, `OnlineRejoinTests`, `OnlineHealthTests`, `RecentPlayersTests`, `InvitationsTests` | `online/` tests, `OnlineScreensTest` | Being asked to play again and blocking (no push on Android); the Settings switches Android does not have; a few long-run cases listed in the test files |
 | `PlayerEventsTests`, `TipStoreTests`, `FeatureTableTests`, `Nearby*Tests` | None | No analytics, tips, feature table or nearby play on Android |
@@ -168,7 +168,7 @@ Linux in the *Lelu Oware on an emulator* job, each flow and spec retried once.
  │ │ N │                          │ S │  board (~78 %), built from parts as on iOS:
  │ ╰───╯  ◯   ◯   ◯   ◯   ◯   ◯   ╰───╯  wood · troughs · twelve pits · seeds
  ├──────────────────────────────────────────────┤
- │  player strip (~7 %)   South · gold   ⟲  ⓘ   │  Sankofa (Undo), Nyansapo (Hint): chips
+ │  player strip (~7 %)   South · gold   ⟲  ⓘ   │  Undo (arrow), Hint (bulb): chips
  └──────────────────────────────────────────────┘  kept above the gesture area
 ```
 

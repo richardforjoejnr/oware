@@ -1,9 +1,8 @@
 {
   "images": [
     {
-      "idiom": "universal",
-      "filename": "Knot.png",
-      "scale": "3x"
+      "filename": "wood-riddle.png",
+      "idiom": "universal"
     }
   ],
   "info": {

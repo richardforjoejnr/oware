@@ -116,27 +116,4 @@ class WordsMatchIosTest {
         assertEquals(HeritageContent.namNamRules(true).drop(2), HeritageContent.namNamRules(false).drop(1))
         assertEquals(HeritageContent.abapaRules(true).drop(2), HeritageContent.abapaRules(false).drop(2))
     }
-
-    @Test
-    fun `each Adinkra symbol keeps its meaning and its one use`() {
-        // The meanings are the comments above each glyph in AdinkraIcons.swift.
-        val comments = TestSupport.ios("Oware/Sources/Support/AdinkraIcons.swift").readLines()
-            .map { it.trim() }.filter { it.startsWith("///") }.joinToString(" ") { it.removePrefix("///").trim() }
-        val game = TestSupport.ios("Oware/Sources/Screens/GameView.swift").readText()
-
-        assertEquals(listOf("Sankofa", "Nyansapo", "Adinkrahene"), HeritageContent.adinkra.map { it.name })
-        for (symbol in HeritageContent.adinkra) {
-            assertTrue(symbol.meaning.startsWith(symbol.name))
-            assertTrue(symbol.meaning in comments, "${symbol.name}: ${symbol.meaning}")
-            val use = symbol.usedFor
-            if (use == null) {
-                assertTrue("Adinkra.${symbol.name}()" !in game, "${symbol.name} is used on iOS now: say what for")
-            } else {
-                assertTrue("Used for $use." in comments, symbol.name)
-                // The glyph is the picture on that button.
-                val button = game.substringAfter("Adinkra.${symbol.name}()").substringBefore("Adinkra.")
-                assertTrue(".accessibilityLabel(\"$use\")" in button, "${symbol.name} marks $use")
-            }
-        }
-    }
 }

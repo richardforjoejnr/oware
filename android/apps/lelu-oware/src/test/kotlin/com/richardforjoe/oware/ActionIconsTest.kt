@@ -6,8 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import com.richardforjoe.oware.engine.RuleSet
-import com.richardforjoe.oware.ui.Adinkra
-import kotlin.math.abs
+import com.richardforjoe.oware.ui.ActionIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,13 +18,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The Adinkra glyphs are drawn inside the box they are given, at any size. The twin of the iOS
- * `AdinkraIconsTests`. Run by Robolectric with Android's own drawing code, which measures the path.
+ * The icons are drawn inside the box they are given, at any size. The twin of the iOS
+ * `ActionIconsTests`. Run by Robolectric with Android's own drawing code, which measures the path.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class AdinkraIconsTest {
+class ActionIconsTest {
     private val box = Size(100f, 100f)
     private fun Rect.isInside(outer: Rect) = left >= outer.left && top >= outer.top && right <= outer.right && bottom <= outer.bottom
 
@@ -42,31 +41,24 @@ class AdinkraIconsTest {
     }
 
     @Test
-    fun `Sankofa draws inside its box`() {
-        val path = Adinkra.Sankofa.path(box)
-        assertFalse(path.isEmpty)
-        val bounds = path.drawnBounds()
-        assertTrue("$bounds", bounds.isInside(Rect(-2f, -2f, 102f, 102f)))
-        assertTrue("$bounds", bounds.width > 70)
-        assertTrue("$bounds", bounds.height > 70)
+    fun `both icons fill their box without leaving it`() {
+        for (icon in ActionIcon.entries) {
+            val bounds = icon.path(box).drawnBounds()
+            assertTrue("$icon $bounds", bounds.isInside(Rect(0f, 0f, 100f, 100f)))
+            assertTrue("$icon $bounds", bounds.height > 70)
+        }
     }
 
     @Test
-    fun `Nyansapo is symmetric and inside its box`() {
-        val path = Adinkra.Nyansapo.path(box)
-        assertFalse(path.isEmpty)
-        val b = path.drawnBounds()
-        assertTrue("$b", b.isInside(Rect(-2f, -2f, 102f, 102f)))
-        assertEquals(50f, b.center.x, 0.5f)
-        assertEquals(50f, b.center.y, 0.5f)
-        assertTrue("$b", abs(b.width - b.height) <= 0.5f)
+    fun `the bulb is symmetric`() {
+        assertEquals(50f, ActionIcon.Bulb.path(box).drawnBounds().center.x, 0.5f)
     }
 
-    /** iOS draws into a rectangle anywhere; here a glyph is drawn from the corner of its own canvas, so only the size varies. */
+    /** iOS draws into a rectangle anywhere; here an icon is drawn from the corner of its own canvas, so only the size varies. */
     @Test
-    fun `glyphs scale with their box`() {
-        val small = Adinkra.Nyansapo.path(Size(20f, 20f)).drawnBounds()
-        assertTrue("$small", small.isInside(Rect(-2f, -2f, 22f, 22f)))
+    fun `icons scale with their box`() {
+        val small = ActionIcon.Back.path(Size(20f, 20f)).drawnBounds()
+        assertTrue("$small", small.isInside(Rect(0f, 0f, 20f, 20f)))
         assertTrue("$small", small.width > 14 && small.height > 14)
     }
 }
