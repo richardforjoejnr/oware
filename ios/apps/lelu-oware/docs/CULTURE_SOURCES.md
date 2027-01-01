@@ -3,12 +3,11 @@
 Every symbol, word, proverb, colour meaning or story used in the app must have an entry here
 with at least two independent sources. Reviewed items are marked ✅.
 
+**No Adinkra or Kente designs** in any Lelu app since 2027-01-01: see "Protected designs" in
+[DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md). Naming them in the heritage text is information, not use of a design.
+
 | Item | Used for | Meaning we display | Sources | Reviewed |
 |---|---|---|---|---|
-| Sankofa | Undo button icon (`AdinkraIcons.swift`), history | "Go back and fetch it" — learn from the past | Wikipedia (Sankofa); adinkrasymbols.org | ☐ |
-| Nyansapo | Hint button icon (`AdinkraIcons.swift`), tutorial | Wisdom knot — wisdom, ingenuity | adinkrasymbols.org; adinkra.art | ☐ |
-| Adinkrahene | Leaderboard | Chief of Adinkra — greatness, leadership | adinkrasymbols.org; Wikipedia | ☐ |
-| Dwennimmen | Difficulty | Ram's horns — strength with humility | adinkrasymbols.org | ☐ |
 | Gye Nyame | Heritage section only | "Except for God" — supremacy of God | Wikipedia (Gye Nyame) | ☐ |
 | Kente colours | Palette | gold royalty; black maturity/ancestors; green growth; red sacrifice; blue peace; white purity | cultureville.co.uk; kentecloth.net; vibesghana.com | ☐ |
 | "Ɔware" / marriage tradition | Heritage | name linked to *ware* "to marry"; Opoku Ware I tradition | Wikipedia (Oware); ghana-net.com | ☐ |

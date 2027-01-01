@@ -16,10 +16,8 @@ authentically Ghanaian, native iOS. Shared code for this will live in `ios/packa
 
 ## Restraint (owner's direction, 2026-09-26 evening)
 Ghana is felt through **craftsmanship, place, language, story and material** — not through
-symbols on every surface. No Kente everywhere, no flag colours everywhere, no Adinkra on every
-button: that turns the game into a themed souvenir. The wood is the identity. Use a meaningful
-symbol occasionally, where it belongs (Undo is Sankofa, Hint is Nyansapo; the heritage screen may
-show more). During play the screen should communicate only: **wood → pits → seeds → whose turn**.
+symbols on every surface. No flag colours everywhere, and no Adinkra or Kente designs at all (see
+"Protected designs"). The wood is the identity. During play the screen should communicate only: **wood → pits → seeds → whose turn**.
 
 Game screen structure: quiet dark wood background · opponent HUD (~7 % height) · board (~78 %)
 built from parts — hardwood texture, trough, twelve pit sprites with seed sprites, trough — so hit
@@ -40,15 +38,19 @@ Continue, all of this disappears and the board is the whole experience.
 ## Ghanaian material
 - **Wood first.** West African hardwoods (mahogany, obeche, osese): pronounced grain, hand-tool
   marks, bevelled pit edges, carved trays. Textures at 1024² or better, tiled invisibly.
-- **Adinkra as language, not wallpaper.** Symbols carry meaning; each use is logged in the app's
-  `CULTURE_SOURCES.md` with two sources. Sankofa = undo/history, Nyansapo = wisdom/hints,
-  Adinkrahene = leadership/rank, Dwennimmen = strength with humility. **Gye Nyame is reserved for
-  the heritage screen**, never decoration.
-- **Kente as accent.** A narrow stripe or rule in two or three colours; never a full-screen pattern.
 - **Seeds and objects from life.** Nickernuts, cowries, brass weights, calabashes — from reference
   photographs, not imagination.
 - **Language.** Akan greetings and thanks where natural (Akwaaba, Medaase, Ayekoo), always with
   the English beside them the first time.
+
+## Protected designs (owner's decision, 2027-01-01)
+Ghana's Copyright Act, 2005 (Act 690) names **Adinkra and Kente designs** as folklore: using them
+commercially needs permission from the National Folklore Board, and a fee. So no Lelu app ships one:
+no Adinkra symbol (drawn, carved or as an icon), no Kente pattern, no pattern that copies either.
+- Use instead: plain wood, brass, the black star, chevrons and notches of our own, plain line icons.
+- The colours red, gold and green are fine, and so is *writing about* Adinkra or Kente as a fact.
+- The same care for traditional tunes, drum pieces and stories: write our own, or ask first.
+- This is caution, not legal advice. With written permission from the Board, this can change.
 
 ## Game pieces (from the owner's second note)
 - **Pits**: twelve carved hollows with bevelled rims and a soft shadow inside; **troughs**: two
@@ -56,7 +58,7 @@ Continue, all of this disappears and the board is the whole experience.
 - **Seeds**: small, reflective, dark polished beads or nuts (nickernuts today; onyx-like stones
   are an acceptable alternative look).
 - **Capture**: lift, fly, drop into the bowl, one flip as the seed settles. No glows, no neon.
-- **Turn**: a tiny Kente mark (red · gold · green) beside the player to move; the only HUD colour.
+- **Turn**: a tiny three-colour mark (red · gold · green) beside the player to move; the only HUD colour.
 - **Sound**: wooden percussion for moves — a seed landing is an impact click plus the hollow's
   resonances, brighter when it lands on other seeds, never twice the same (detuned takes). Sounds
   follow the phone's Silent switch. Optional soft acoustic music (kalimba, guitar) defaults off.
@@ -71,7 +73,7 @@ Continue, all of this disappears and the board is the whole experience.
 | `bone` | #EDE3D2 | primary text on wood |
 | `brass` | #C49627 | the one accent: actions, current turn |
 | `olive` | #708238 | secondary accent: success, growth |
-| Kente red / green / gold | existing | stripes and rules only |
+| Red / green / gold | existing | stripes and rules only |
 
 ## Type
 - Titles in the system serif (New York): warm and legible.

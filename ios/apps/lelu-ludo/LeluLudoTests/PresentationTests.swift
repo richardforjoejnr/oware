@@ -229,6 +229,20 @@ final class DiceThrowTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(LudoSession.Pacing.normal.roll, .milliseconds(Int(ThrowTiming.quick.total * 1000)))
         XCTAssertGreaterThan(LudoSession.Pacing.normal.roll, ThrowTiming.quick.landing, "a computer waits for its die too")
     }
+
+    /// The game screen says once why nothing is thrown, and only when Reduce Motion is the reason.
+    func testTheReduceMotionNoteShowsOnceAndOnlyWhenItStopsTheThrow() {
+        let d = TestSupport.defaults()
+        let settings = AppSettings(defaults: d, testMode: false)
+        XCTAssertFalse(settings.showsMotionNote(reduceMotion: false), "the dice are thrown: nothing to say")
+        XCTAssertTrue(settings.showsMotionNote(reduceMotion: true))
+        settings.throwDiceOnBoard = false
+        XCTAssertFalse(settings.showsMotionNote(reduceMotion: true), "the player chose Off")
+        settings.throwDiceOnBoard = true
+        settings.motionNoteRead = true
+        XCTAssertFalse(settings.showsMotionNote(reduceMotion: true), "read")
+        XCTAssertFalse(AppSettings(defaults: d, testMode: false).showsMotionNote(reduceMotion: true), "and remembered")
+    }
 }
 
 /// The sound files are in the app and read.

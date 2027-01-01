@@ -110,19 +110,16 @@ struct WoodCircleButton: View {
     }
 }
 
-/// The four-loop knot carved on the owner's LELU LUDO plaque (Mpatapo, the knot of reconciliation),
-/// cut from that art and set in brass. Not the ⌘ symbol it once stood in for: that is Apple's
-/// keyboard Command key, not an Adinkra.
-struct KnotGlyph: View {
+/// The brass star that marks Lelu Ludo: on the box, the panels and the switches.
+struct StarGlyph: View {
     var size: CGFloat = 18
     var color: Color = Palette.brassLight
 
     var body: some View {
-        Image(Art.knot)
-            .renderingMode(.template)
+        Image(systemName: "star.fill")
             .resizable()
             .scaledToFit()
-            .frame(width: size * 1.15, height: size * 1.15)
+            .frame(width: size, height: size)
             .foregroundStyle(color)
             .accessibilityHidden(true)
     }
@@ -158,10 +155,10 @@ struct BrassPlate: View {
     }
 }
 
-/// The knot in a small carved box, either side of a panel's title.
-struct KnotBox: View {
+/// The star in a small carved box, either side of a panel's title.
+struct StarBox: View {
     var body: some View {
-        KnotGlyph(size: 17)
+        StarGlyph(size: 17)
             .frame(width: 32, height: 32)
             .background(RoundedRectangle(cornerRadius: 5).fill(.black.opacity(0.3)))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(Palette.brass.opacity(0.55), lineWidth: 1))
@@ -188,7 +185,7 @@ struct CarvedChevrons: View {
 }
 
 /// A carved panel, after the owner's mockups: a lighter mahogany frame with brass corner plates, a
-/// title strip (chevrons, knot boxes, the title in brass), and the content on a darker inset.
+/// title strip (chevrons, star boxes, the title in brass), and the content on a darker inset.
 struct WoodCard<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
@@ -197,7 +194,7 @@ struct WoodCard<Content: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 CarvedChevrons()
-                KnotBox()
+                StarBox()
                 Text(title.uppercased())
                     .font(.system(.headline, design: .serif).weight(.heavy))
                     .tracking(1.4)
@@ -207,7 +204,7 @@ struct WoodCard<Content: View>: View {
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
-                KnotBox()
+                StarBox()
                 CarvedChevrons().scaleEffect(x: -1)
             }
             .padding(.horizontal, 14)
@@ -388,7 +385,7 @@ struct WoodToggle: View {
                 .font(.system(.body, design: .serif).weight(.medium))
                 .foregroundStyle(Palette.ivory)
         }
-        .toggleStyle(KnotToggleStyle())
+        .toggleStyle(StarToggleStyle())
     }
 }
 
@@ -430,8 +427,8 @@ struct WoodSegmented<Value: Hashable>: View {
     }
 }
 
-/// A switch carved for the game: a green track when on, dark wood when off, and a brass knot that slides.
-struct KnotToggleStyle: ToggleStyle {
+/// A switch carved for the game: a green track when on, dark wood when off, and a brass star that slides.
+struct StarToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button {
             withAnimation(.spring(duration: 0.25)) { configuration.isOn.toggle() }
@@ -450,7 +447,7 @@ struct KnotToggleStyle: ToggleStyle {
                         Circle().fill(RadialGradient(colors: [Palette.brassLight, Palette.brass, Palette.brassDark],
                                                      center: .init(x: 0.35, y: 0.3), startRadius: 0, endRadius: 20))
                         Circle().stroke(Palette.brassDark, lineWidth: 1)
-                        KnotGlyph(size: 13, color: Palette.brassDark)
+                        StarGlyph(size: 13, color: Palette.brassDark)
                     }
                     .frame(width: 30, height: 30)
                     .shadow(color: .black.opacity(0.45), radius: 2, y: 1)

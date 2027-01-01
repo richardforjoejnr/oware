@@ -101,39 +101,4 @@ object HeritageContent {
         Block.Para("Nam-nam is a Twi word (the language of the Akan peoples of Ghana) meaning \"to roam\", which describes the way the seeds keep travelling round the board in this version of the game. It is played all along the West African coast and in the Caribbean under many names: Jerin-Jerin among the Yoruba of Nigeria, Round and Round in Antigua. It is often the first version children learn, before the stricter tournament game, Abapa."),
         Block.Note("Where this app says 'it is said', it means tradition rather than documented history. Sources are listed in the project's cultural sources log. The artwork — board, seeds, icons, medallions and scenes — was generated with AI tools (Canva, Adobe Firefly, ChatGPT) and adapted for this app."),
     )
-
-    /**
-     * An Adinkra symbol the app draws, what it stands for and the one thing it is used for.
-     * A symbol is never decoration: it is used only where its meaning fits.
-     */
-    data class AdinkraSymbol(
-        val name: String,
-        /** In the words of `AdinkraIcons.swift`; sources are in docs/CULTURE_SOURCES.md. */
-        val meaning: String,
-        /** The button it marks (its spoken label on iOS), or null if no screen uses it yet. */
-        val usedFor: String?,
-    )
-
-    /**
-     * The glyphs of `AdinkraIcons.swift`. The Heritage screen itself shows none of them: on iOS
-     * they are the Undo and Hint buttons of the game screen, and Adinkrahene is drawn but not
-     * yet used.
-     */
-    val adinkra: List<AdinkraSymbol> = listOf(
-        AdinkraSymbol(
-            name = "Sankofa",
-            meaning = "Sankofa, the bird that turns its head to fetch the egg from its back: \"go back and take it\" — learning from the past.",
-            usedFor = "Undo",
-        ),
-        AdinkraSymbol(
-            name = "Nyansapo",
-            meaning = "Nyansapo, the wisdom knot: a strand looping out at each corner of a small square. Wisdom, ingenuity, patience.",
-            usedFor = "Hint",
-        ),
-        AdinkraSymbol(
-            name = "Adinkrahene",
-            meaning = "Adinkrahene, three concentric circles: greatness, leadership, the chief of the symbols.",
-            usedFor = null,
-        ),
-    )
 }

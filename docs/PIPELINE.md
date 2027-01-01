@@ -112,7 +112,9 @@ Branch protection on `main` is configured to require the CI check and a pull req
 ### C. Your Mac
 - **Xcode** (App Store, id 497799835) then `sudo xcode-select -s /Applications/Xcode.app` and open it once to accept the licence.
 - `./scripts/bootstrap.sh` (installs xcodegen, xcbeautify, swiftlint; generates every app's project).
-- Ruby 3.x for fastlane locally (optional; CI has it): `brew install ruby` then `bundle install`.
+- Ruby 3.4 or newer for fastlane locally (optional; CI uses 3.4): `brew install ruby` then
+  `bundle install`. `Gemfile.lock` fixes the fastlane version everywhere; to move to a newer one, run
+  `bundle update fastlane` and open a PR with the changed lock file.
 - Sign in to Xcode with your Apple ID (Settings → Accounts) to run on your own iPhone.
 
 ---

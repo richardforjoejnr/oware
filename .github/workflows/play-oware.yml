@@ -50,7 +50,7 @@ jobs:
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v4
       - uses: ruby/setup-ruby@v1
-        with: { ruby-version: "3.3", bundler-cache: true }
+        with: { ruby-version: "3.4", bundler-cache: true }
       - name: Number the build
         # Above the first build, uploaded by hand as 1000, and rising with every run. (Worked out
         # here: a workflow expression cannot add.)

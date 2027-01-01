@@ -48,6 +48,12 @@ final class AppSettings {
     /// nothing flies (the die just appears) and On can't be chosen.
     func diceThrow(reduceMotion: Bool) -> DiceAnimation { throwDiceOnBoard && !reduceMotion ? .full : .off }
 
+    /// The player has read the game screen's note that Reduce Motion stops the throw.
+    var motionNoteRead: Bool { didSet { defaults.set(motionNoteRead, forKey: "motionNoteRead") } }
+    /// Whether to show that note: once, and only when Reduce Motion is what stops the throw (owner,
+    /// 2026-12-13: it looked as if the throw had been taken out). Not when the player chose Off.
+    func showsMotionNote(reduceMotion: Bool) -> Bool { reduceMotion && throwDiceOnBoard && !motionNoteRead }
+
     /// Test launches are silent without touching what the player chose.
     let testMode: Bool
     var effectiveSound: Bool { soundOn && !testMode }
@@ -76,5 +82,6 @@ final class AppSettings {
         soundOn = defaults.object(forKey: "soundOn") as? Bool ?? true
         hapticsOn = defaults.object(forKey: "hapticsOn") as? Bool ?? true
         throwDiceOnBoard = defaults.object(forKey: "throwDiceOnBoard") as? Bool ?? true
+        motionNoteRead = defaults.bool(forKey: "motionNoteRead")
     }
 }

@@ -60,7 +60,7 @@ awale,mancala,ayo,warri,nam-nam,abapa,board game,strategy,seeds,african,ghana,ri
   and every level, chapter and board look is available to all users. Game Center is optional. The
   game works fully offline. Anonymous usage statistics (TelemetryDeck) are off until the player
   agrees: they are asked once, after their first finished game, and can change it in Settings, which
-  also links the privacy policy. Cultural content is traditional (Adinkra symbols, Kente colours); artwork is original."
+  also links the privacy policy. The app uses no Adinkra or Kente designs."
 
 ## What's new (1.0)
 First release.

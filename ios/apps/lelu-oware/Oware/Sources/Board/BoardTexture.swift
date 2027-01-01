@@ -89,31 +89,6 @@ enum BoardTexture {
         return SKTexture(image: image)
     }
 
-    /// A strip of the carved Kente relief, tiled along its length so the motifs never stretch.
-    static func band(named name: String, length: CGFloat, thickness: CGFloat) -> SKTexture {
-        let scale = min(UIScreen.main.scale, 3)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = scale
-        format.opaque = false
-        let size = CGSize(width: max(length, 1), height: max(thickness, 1))
-        let image = UIGraphicsImageRenderer(size: size, format: format).image { ctx in
-            guard let relief = UIImage(named: name) else { return }
-            let tileWidth = thickness * relief.size.width / relief.size.height
-            var x: CGFloat = -tileWidth * 0.5
-            while x < size.width {
-                relief.draw(in: CGRect(x: x, y: 0, width: tileWidth, height: thickness))
-                x += tileWidth
-            }
-            // Recess the band a little: dark line above, faint highlight below.
-            let cg = ctx.cgContext
-            cg.setFillColor(UIColor(white: 0, alpha: 0.45).cgColor)
-            cg.fill(CGRect(x: 0, y: 0, width: size.width, height: max(1, thickness * 0.05)))
-            cg.setFillColor(UIColor(red: 1, green: 0.85, blue: 0.6, alpha: 0.18).cgColor)
-            cg.fill(CGRect(x: 0, y: size.height - max(1, thickness * 0.04), width: size.width, height: max(1, thickness * 0.04)))
-        }
-        return SKTexture(image: image)
-    }
-
     private static func scaled(_ image: UIImage, to side: CGFloat) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

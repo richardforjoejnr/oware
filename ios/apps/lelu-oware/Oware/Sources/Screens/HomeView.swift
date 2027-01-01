@@ -339,7 +339,7 @@ struct HomeView: View {
                 WoodTile(title: "New game", subtitle: "against \(difficulty.displayName)", glyph: "plus") { startNewGame() }
                     .accessibilityIdentifier("btn-play-ai")
             } else {
-                WoodTile(title: "Riddles", subtitle: library.dailySolved ? "today's solved" : "one a day", glyph: "knot") { openPuzzles() }
+                WoodTile(title: "Riddles", subtitle: library.dailySolved ? "today's solved" : "one a day", glyph: "riddle") { openPuzzles() }
                     .accessibilityIdentifier("btn-puzzles")
             }
             WoodTile(title: "Journey", subtitle: progress.totalStars == 0 ? "across Ghana" : "\(progress.totalStars) stars", glyph: "map") { openJourney() }
@@ -392,7 +392,7 @@ struct HomeView: View {
                     .accessibilityIdentifier("btn-nearby")
             }
             if session.hasResumableGame {
-                WoodPlank(title: "Riddles", subtitle: library.dailySolved ? "today's solved · \(library.solvedIDs.count) of \(library.puzzles.count)" : "a new one every day", glyph: "knot", height: 56) { openPuzzles() }
+                WoodPlank(title: "Riddles", subtitle: library.dailySolved ? "today's solved · \(library.solvedIDs.count) of \(library.puzzles.count)" : "a new one every day", glyph: "riddle", height: 56) { openPuzzles() }
                     .accessibilityIdentifier("btn-puzzles")
             }
             WoodPlank(title: "Rules & heritage", subtitle: "how it is played", glyph: "info", height: 56) { openHeritage() }

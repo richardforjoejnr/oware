@@ -130,7 +130,7 @@ class GameSession(
     /** True while the computer is choosing its move. */
     var isThinking: Boolean by mutableStateOf(false)
 
-    /** Nyansapo: the house the strong engine suggests, shown for a moment. */
+    /** Hint: the house the strong engine suggests, shown for a moment. */
     var hintHouse: Int? by mutableStateOf(null)
 
     val rules: RuleSet get() = match.rules
@@ -328,7 +328,7 @@ class GameSession(
     }
 
     /**
-     * Nyansapo: the strong engine's suggestion for the position now, as work to run off the main
+     * Hint: the strong engine's suggestion for the position now, as work to run off the main
      * thread, or null when no hint is on offer. Show the answer with [showHint].
      */
     fun hintThinking(): (() -> Move?)? {
