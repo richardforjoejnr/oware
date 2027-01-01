@@ -120,6 +120,35 @@ class PerAppTests(unittest.TestCase):
             self.assertEqual(len(everything), 4)
             self.assertEqual(bump("1.0.0", [(t, "") for t in oware]), "1.0.1", "Ludo's feat does not make Oware 1.1.0")
 
+    def test_another_apps_feature_that_tidies_our_makefile_does_not_count(self):
+        with tempfile.TemporaryDirectory() as repo:
+            def run(*args):
+                subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+            run("init", "-q", "-b", "main")
+            run("config", "user.email", "t@example.com"); run("config", "user.name", "T")
+            run("commit", "-q", "--allow-empty", "-m", "chore: first")
+            # Merged the way GitHub does it: the PR title is the merge commit's body.
+            for branch, title, files in [
+                ("trotro", "feat(trotro): a third game", ["ios/apps/lelu-trotro/App.swift", "ios/apps/lelu-oware/Makefile"]),
+                ("board", "fix: oware board", ["ios/apps/lelu-oware/Board.swift", "ios/apps/lelu-oware/Makefile"]),
+            ]:
+                run("switch", "-q", "-c", branch)
+                for f in files:
+                    path = os.path.join(repo, f)
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, "a") as out:
+                        out.write(title)
+                run("add", "."); run("commit", "-q", "-m", "work")
+                run("switch", "-q", "main")
+                run("merge", "-q", "--no-ff", branch, "-m", f"Merge pull request #1 from x/{branch}", "-m", title)
+            here = os.getcwd()
+            os.chdir(repo)
+            try:
+                oware = [t for t, _ in titles_since(None, APP_PATHS["lelu-oware"])]
+            finally:
+                os.chdir(here)
+            self.assertEqual(oware, ["fix: oware board"])
+
     def test_changes_from_before_the_move_under_ios_still_count(self):
         for app, paths in APP_PATHS.items():
             self.assertIn(f"ios/apps/{app}", paths)

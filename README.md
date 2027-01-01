@@ -15,6 +15,7 @@ Native apps for iPhone and Android, with one set of tooling, CI and release lane
 |---|---|---|
 | **Lelu Oware**: Ghana's game of Oware | [`ios/apps/lelu-oware`](ios/apps/lelu-oware/README.md) | [`android/apps/lelu-oware`](android/apps/lelu-oware/docs/ANDROID.md) |
 | **Lelu Ludo**: Ludo as it is played in Ghana | [`ios/apps/lelu-ludo`](ios/apps/lelu-ludo/README.md) | Not started ([notes](android/apps/lelu-ludo/docs/ANDROID.md)) |
+| **Lelu TroTro**: a race through Accra (in development) | [`ios/apps/lelu-trotro`](ios/apps/lelu-trotro/README.md) | Not planned yet |
 
 ## Folder structure
 ```

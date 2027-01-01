@@ -1,5 +1,8 @@
 # Lelu Oware — iOS Game Plan (v0.2)
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 Title: **Lelu Oware** (chosen by owner, 2026-09-23).
 Status: the original plan (approved 2026-09-23), kept for history. Where it differs from what was built,
 the current picture is in [STATUS.md](STATUS.md) and [SERVICES.md](SERVICES.md): the game is free with

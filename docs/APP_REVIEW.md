@@ -106,5 +106,5 @@ before every TestFlight upload (`testflight-ludo.yml`). By hand, before the firs
 - **Review notes (4.3(b), a crowded category):** what makes it different: Ghana house rules (back,
   side and home kicks, walls, the black-star 6), a seven-lesson tutorial on the real board, computer
   opponents at four levels, original art.
-- **Cultural review (1.1):** confirm the four-loop knot used as an ornament (Mpatapo, the knot of
-  reconciliation) before shipping; see `ios/apps/lelu-ludo/docs/GAME_PLAN.md`.
+- **Cultural review (1.1, 5.2):** no Adinkra or Kente designs ship (the four-loop knot became a star on
+  2027-01-01); see "Protected designs" in `docs/DESIGN_PRINCIPLES.md`.

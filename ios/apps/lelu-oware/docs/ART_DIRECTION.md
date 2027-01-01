@@ -1,5 +1,8 @@
 # Art direction — the board, the seeds, the wood
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 Goal: the board in Lelu Oware should look like something a carver in Ahwiaa would sell you, lit the
 way Playdead lights a scene (GAME_PLAN §3.2b). This document records what real Ghanaian boards look
 like, where that comes from, and how the generated assets are used.

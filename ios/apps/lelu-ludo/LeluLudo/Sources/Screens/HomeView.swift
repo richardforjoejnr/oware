@@ -70,11 +70,11 @@ struct HomeView: View {
                 .accessibilityIdentifier("tile-support")
 
                 HStack(spacing: 12) {
-                    KnotGlyph(size: 16)
+                    StarGlyph(size: 16)
                     Text("\(settings.preset.title) rules")
                         .font(.system(.headline, design: .serif))
                         .foregroundStyle(Palette.brassLight)
-                    KnotGlyph(size: 16)
+                    StarGlyph(size: 16)
                 }
                 .padding(.horizontal, 22).padding(.vertical, 12)
                 .woodPanel(corner: 8)
@@ -236,7 +236,7 @@ struct LessonCard: View {
                         .minimumScaleFactor(0.75)
                     HStack(spacing: 6) {
                         Rectangle().fill(Palette.brass.opacity(0.6)).frame(height: 1)
-                        KnotGlyph(size: 11)
+                        StarGlyph(size: 11)
                         Rectangle().fill(Palette.brass.opacity(0.6)).frame(height: 1)
                     }
                     Text(chapter.summary)

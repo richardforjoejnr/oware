@@ -1,5 +1,8 @@
 # Android: plan and designs
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 How Lelu Oware and Lelu Ludo get to Android phones, as planned. Lelu Oware's app is built
 and on Google Play's test tracks; Lelu Ludo's is not started. Per-app notes: [Lelu Oware](../android/apps/lelu-oware/docs/ANDROID.md) and
 [Lelu Ludo](../android/apps/lelu-ludo/docs/ANDROID.md). Planned 2026-11-15. Brought up to date on

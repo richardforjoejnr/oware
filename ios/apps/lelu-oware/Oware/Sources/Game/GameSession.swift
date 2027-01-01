@@ -407,7 +407,7 @@ final class GameSession {
     /// Hints are offered in ordinary games and the Journey, never in riddles or the lesson.
     var canHint: Bool { mode.isResumable && humanToMove && !isHinting }
 
-    /// Nyansapo: show the strong engine's suggestion as a landing preview for a moment.
+    /// Hint: show the strong engine's suggestion as a landing preview for a moment.
     func requestHint() {
         guard canHint else { return }
         isHinting = true

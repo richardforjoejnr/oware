@@ -1,5 +1,8 @@
 # Lelu Ludo — art brief
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 What the app needs from the owner's art (made with ChatGPT), and how to make it so it drops in. The
 look follows `../../../../docs/DESIGN_PRINCIPLES.md` and the mock-ups of 3 October 2026: a carved
 dark-wood tray with brass corners, a cream painted board, flag colours, the black star at the centre.

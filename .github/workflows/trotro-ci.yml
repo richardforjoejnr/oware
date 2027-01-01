@@ -1,0 +1,44 @@
+name: Lelu TroTro CI
+
+# Lelu TroTro's CI (ios/apps/lelu-trotro, ios/packages/RaceEngine), as docs/MONOREPO.md describes:
+# the engine on Linux, the app on a macOS simulator, only when this app or its templates change.
+on:
+  pull_request:
+    paths:
+      - ios/apps/lelu-trotro/**
+      - ios/packages/RaceEngine/**
+      - .github/workflows/trotro-ci.yml
+      - .github/workflows/reusable-swift-package.yml
+      - .github/workflows/reusable-ios-app.yml
+  push:
+    branches: [main]
+    paths:
+      - ios/apps/lelu-trotro/**
+      - ios/packages/RaceEngine/**
+      - .github/workflows/trotro-ci.yml
+      - .github/workflows/reusable-swift-package.yml
+      - .github/workflows/reusable-ios-app.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trotro-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: RaceEngine
+    uses: ./.github/workflows/reusable-swift-package.yml
+    with:
+      package-path: ios/packages/RaceEngine
+      runner: linux
+
+  app:
+    name: iOS app
+    uses: ./.github/workflows/reusable-ios-app.yml
+    with:
+      app-dir: ios/apps/lelu-trotro
+      project: LeluTrotro.xcodeproj
+      scheme: LeluTrotro
+      artifact-name: TrotroTestResults

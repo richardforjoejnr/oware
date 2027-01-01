@@ -142,8 +142,8 @@ struct GameView: View {
 
             if session.mode.isResumable {
                 Button(action: { session.requestHint() }) {
-                    AdinkraGlyph(shape: Adinkra.Nyansapo(), size: 19,
-                                 color: session.canHint ? Theme.bone : Theme.ivoryDim.opacity(0.4))
+                    ActionGlyph(shape: ActionIcon.Bulb(), size: 21,
+                                color: session.canHint ? Theme.bone : Theme.ivoryDim.opacity(0.4))
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
@@ -156,8 +156,8 @@ struct GameView: View {
             // No undo on two phones (GAME_PLAN §3.2).
             if !isRemote {
             Button(action: { session.undo() }) {
-                AdinkraGlyph(shape: Adinkra.Sankofa(), size: 21,
-                             color: session.canUndo ? Theme.bone : Theme.ivoryDim.opacity(0.4))
+                ActionGlyph(shape: ActionIcon.Back(), size: 20,
+                            color: session.canUndo ? Theme.bone : Theme.ivoryDim.opacity(0.4))
                     .frame(width: 44, height: 44)
                     .contentShape(Circle())
             }

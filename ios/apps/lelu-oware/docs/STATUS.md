@@ -1,5 +1,8 @@
 # Lelu Oware — Project status & handoff
 
+> **Changed 2027-01-01:** no Lelu app uses Adinkra or Kente designs any more (see "Protected designs" in
+> [DESIGN_PRINCIPLES.md](../../../../docs/DESIGN_PRINCIPLES.md)). Where this page plans or records them, that is history.
+
 > **For a new Claude Code session:** read this file first, then `docs/GAME_PLAN.md` (this folder) and
 > `../../../docs/PIPELINE.md` (repo root). Start from "Now" below. Paths in this file are relative to
 > `ios/apps/lelu-oware/` unless they start with `../../`. Last updated: 2026-11-15.

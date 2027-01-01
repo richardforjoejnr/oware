@@ -12,4 +12,4 @@
 
 **Regional differences.** None: the app works the same in every region. It is in English; tip prices follow Apple's regional pricing.
 
-**Regulated industry or third-party material.** Not applicable. Oware is a traditional public-domain game; all artwork is original, made for this app; Adinkra symbols are used with their meanings, respectfully. No licensed third-party content.
+**Regulated industry or third-party material.** Not applicable. Oware is a traditional public-domain game; all artwork is original, made for this app; no Adinkra or Kente designs are used. No licensed third-party content.

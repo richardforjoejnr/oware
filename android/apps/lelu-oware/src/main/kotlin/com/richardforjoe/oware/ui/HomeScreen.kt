@@ -171,7 +171,7 @@ fun HomeScreen(
                 style = Theme.title().copy(textAlign = TextAlign.Center),
             )
             BasicText("Akwaaba · welcome", style = Theme.body().copy(color = Theme.ivoryDim))
-            // The Kente line: a thin stripe, an accent and no more.
+            // Three colours: a thin stripe, an accent and no more.
             Row(Modifier.padding(vertical = 10.dp).height(3.dp).widthIn(max = 120.dp).fillMaxWidth().clip(RoundedCornerShape(2.dp))) {
                 for (colour in listOf(Theme.gold, Theme.kenteRed, Theme.kenteGreen)) Box(Modifier.weight(1f).fillMaxSize().background(colour))
             }
@@ -205,7 +205,7 @@ fun HomeScreen(
             }
 
             WoodPlank("Journey", journeyLine, TestTags.JOURNEY, icon = R.drawable.wood_map, onClick = onJourney)
-            WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, icon = R.drawable.wood_knot, onClick = onPuzzles)
+            WoodPlank("Riddles", riddlesLine, TestTags.PUZZLES, icon = R.drawable.wood_riddle, onClick = onPuzzles)
             WoodPlank("Learn", "the five-minute lesson", TestTags.LEARN, icon = R.drawable.wood_book, onClick = onLearn)
 
             val moreLine = if (onOnline != null) "online, two players, rules" else "two players, the rules, settings"

@@ -11,11 +11,6 @@ struct BoardTheme: Identifiable, Hashable, Sendable {
     let woodTint: (r: CGFloat, g: CGFloat, b: CGFloat)
     /// 0 = texture only, 1 = flat tint colour.
     let tintStrength: CGFloat
-    let rimOpacity: CGFloat
-    /// Carved relief round the edge; otherwise plain hand-hewn edges.
-    var carvedFrame: Bool = true
-    /// Image used for the carved frame band when `carvedFrame` is on.
-    var frameTexture: String = "rimCarved"
     /// Fire-blackened edges, hinges and scratched hatch marks, like a village board.
     var rustic: Bool = false
     let backgroundTop: Color
@@ -28,29 +23,30 @@ struct BoardTheme: Identifiable, Hashable, Sendable {
 
     static let heritage = BoardTheme(
         id: "heritage", name: "Heritage", tagline: "Hand-finished Ghanaian hardwood",
-        woodTint: (1, 1, 1), tintStrength: 0, rimOpacity: 1, carvedFrame: false, rustic: false,
+        woodTint: (1, 1, 1), tintStrength: 0, rustic: false,
         backgroundTop: Color(red: 0.06, green: 0.04, blue: 0.03), backgroundBottom: Color(red: 0.06, green: 0.04, blue: 0.03))
 
     static let village = BoardTheme(
         id: "evening", name: "Village", tagline: "Hewn wood, fire-blackened edges",
-        woodTint: (1, 1, 1), tintStrength: 0, rimOpacity: 0.85, carvedFrame: false, rustic: true,
+        woodTint: (1, 1, 1), tintStrength: 0, rustic: true,
         backgroundTop: Color(red: 0.10, green: 0.06, blue: 0.04), backgroundBottom: Color(red: 0.04, green: 0.03, blue: 0.02))
 
     static let ebony = BoardTheme(
         id: "ebony", name: "Ebony", tagline: "Black wood, quiet gold",
-        woodTint: (0.45, 0.42, 0.42), tintStrength: 0.55, rimOpacity: 0.6,
+        woodTint: (0.45, 0.42, 0.42), tintStrength: 0.55,
         backgroundTop: Color(red: 0.03, green: 0.03, blue: 0.035), backgroundBottom: Color(red: 0.02, green: 0.02, blue: 0.025))
 
     static let coast = BoardTheme(
         id: "coast", name: "Cape Coast", tagline: "Sun-bleached wood by the sea",
-        woodTint: (1.0, 0.92, 0.78), tintStrength: 0.35, rimOpacity: 0.7,
+        woodTint: (1.0, 0.92, 0.78), tintStrength: 0.35,
         backgroundTop: Color(red: 0.05, green: 0.10, blue: 0.13), backgroundBottom: Color(red: 0.03, green: 0.06, blue: 0.08))
 
-    static let kente = BoardTheme(
-        id: "kente", name: "Kente", tagline: "Gold on deep green",
-        woodTint: (0.95, 0.80, 0.45), tintStrength: 0.28, rimOpacity: 0.9,
+    /// The id is from its first name, so a saved choice still finds it.
+    static let gold = BoardTheme(
+        id: "kente", name: "Gold", tagline: "Gold on deep green",
+        woodTint: (0.95, 0.80, 0.45), tintStrength: 0.28,
         backgroundTop: Color(red: 0.05, green: 0.12, blue: 0.08), backgroundBottom: Color(red: 0.03, green: 0.07, blue: 0.05))
 
-    static let all: [BoardTheme] = [.heritage, .village, .ebony, .coast, .kente]
+    static let all: [BoardTheme] = [.heritage, .village, .ebony, .coast, .gold]
     static func named(_ id: String) -> BoardTheme { all.first { $0.id == id } ?? .heritage }
 }
