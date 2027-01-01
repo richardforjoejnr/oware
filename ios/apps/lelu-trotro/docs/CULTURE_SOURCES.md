@@ -15,6 +15,7 @@ Everything here is waiting for the owner's review.
 | The mate leans out on the right and circles a finger for Circle | `StreetLife.swift` | [Columbia](https://news.climate.columbia.edu/2010/09/29/report-from-the-field-the-tro-tro-an-essential-mode-of-transport-in-accra-ghana/). The pointing and dancing are ours |
 | A monument with a fountain basin at Circle | `City.swift` | A simple column with a star, not a copy. To confirm |
 | The market lane beside Makola, and the crowd on lap 3 | `Street.swift`, `City.swift` | Made up |
+| Fitters bent over their work, people waving | `StreetLife.swift` | To confirm |
 | Adinkra and Kente designs | Nowhere in the app | They need permission: `docs/DESIGN_PRINCIPLES.md` |
 | Real brands (telecoms, banks) | Nowhere in the app | They appear in `art/reference/`, which does not ship |
 | Back-window sayings: No Hurry, Still Blessed, Try and See, One Day; plates such as GR 2300-20 | `Van.swift` | Sayings in the local style ("Try and See" seen in a photograph). Plates made up, in the real pattern |

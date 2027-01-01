@@ -11,6 +11,6 @@ swift art/make_cutouts.swift                          # redraw the painted figur
 ```
 
 Launch flags: `--race` skips the menu. `--autopilot`, `--laps=1` and `--fast=6` run a race for tests;
-`--keep` saves its time and run, to race against. `--light=1` is evening, `2` is rain. These open the street
+`--keep` saves its time and run, to race against. `--light=1` is evening, `2` is rain, `--mirror` swaps left and right. These open the street
 without a race: `--at=560` holds still 560 m along the course, `--close=1` with it looks at the
 pavement, `--measure=60` prints the frame rate after a minute.

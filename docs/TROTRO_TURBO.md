@@ -216,10 +216,14 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
 - F: the monument at Circle, phone stall, marked drains, red dust.
 - H: day, evening and rain from race to race (only the look changes). Race of the day: the same rivals and light
   for everybody on that date. Pass the phone: two to four people, two laps each, the quickest wins.
+- H: "Mirrored road", after the first win: the same race with left and right swapped. Times count the same.
+- F: people who wave and fitters at work. They move, they stay on the pavement.
 - Medals are now gold under 1:13, silver 1:18, bronze 1:25, and best times start again.
 - The cloth on the home picture and on the spare van is plain: both looked like Kente.
 - Simulated, 60 races a driver: one who takes 80% of the treats wins all 60, 60% wins 33, 40% wins 3. Faster rivals:
   all of them wins 47 (57 through the lane), 60% wins 1. Real thumbs still have to say.
+- Left of B to H: a warmer daylight (the evening look covers some of it), and G, which needs real people: the
+  mate's voice, market and crowd recordings, a highlife tune.
 - Not measured: speed on a phone with all this in it (no phone was connected), and everything listed before.
 
 ## 10. The plan for this track
