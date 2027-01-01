@@ -146,6 +146,7 @@ private struct HelpView: View {
                 row("hand.tap", "Hold the left or right side of the screen to steer. Your tro-tro drives itself.")
                 row("drop.fill", "Drive through water to go faster. Sobolo is gentler and lasts longer.")
                 row("flame.fill", "Kelewele is hot: very fast, and soon over.")
+                row("wind", "Drive close behind another tro-tro, in its wind lines. They turn gold, then you shoot forward.")
                 row("leaf.fill", "Leaves on the road mean something has broken down ahead.")
                 row("arrow.turn.up.right", "Keep to the inside of a bend: it is shorter.")
                 row("arrow.triangle.branch", "From the second lap the market lane is open. It is short, and narrow.")

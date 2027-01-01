@@ -210,3 +210,8 @@ extension Treat.Kind {
         return next > 0 ? .right : .left
     }
 }
+
+extension Boost {
+    var words: String { switch self { case .treat(let t): t.words; case .slipstream: "Slipstream!" } }
+    var symbol: String { switch self { case .treat(.kelewele): "flame.fill"; case .treat: "drop.fill"; case .slipstream: "wind" } }
+}

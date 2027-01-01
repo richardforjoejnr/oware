@@ -16,6 +16,9 @@ enum RaceMode: Equatable {
 
 enum Light: CaseIterable { case day, evening, rain }
 
+/// What gave the van its push.
+enum Boost: Equatable { case treat(Treat.Kind), slipstream }
+
 /// Which side of the screen is being held. Both together, or neither, is straight on.
 struct Steering: Equatable {
     var left = false, right = false
@@ -32,8 +35,8 @@ struct Steering: Equatable {
     private(set) var position = 4
     /// Kilometres an hour, in steps of two so it can be read.
     private(set) var speed = 0
-    /// The treat that is pushing the van now.
-    private(set) var boosting: Treat.Kind?
+    /// What is pushing the van now.
+    private(set) var boosting: Boost?
     private(set) var best: Double?
     private(set) var isNewBest = false
     private(set) var isFirstFinish = false
@@ -58,6 +61,7 @@ struct Steering: Equatable {
     @ObservationIgnored private var previous: [Car]
     /// The last treat the player drove through, so it can vanish.
     @ObservationIgnored private(set) var taken: Int?
+    @ObservationIgnored private var boost: Boost?
     @ObservationIgnored var onEvent: ((Race.Event) -> Void)?
     @ObservationIgnored private var owed = 0.0
     @ObservationIgnored private var sinceFinish = 0.0
@@ -195,7 +199,8 @@ struct Steering: Equatable {
     private func handle(_ event: Race.Event) {
         onEvent?(event)
         switch event {
-        case .treat(let n): boosts += 1; taken = n
+        case .treat(let n): boosts += 1; taken = n; boost = .treat(race.treats[n].kind)
+        case .slipstream: boosts += 1; boost = .slipstream
         case .hole: knockStrength = 0.7; knocks += 1
         case .scrape: knockStrength = 0.5; knocks += 1
         case .bump(let hard): knockStrength = 0.35 + hard * 0.65; knocks += 1
@@ -225,14 +230,14 @@ struct Steering: Equatable {
         set(\.phase, race.phase); set(\.countdown, race.countdown); set(\.lap, race.lap)
         set(\.time, race.phase == .finished ? race.time : (race.time * 10).rounded(.down) / 10)
         set(\.position, race.position); set(\.lastLapCall, race.phase == .racing && race.time < callUntil && race.lap == laps && laps > 1)
-        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.phase == .racing && race.player.boost > 0 ? taken.map { race.treats[$0].kind } : nil)
+        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.phase == .racing && race.player.boost > 0 ? boost : nil)
         if split != nil, race.phase != .racing || race.time > splitUntil { split = nil }
     }
 
     /// What a time is worth. Gold is a clean drive that finds nearly everything.
     enum Medal: String, CaseIterable {
         case gold, silver, bronze
-        var under: Double { switch self { case .gold: 73; case .silver: 78; case .bronze: 85 } }
+        var under: Double { switch self { case .gold: 72; case .silver: 76; case .bronze: 83 } }
         static func earned(_ time: Double) -> Medal? { allCases.first { time < $0.under } }
         /// The one to go for next, given the best so far.
         static func next(after best: Double?) -> Medal? { allCases.last { (best ?? .infinity) >= $0.under } }

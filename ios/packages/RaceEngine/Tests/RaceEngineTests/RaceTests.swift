@@ -144,6 +144,55 @@ import Testing
         }
     }
 
+    // MARK: Slipstream
+
+    /// Player behind one rival on the festival straight, kept in line by hand. Returns the step the push came.
+    private func follow(gap: Double, side: Double = 0, speed: Double = 34, steps: Int = 90) -> (Race, Int?) {
+        var r = racing(rivals: 1)
+        for n in 1...steps {
+            r.placeSideForTesting(0, distance: 20 + Double(n) * 0.5, offset: side, speed: speed)
+            r.placeSideForTesting(1, distance: 20 + gap + Double(n) * 0.5, offset: 0, speed: speed)
+            if r.step(steer: 0).contains(.slipstream) { return (r, n) }
+        }
+        return (r, nil)
+    }
+
+    /// It must come every time, from either side, near or far, after the same wait.
+    @Test(arguments: [6.0, 10, 17], [-1.4, 0, 1.4]) func aMomentBehindAnotherVanAlwaysGivesAPush(gap: Double, side: Double) {
+        let (r, at) = follow(gap: gap, side: side)
+        #expect(at.map { (41...44).contains($0) } == true, "\(String(describing: at))")
+        #expect(r.player.speed >= 34 + r.handling.wakePush * 0.6 && r.player.boost > 1.2 && r.player.tow == 0)
+    }
+
+    @Test func noPushFromBesideTooFarBackOrCrawling() {
+        #expect(follow(gap: 10, side: 2).1 == nil && follow(gap: 20).1 == nil && follow(gap: 10, speed: 12).1 == nil)
+    }
+
+    /// On the festival straight, where no water helps the rival away: follow, take the push, steer round.
+    @Test func theSlipstreamTakesYouPast() {
+        for side in [-0.8, 0, 0.8] {
+            var r = racing(rivals: 1), steps = 0, came = false
+            r.placeForTesting(0, distance: 880, offset: side, speed: 34); r.placeForTesting(1, distance: 889, offset: 0, speed: 34)
+            while r.player.distance < r.cars[1].distance + 5, steps < 300 {
+                let want = r.cars[1].offset + (came ? (r.cars[1].offset > 0 ? -2.7 : 2.7) : side)
+                came = r.step(steer: min(1, max(-1, (want - r.player.offset) * 0.6))).contains(.slipstream) || came; steps += 1
+            }
+            #expect(came && steps < 240, "from \(side): \(came), \(steps) steps")
+        }
+    }
+
+    /// Thumbs wobble: a moment out of line loses a little, and a long one loses it all.
+    @Test func aWobbleDoesNotLoseTheSlipstream() {
+        var (r, _) = follow(gap: 10, steps: 33)
+        let had = r.player.tow
+        for n in 1...30 {
+            r.placeSideForTesting(0, distance: 50 + Double(n) * 0.5, offset: 3, speed: 34); r.placeSideForTesting(1, distance: 60 + Double(n) * 0.5, offset: 0, speed: 34)
+            r.step(steer: 0)
+            if n == 6 { #expect(r.player.tow > had * 0.6) }
+        }
+        #expect(had > 0.7 && r.player.tow == 0)
+    }
+
     // MARK: On the road
 
     /// Straight into the lorry, the cart and the waiting tro-tro: a knock, then past it. Never stuck.
@@ -238,9 +287,9 @@ import Testing
     }
 
     @Test func fasterRivalsAreHarderButCanBeBeaten() {
-        func wins(quick: Bool) -> Int { (1...24).count { thumbs(Race(quick: quick, seed: UInt64($0)), late: 12, band: 0.25).0.position == 1 } }
+        func wins(quick: Bool) -> Int { (1...96).count { thumbs(Race(quick: quick, seed: UInt64($0)), late: 12, band: 0.25).0.position == 1 } }
         let easy = wins(quick: false), hard = wins(quick: true)
-        #expect(hard < easy - 3 && hard >= 4, "won \(easy) and \(hard) of 24")
+        #expect(hard < easy - 5 && hard >= 16, "won \(easy) and \(hard) of 96")
     }
 
     /// Somebody good enough to lead should still be chased, not left alone on the road.

@@ -47,7 +47,7 @@ struct RaceView: View {
     var updates: EventSubscription?
     var upright = true
     private var stage: Stage?
-    private var racers: [Racer] = [], treats: [Entity] = [], tyres: Tyres?
+    private var racers: [Racer] = [], treats: [Entity] = [], tyres: Tyres?, wake: Wake?
     // Made with the scene, because how they are painted depends on the road.
     private lazy var loader = Loader()
     private lazy var mate = Mate(shirt: 0xB8322C)
@@ -85,6 +85,7 @@ struct RaceView: View {
         let tyres = Tyres(vans: racers.map(\.root))
         self.tyres = tyres
         root.addChild(tyres.root)
+        let wake = Wake(); self.wake = wake; root.addChild(wake.root)
         session.onEvent = { [weak self, weak session] event in
             self?.sound.play(event, lastLap: session?.totalLaps ?? 3)
             switch event {
@@ -115,6 +116,7 @@ struct RaceView: View {
             if i > 0 { racer.root.components.set(OpacityComponent(opacity: Float(min(1, max(0.2, max((5 - back) / 2, (back - 13) / 2)))))) }
         }
         clock += seconds
+        showWake(stage, session, player: player.distance, going: going, calm: calm)
         let open = session.race.laneOpen
         for (n, w) in treats.enumerated() {
             let treat = session.race.treats[n]
@@ -146,12 +148,25 @@ struct RaceView: View {
         jolt = max(0, jolt - seconds * 4)
         sound.engine(speed: player.speed, running: !session.paused && !session.showResult)
         sound.skid(going ? abs(player.slide) : 0)
+        sound.tow(going ? session.race.player.tow : 0)
         sound.scrape(going && session.race.player.scrape > 0)
         let count = session.phase == .countdown ? session.countdown : session.resuming
         if count != counted { counted = count; if count > 0 { sound.count() } }
         let now = session.race.cars.dropFirst().map { $0.distance > session.race.player.distance }
         if session.phase == .racing, going, zip(now, ahead).contains(where: { $0 != $1 }) { sound.passing() }
         ahead = now
+    }
+}
+
+extension RaceScene {
+    /// Wind lines behind the van ahead, wherever its slipstream can be caught. Away while a push lasts.
+    private func showWake(_ stage: Stage, _ session: RaceSession, player: Double, going: Bool, calm: Bool) {
+        let race = session.race, h = race.handling
+        let ahead = race.leading(0) ?? race.cars.indices.dropFirst().filter { race.cars[$0].distance > race.player.distance && race.cars[$0].distance < race.player.distance + h.wakeLength + 16 && race.cars[$0].speed >= h.wakeSpeed }
+            .min { race.cars[$0].distance < race.cars[$1].distance }
+        guard session.phase == .racing, !session.showResult, race.player.boost == 0, let ahead else { wake?.hide(); return }
+        let van = session.shown(ahead)
+        wake?.show(stage.track, behind: van.distance, offset: van.offset, length: h.wakeLength, tow: race.player.tow, clock: going && !calm ? clock : 0)
     }
 }
 
@@ -304,7 +319,7 @@ struct RaceHUD: View {
                         .font(.system(size: 52, weight: .bold, design: .serif)).foregroundStyle(Look.goldLight).shadow(color: .black.opacity(0.8), radius: 5, y: 2)
                         .transition(.scale.combined(with: .opacity)).allowsHitTesting(false).accessibilityIdentifier("call")
                 } else if let treat = session.boosting, !session.paused {
-                    Label(treat.words, systemImage: treat == .kelewele ? "flame.fill" : "drop.fill").font(.title2.weight(.bold)).foregroundStyle(Look.night)
+                    Label(treat.words, systemImage: treat.symbol).font(.title2.weight(.bold)).foregroundStyle(Look.night)
                         .padding(.horizontal, 18).frame(height: 44).background(Look.goldLight, in: Capsule())
                         .transition(.scale.combined(with: .opacity)).allowsHitTesting(false)
                 }

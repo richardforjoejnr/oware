@@ -19,6 +19,11 @@ public struct Handling: Sendable {
     /// Running into something solid, and a hole in the road.
     public var knockSpeed = 14.0, knockTime = 0.3
     public var holeSpeed = 27.0, holeTime = 0.3
+    /// Slipstream: how far behind another van its wake reaches, how far to the side,
+    /// how fast a van must be going, how many seconds in it earn a push, and what the push is.
+    public var wakeLength = 18.0, wakeWidth = 1.5, wakeSpeed = 20.0
+    public var wakeTime = 0.7
+    public var wakePush = 12.0, wakePushTime = 1.3
     public var halfWidth = 1.25, vanLength = 4.7, vanWidth = 2.45
     public init() {}
 }
@@ -34,6 +39,8 @@ public struct Car: Equatable, Sendable {
     /// Seconds of a treat left, and what it adds to the speed.
     public internal(set) var boost = 0.0
     public internal(set) var push = 0.0
+    /// How much of a slipstream has been gathered, 0 to 1. At 1 it turns into a push.
+    public internal(set) var tow = 0.0
     public internal(set) var scrape = 0.0
     /// Slowed for a moment by a hole or a knock, to this speed.
     public internal(set) var slow = 0.0
@@ -50,7 +57,7 @@ public struct Car: Equatable, Sendable {
 public struct Race: Sendable {
     public enum Phase: Equatable, Sendable { case countdown, racing, finished }
     /// What happened to the player. A bump says how hard, 0 to 1.
-    public enum Event: Equatable, Sendable { case go, lap(Int), treat(Int), scrape, hole, bump(Double), finish }
+    public enum Event: Equatable, Sendable { case go, lap(Int), treat(Int), slipstream, scrape, hole, bump(Double), finish }
 
     public static let tick = 1.0 / 60
     public static let countdownSeconds = 3
@@ -143,6 +150,8 @@ public struct Race: Sendable {
             let happened = move(i, steer: wheels[i], pace: pace)
             if i == 0 { events += happened }
         }
+        let towed = cars.indices.map { gather($0) }
+        if towed[0] { events.append(.slipstream) }
         if let hard = standing() { if ticks - lastCrash >= Self.bumpPause { events.append(.bump(hard)) }; lastCrash = ticks }
         let bumped = separate()
         if let bumped, !touching, ticks - lastBump >= Self.bumpPause { events.append(.bump(bumped)); lastBump = ticks }
@@ -159,6 +168,7 @@ public struct Race: Sendable {
         ticks += 1
         let wheels = [Driver.good.steer(car: 0, in: self)] + rivals.indices.map { rivals[$0].steer(car: $0 + 1, in: self) }
         for i in cars.indices { _ = move(i, steer: wheels[i], pace: cars[i].finish == nil ? rivals[max(0, i - 1)].pace : 0.55) }
+        for i in cars.indices { cars[i].tow = 0 }
         cars[0].boost = 0
         _ = standing(); _ = separate()
     }
@@ -215,6 +225,28 @@ public struct Race: Sendable {
         }
         cars[i] = car
         return events
+    }
+
+    /// The van whose wake this one is in: the nearest just ahead, in line and at speed.
+    public func leading(_ i: Int) -> Int? {
+        let car = cars[i], h = handling
+        guard car.speed >= h.wakeSpeed else { return nil }
+        return cars.indices.filter { j in
+            let gap = cars[j].distance - car.distance
+            return j != i && gap > 0 && gap < h.wakeLength && abs(cars[j].offset - car.offset) < h.wakeWidth && cars[j].speed >= h.wakeSpeed
+        }.min { cars[$0].distance < cars[$1].distance }
+    }
+
+    /// Slipstream, the same for every van. A wobble out of the wake loses a little, not everything, and a
+    /// van already on a push waits until it is over, so no push is ever wasted. True when the push comes.
+    private mutating func gather(_ i: Int) -> Bool {
+        let h = handling
+        guard cars[i].boost == 0, leading(i) != nil else { cars[i].tow = max(0, cars[i].tow - Self.tick * 2); return false }
+        cars[i].tow += Self.tick / h.wakeTime
+        guard cars[i].tow >= 1 else { return false }
+        cars[i].tow = 0; cars[i].boost = h.wakePushTime; cars[i].push = h.wakePush; cars[i].slow = 0
+        cars[i].speed = max(cars[i].speed, h.cruise + h.wakePush * 0.6)
+        return true
     }
 
     private func crossed(_ places: [Double], from a: Double, to b: Double) -> Int? {
@@ -281,8 +313,12 @@ public struct Race: Sendable {
     }
 
     mutating func moveForTesting(distance: Double, offset: Double) { cars[0].distance = distance; cars[0].offset = offset }
+    /// Puts a van somewhere and leaves its boost and slipstream as they are.
+    mutating func placeSideForTesting(_ i: Int, distance: Double, offset: Double, speed: Double) {
+        cars[i].distance = distance; cars[i].offset = offset; cars[i].speed = speed; cars[i].drift = 0
+    }
     mutating func placeForTesting(_ i: Int = 0, distance: Double, offset: Double, speed: Double) {
-        cars[i].distance = distance; cars[i].offset = offset; cars[i].speed = speed; cars[i].drift = 0; cars[i].boost = 0; cars[i].push = 0; cars[i].slow = 0; cars[i].slide = 0
+        cars[i].distance = distance; cars[i].offset = offset; cars[i].speed = speed; cars[i].drift = 0; cars[i].boost = 0; cars[i].push = 0; cars[i].slow = 0; cars[i].slide = 0; cars[i].tow = 0
     }
 }
 

@@ -5,9 +5,9 @@ import RaceEngine
 /// Follows the Silent switch, and mixes with the player's own music.
 @MainActor final class RaceSound {
     static let key = "sound"
-    private let engine = AVAudioEngine(), motor = AVAudioPlayerNode(), pitch = AVAudioUnitVarispeed(), effects = AVAudioPlayerNode(), tyres = AVAudioPlayerNode(), knocks = AVAudioPlayerNode(), calls = AVAudioPlayerNode(), barrier = AVAudioPlayerNode()
+    private let engine = AVAudioEngine(), motor = AVAudioPlayerNode(), pitch = AVAudioUnitVarispeed(), effects = AVAudioPlayerNode(), tyres = AVAudioPlayerNode(), knocks = AVAudioPlayerNode(), calls = AVAudioPlayerNode(), barrier = AVAudioPlayerNode(), wind = AVAudioPlayerNode()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-    private var squeal: AVAudioPCMBuffer?, hum: AVAudioPCMBuffer?, splash: AVAudioPCMBuffer?, knock: AVAudioPCMBuffer?, go: AVAudioPCMBuffer?, beep: AVAudioPCMBuffer?, horn: AVAudioPCMBuffer?, horns: AVAudioPCMBuffer?, grind: AVAudioPCMBuffer?, pass: AVAudioPCMBuffer?
+    private var squeal: AVAudioPCMBuffer?, hum: AVAudioPCMBuffer?, splash: AVAudioPCMBuffer?, knock: AVAudioPCMBuffer?, go: AVAudioPCMBuffer?, beep: AVAudioPCMBuffer?, horn: AVAudioPCMBuffer?, horns: AVAudioPCMBuffer?, grind: AVAudioPCMBuffer?, pass: AVAudioPCMBuffer?, rushing: AVAudioPCMBuffer?, gust: AVAudioPCMBuffer?
     private var ready = false
     private var on: Bool { UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true }
 
@@ -53,7 +53,11 @@ import RaceEngine
         grind = buffer(1) { t in rough += (noise() - rough) * 0.5; return rough * (0.55 + 0.45 * tone(31, t)) * 0.5 }
         var air: Float = 0
         pass = buffer(0.5) { t in air += (noise() - air) * 0.16; return (air * 1.2 + tone(150 - 80 * t, t) * 0.25) * Float(sin(.pi * t / 0.5)) }
-        for n in [knocks, calls, barrier] { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: format) }
+        // Wind: a soft loop that swells in another van's wake, and a gust when it throws you forward.
+        var breeze: Float = 0, blow: Float = 0
+        rushing = buffer(1) { t in breeze += (noise() - breeze) * 0.1; return breeze * (1 + 0.25 * tone(3, t)) }
+        gust = buffer(0.8) { t in blow += (noise() - blow) * Float(0.08 + 0.35 * t); return (blow * 1.3 + tone(180 + 320 * t, t) * 0.14) * Float(min(1, t * 14) * pow(1 - t / 0.8, 1.3)) }
+        for n in [knocks, calls, barrier, wind] { engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: format) }
         engine.attach(tyres); engine.connect(tyres, to: engine.mainMixerNode, format: format)
         for n in [motor, effects, pitch] { engine.attach(n) }
         engine.connect(motor, to: pitch, format: format); engine.connect(pitch, to: engine.mainMixerNode, format: format)
@@ -76,6 +80,7 @@ import RaceEngine
             guard (try? engine.start()) != nil, let hum else { return }
             motor.stop(); motor.scheduleBuffer(hum, at: nil, options: .loops); motor.play(); effects.play(); knocks.play(); calls.play()
             if let grind { barrier.stop(); barrier.volume = 0; barrier.scheduleBuffer(grind, at: nil, options: .loops); barrier.play() }
+            if let rushing { wind.stop(); wind.volume = 0; wind.scheduleBuffer(rushing, at: nil, options: .loops); wind.play() }
             if let squeal { tyres.stop(); tyres.volume = 0; tyres.scheduleBuffer(squeal, at: nil, options: .loops); tyres.play() }
         }
         pitch.rate = Float(0.8 + speed / 34 * 1.1)
@@ -95,6 +100,12 @@ import RaceEngine
         barrier.volume += ((rubbing ? 0.3 : 0) - barrier.volume) * 0.3
     }
 
+    /// Called every frame: how much slipstream has been gathered, 0 to 1.
+    func tow(_ amount: Double) {
+        guard engine.isRunning else { return }
+        wind.volume += (Float(amount * 0.6) - wind.volume) * 0.3
+    }
+
     /// 3, 2, 1.
     func count() { say(beep) }
     /// A van goes by.
@@ -111,6 +122,7 @@ import RaceEngine
     func play(_ event: Race.Event, lastLap: Int = 3) {
         switch event {
         case .treat: say(splash, on: effects)
+        case .slipstream: say(gust, on: effects)
         case .hole: say(knock, on: knocks, volume: 0.8)
         case .bump(let hard): say(knock, on: knocks, volume: Float(0.35 + hard * 0.65))
         case .scrape: say(knock, on: knocks, volume: 0.6)

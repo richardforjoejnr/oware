@@ -238,6 +238,16 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
 - **The start:** a dark first screen, and the city is built behind the menu.
 - Tried and dropped: simply letting rivals drive faster when behind. It hardly changed anything.
 
+**2027-01-01, slipstream** (the owner asked for "a short boost from being behind, like F1 or Mario Kart")
+- Drive in the wind lines behind another tro-tro for 0.7 s. They fill with gold, then push you: 12 m/s more for
+  1.3 s, with a sign, a gust and a tap in the hand. It reaches 18 m back. No button.
+- It comes every time. Wobbling out of line loses a little, not all of it. It waits while another boost lasts.
+- Every van can use it, rivals too, also behind the player. It needs about 72 km/h, so not in the first second or so.
+- Simulated, 150 races a driver: about 6 a race for a casual driver, 3 for a practised one. Who wins hardly changes
+  (practised 67% to 64-69%, casual 20% to 20-25%); places change hands more (casual 17 to 28 times a race).
+- Races are 1.5 to 3 s quicker, so medals are now gold under 1:12, silver 1:16, bronze 1:23. Best times stay.
+- Every number is in `Handling` (`wake...`).
+
 ## 10. The plan for this track
 
 **The bar, in the owner's words:** fun and "forever loved like Mario Kart", but for Accra: our culture, life

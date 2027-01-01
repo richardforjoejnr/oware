@@ -55,6 +55,23 @@ import XCTest
         XCTAssertEqual(RaceSession(defaults: defaults).best, slow.time)
     }
 
+    func testASlipstreamIsNamedAndFelt() {
+        let s = RaceSession(defaults: defaults)
+        var came = false
+        s.onEvent = { if $0 == .slipstream { came = true } }
+        // Sit behind whichever van is ahead until the push comes.
+        for _ in 0..<3_000 where !came {
+            let me = s.race.player, ahead = s.race.cars.dropFirst().filter { $0.distance > me.distance }.min { $0.distance < $1.distance }
+            let way = (ahead?.offset ?? 0) - me.offset
+            s.steering = Steering(left: way < -0.4, right: way > 0.4)
+            let before = s.boosts
+            s.advance(1.0 / 60)
+            if came { XCTAssertEqual(s.boosting, .slipstream); XCTAssertEqual(s.boosts, before + 1) }
+        }
+        XCTAssertTrue(came)
+        XCTAssertEqual(Boost.slipstream.words, "Slipstream!")
+    }
+
     func testEveryPressIsFeltDuringTheCountdown() {
         let s = RaceSession(defaults: defaults)
         s.steering.right = true
@@ -117,9 +134,11 @@ import XCTest
         let again = RaceSession(laps: 1, defaults: defaults)
         XCTAssertEqual(again.ghost, first.ghost)
         XCTAssertNil(again.ghostNow, "nothing is shown before go")
-        for _ in 0..<600 { again.advance(1.0 / 60) }
+        // Rivals differ every race, so this one rubs along the barrier: slower whatever they do.
+        again.steering.left = true
+        for _ in 0..<1_200 { again.advance(1.0 / 60) }
         let g = try XCTUnwrap(again.ghostNow)
-        XCTAssertGreaterThan(g.distance, again.race.player.distance, "the better run is ahead of a van that does not steer")
+        XCTAssertGreaterThan(g.distance, again.race.player.distance, "the better run is ahead of one on the barrier")
         for _ in 0..<40_000 where again.phase != .finished { again.advance(1.0 / 60) }
         XCTAssertEqual(RaceSession(defaults: defaults).ghost, first.ghost, "a slower run does not replace it")
     }
