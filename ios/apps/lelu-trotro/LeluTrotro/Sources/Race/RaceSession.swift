@@ -110,10 +110,13 @@ struct Steering: Equatable {
 
     var totalLaps: Int { laps }
 
+    /// Whether the next ordinary race is on the mirrored road.
+    static func wantsMirror(_ defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: mirrorKey) || Flags.has("mirror") }
+
     /// A new race of this kind, from the menu.
     func start(_ new: RaceMode, today: Date = .now) {
         mode = new; turns = []; roundBest = nil
-        mirrored = new == .free && (defaults.bool(forKey: Self.mirrorKey) || Flags.has("mirror"))
+        mirrored = new == .free && Self.wantsMirror(defaults)
         if case .daily(let day) = new { dailyBest = defaults.integer(forKey: "daily.day") == day ? defaults.double(forKey: "daily.best") : nil }
         else { dailyBest = nil }
         restart()

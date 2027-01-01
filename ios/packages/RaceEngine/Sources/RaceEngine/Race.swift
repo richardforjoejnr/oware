@@ -5,8 +5,9 @@ public struct Handling: Sendable {
     /// A van drives itself up to this, in metres a second (about 120 km/h).
     public var cruise = 34.0
     public var acceleration = 15.0
-    /// Sideways speed at full steering, and how quickly the van answers.
-    public var steering = 13.0
+    /// Sideways speed at full steering, and how quickly the van answers. Thumbs are all or nothing, so a
+    /// quicker van than this is thrown from barrier to barrier.
+    public var steering = 10.0
     public var response = 14.0
     /// How much a bend pushes a van to its outside.
     public var pull = 0.12
@@ -79,7 +80,7 @@ public struct Race: Sendable {
         cars = Array([Car(distance: -18, offset: 2.6), Car(distance: -9, offset: 2.6), Car(distance: -9, offset: -2.6), Car(distance: -17, offset: -2.6)].prefix(count + 1))
         var random = SplitMix64(state: seed)
         rivals = Driver.rivals.prefix(count).map { d in
-            var d = d; d.pace += (random.unit() - 0.5) * 0.04; if quick { d.pace += Driver.quickPace; d.top += Driver.quickPace; d.appetite = min(1, d.appetite + 0.12); d.usesLane = true }; d.mood = UInt64(random.unit() * 1e9); return d
+            var d = d; d.pace += (random.unit() - 0.5) * 0.04; if quick { d.pace += Driver.quickPace; d.top += Driver.quickPace; d.appetite = min(1, d.appetite + Driver.quickAppetite) }; d.mood = UInt64(random.unit() * 1e9); return d
         }
     }
 
@@ -304,8 +305,10 @@ public struct Driver: Sendable {
     var top = Driver.topPace
 
     static let topPace = 1.03
-    /// What "Faster rivals" adds.
-    static let quickPace = 0.02
+    /// What "Faster rivals" adds: a step up that somebody who has just won once can still beat.
+    static let quickPace = 0.01, quickAppetite = 0.08
+    /// How far behind the player a rival starts to chase, and how much further until it chases flat out.
+    static let chaseFrom = 8.0, chaseOver = 30.0
 
     static let rivals = [
         Driver(pace: 1.000, inside: 4.4, straight: 1.5, thirst: 40, appetite: 0.45),                  // 7 hugs the inside
@@ -320,6 +323,9 @@ public struct Driver: Sendable {
         let ahead = race.track.place(at: car.distance + 20).curvature
         var target = abs(ahead) > 0.004 ? (ahead > 0 ? inside : -inside) : straight
         let here = race.track.wrap(car.distance)
+        // A rival the player has left behind goes for more of what lies on the road, like anyone chasing.
+        let chase = i == 0 ? 0 : min(1, max(0, (race.player.distance - car.distance - Self.chaseFrom) / Self.chaseOver))
+        let thirst = thirst + (Self.good.thirst - thirst) * chase, appetite = appetite + (1 - appetite) * chase
         if let n = race.treats.firstIndex(where: { !$0.inLane && race.track.wrap($0.distance - here) < thirst }) {
             let lap = UInt64(max(0, (car.distance + thirst) / race.track.length))
             var choice = SplitMix64(state: mood &+ UInt64(n) &* 7_919 &+ lap &* 104_729)
@@ -333,7 +339,7 @@ public struct Driver: Sendable {
             let gap = other.distance - car.distance
             if gap > 0, gap < 13, abs(other.offset - target) < 2.4, other.speed < car.speed + 1 { target = other.offset + (other.offset > 0 ? -2.9 : 2.9) }
         }
-        let lane = race.street.lane, inMarket = usesLane && race.laneOpen && here > lane.from - 50 && here < lane.to - lane.exit
+        let lane = race.street.lane, inMarket = (usesLane || chase > 0.5) && race.laneOpen && here > lane.from - 50 && here < lane.to - lane.exit
         if inMarket { target = here < lane.from ? race.track.width / 2 - h.halfWidth : lane.middle }
         else if here > lane.to - lane.exit, here < lane.to, car.offset > target { target = min(target, 3) }
         for hole in race.street.holes where abs(target - hole.offset) < 1.7 {

@@ -20,14 +20,33 @@ import UIKit
     private let frontage = 12.4
     private let street = Street.circleToMakola
 
-    init(track: Track) {
+    /// Everything still to be built, a little at a time.
+    private var toDo: [() -> Void] = []
+
+    /// All at once, for tests and pictures.
+    convenience init(track: Track) { self.init(planning: track); while buildNext() {} }
+
+    /// Nothing yet: call `buildNext` until it says false.
+    init(planning track: Track) {
         self.track = track
         let crossing = track.crossing
         under = crossing?.under ?? -1000; over = crossing?.over ?? -1000
-        road(); flyover(); buildings(); houses(); traders(); stalls(); streetFurniture(); parkedVehicles(); landmarks(); people(); onTheRoad(); drains(); monument(); skyline()
-        for (name, mesh) in meshes.sorted(by: { $0.key < $1.key }) { (name.hasPrefix("span-") ? span : root).addChild(mesh.entity(materials[name]!, name: name)) }
         root.addChild(span)
-        sky(); gatherCrowd()
+        toDo = [road, flyover, buildings, houses, traders, stalls, streetFurniture, parkedVehicles, landmarks, people, onTheRoad, drains, monument, skyline, merge]
+    }
+
+    /// Builds one more piece. False when the city is whole.
+    func buildNext() -> Bool {
+        guard !toDo.isEmpty else { return false }
+        toDo.removeFirst()()
+        return !toDo.isEmpty
+    }
+
+    private func merge() {
+        for (name, mesh) in meshes.sorted(by: { $0.key < $1.key }) {
+            toDo.append { [unowned self] in (name.hasPrefix("span-") ? self.span : self.root).addChild(mesh.entity(self.materials[name]!, name: name)) }
+        }
+        toDo += [sky, gatherCrowd]
     }
 
     static func stretch(at s: Double) -> Stretch {

@@ -57,14 +57,25 @@ struct RaceView: View {
     private var rush = 0.0, clock = 0.0, lastTick = 0, jolt = 0.0, counted = 0
     private var ahead: [Bool] = []
 
-    func build(_ session: RaceSession) {
-        guard stage == nil else { return }
-        mirrored = session.mirrored
+    /// Builds the scene a little at a time, so the menu stays alive meanwhile.
+    func prepare(_ session: RaceSession, mirrored: Bool) async {
+        func rest() async { Paint.mirrored = false; try? await Task.sleep(for: .milliseconds(4)); Paint.mirrored = mirrored }
         Paint.mirrored = mirrored; defer { Paint.mirrored = false }
-        let stage = Stage(track: session.race.track)
+        let city = City(planning: session.race.track)
+        while city.buildNext() { await rest() }
+        for livery in Livery.all.prefix(session.race.cars.count) { racers.append(Racer(livery)); await rest() }
+        sound.prepare(); await rest()
+        build(session, mirrored: mirrored, city: city)
+    }
+
+    func build(_ session: RaceSession, mirrored: Bool? = nil, city: City? = nil) {
+        guard stage == nil else { return }
+        self.mirrored = mirrored ?? session.mirrored
+        Paint.mirrored = self.mirrored; defer { Paint.mirrored = false }
+        let stage = Stage(track: session.race.track, city: city)
         self.stage = stage
         root.addChild(stage.root)
-        racers = Livery.all.prefix(session.race.cars.count).map { Racer($0) }
+        if racers.isEmpty { racers = Livery.all.prefix(session.race.cars.count).map { Racer($0) } }
         treats = session.race.treats.map { stage.treat($0) }
         tables = stage.laneTables(); sign = stage.laneSign()
         ghost.addChild(Racer(Livery.all[0]).root); ghost.name = "best-run"
@@ -95,8 +106,8 @@ struct RaceView: View {
         for (i, racer) in racers.enumerated() {
             let car = session.shown(i)
             // The nose follows the wheel, even while waiting to start, and swings into the bend in a slide.
-            stage.place(racer.root, at: car.distance, offset: car.offset, turn: car.drift * 0.014 + car.slide * 0.1, lean: calm ? 0 : car.drift * 0.006 + car.slide * 0.05)
-            racer.turnWheels(metres: going ? car.speed * min(seconds, 0.1) * session.speedUp : 0, steer: car.drift / 13)
+            stage.place(racer.root, at: car.distance, offset: car.offset, turn: car.drift * 0.018 + car.slide * 0.1, lean: calm ? 0 : car.drift * 0.008 + car.slide * 0.05)
+            racer.turnWheels(metres: going ? car.speed * min(seconds, 0.1) * session.speedUp : 0, steer: car.drift / session.race.handling.steering)
             tyres?.update(i, van: racer.root, slide: car.slide, moving: going, dusty: City.stretch(at: stage.track.wrap(car.distance)) == .earth && car.speed > 12)
             tyres?.scrape(i, side: going && session.race.cars[i].scrape > 0 ? (car.offset > 0 ? 1 : -1) : 0)
             // A rival between the camera and the player would hide the road, so it fades while it is there.

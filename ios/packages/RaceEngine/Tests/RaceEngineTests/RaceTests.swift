@@ -11,6 +11,14 @@ import Testing
         for _ in 0..<(240 * 60) where race.phase != .finished { events += race.step(steer: steer(race)) }
         return (race, events)
     }
+    /// Drives as thumbs do: hard left, hard right or nothing, and a little late.
+    func thumbs(_ race: Race, late: Int = 16, band: Double = 0.35) -> (Race, [Race.Event]) {
+        var waiting = [Double](repeating: 0, count: late)
+        return drive(race) { r in
+            let want = Self.good(r); waiting.append(want > band ? 1 : want < -band ? -1 : 0)
+            return waiting.removeFirst()
+        }
+    }
     func racing(rivals: Int = 0) -> Race {
         var r = Race(rivals: rivals)
         while r.phase == .countdown { r.step(steer: 0) }
@@ -34,7 +42,7 @@ import Testing
     @Test func aThumbHeldBeforeGoCountsAtOnce() {
         var held = Race(rivals: 0)
         for _ in 0..<90 { held.step(steer: -1) }
-        #expect(held.player.drift < -12, "the wheels should turn while waiting")
+        #expect(held.player.drift < -9, "the wheels should turn while waiting")
         while held.phase == .countdown { held.step(steer: -1) }
         let from = held.player.offset
         for _ in 0..<15 { held.step(steer: -1) }
@@ -193,7 +201,7 @@ import Testing
     }
     private func holding(_ at: Double) -> (Race) -> Double { { r in
         let s = r.track.wrap(r.player.distance), bend = r.track.place(at: s).curvature, want = s > 298 && at > 7 ? 4 : at
-        return min(1, max(-1, (want - r.player.offset) * 0.45 + bend * r.player.speed * r.player.speed * 0.12 / 13))
+        return min(1, max(-1, (want - r.player.offset) * 0.45 + bend * r.player.speed * r.player.speed * 0.12 / r.handling.steering))
     } }
 
     @Test func theLaneIsShutOnTheFirstLapAndAShortCutAfterThat() {
@@ -230,9 +238,29 @@ import Testing
     }
 
     @Test func fasterRivalsAreHarderButCanBeBeaten() {
-        func wins(quick: Bool) -> Int { (1...24).count { drive(Race(quick: quick, seed: UInt64($0))).0.position == 1 } }
+        func wins(quick: Bool) -> Int { (1...24).count { thumbs(Race(quick: quick, seed: UInt64($0)), late: 12, band: 0.25).0.position == 1 } }
         let easy = wins(quick: false), hard = wins(quick: true)
         #expect(hard < easy - 3 && hard >= 4, "won \(easy) and \(hard) of 24")
+    }
+
+    /// Somebody good enough to lead should still be chased, not left alone on the road.
+    @Test func theLeaderIsChased() {
+        let alone = (1...24).map { seed in
+            var r = Race(seed: UInt64(seed)), now = 0, longest = 0
+            while r.phase != .finished {
+                r.step(steer: Self.good(r))
+                now = r.phase == .racing && r.cars.dropFirst().allSatisfy { abs($0.distance - r.player.distance) > 40 } ? now + 1 : 0
+                longest = max(longest, now)
+            }
+            return Double(longest) / 60
+        }.sorted()
+        #expect(alone[12] < 15, "nobody within 40 m for \(alone[12]) s in an ordinary race")
+    }
+
+    /// Thumbs are all or nothing and a little late. Such a driver should not live on the barriers.
+    @Test func thumbsCanHoldTheRoad() {
+        let scrapes = (1...12).reduce(0) { $0 + thumbs(Race(seed: UInt64($1))).1.count { $0 == .scrape } }
+        #expect(scrapes / 12 <= 16, "\(scrapes / 12) a race")
     }
 
     // MARK: Racing

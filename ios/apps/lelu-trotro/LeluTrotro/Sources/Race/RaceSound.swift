@@ -11,7 +11,8 @@ import RaceEngine
     private var ready = false
     private var on: Bool { UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true }
 
-    private func start() {
+    /// Makes the sounds, which takes a moment. Nothing is heard yet.
+    func prepare() {
         guard !ready else { return }
         ready = true
         try? AVAudioSession.sharedInstance().setCategory(.ambient)
@@ -70,7 +71,7 @@ import RaceEngine
     /// Called every frame: the note follows the speed. Starts itself again after a call or an alarm.
     func engine(speed: Double, running: Bool) {
         guard running, on else { if engine.isRunning { engine.pause() }; return }
-        start()
+        prepare()
         if !engine.isRunning {
             guard (try? engine.start()) != nil, let hum else { return }
             motor.stop(); motor.scheduleBuffer(hum, at: nil, options: .loops); motor.play(); effects.play(); knocks.play(); calls.play()

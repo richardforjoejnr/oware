@@ -1,37 +1,50 @@
 import SwiftUI
 
-/// Home, then the race. The city is built once, the first time, and kept for the next race.
+/// Home, then the race. The city is built behind the menu, a little at a time, and kept for every race.
 struct RootView: View {
     @State private var race: (session: RaceSession, scene: RaceScene)?
     @State private var racing = false
-    @State private var loading = false
+    @State private var building = false
+    /// Chosen before the city was ready. It starts as soon as it is.
+    @State private var waiting: RaceMode?
 
     var body: some View {
         ZStack {
             if racing, let race {
                 RaceView(session: race.session, scene: race.scene) { racing = false }
             } else {
-                HomeView(loading: loading, start: start)
+                HomeView(loading: waiting != nil, start: start)
             }
         }
-        .onAppear { if Flags.has("race") { start(.free) } }
+        .task { if Flags.has("race") { start(.free) } else { build(mirrored: RaceSession.wantsMirror()) } }
     }
 
     private func start(_ mode: RaceMode) {
-        guard !loading, !racing else { return }
-        if let race {
-            race.session.start(mode)
-            if race.session.mirrored == race.scene.mirrored { racing = true; return }
-        }
-        loading = true
+        guard waiting == nil, !racing else { return }
+        waiting = mode
+        if !building { go() }
+    }
+
+    /// Starts the race that was asked for, if its road is standing; otherwise builds that road first.
+    private func go() {
+        guard let mode = waiting else { return }
+        let mirrored = mode == .free && RaceSession.wantsMirror()
+        guard let race, race.scene.mirrored == mirrored else { build(mirrored: mirrored); return }
+        race.session.start(mode)
+        waiting = nil; racing = true
+    }
+
+    private func build(mirrored: Bool) {
+        guard !building else { return }
+        building = true
         Task {
-            try? await Task.sleep(for: .milliseconds(60))      // let the words appear before the city is built
+            try? await Task.sleep(for: .milliseconds(60))      // let the menu, or its new words, appear first
             let session = race?.session ?? RaceSession(laps: max(1, Int(Flags.number("laps") ?? 3)), autopilot: Flags.has("autopilot"), keeps: Flags.has("keep"), speedUp: Flags.number("fast") ?? 1)
-            if race == nil { session.start(mode) }
             race = nil      // let the old city go before the new one is built
             let scene = RaceScene()
-            scene.build(session)
-            race = (session, scene); loading = false; racing = true
+            await scene.prepare(session, mirrored: mirrored)
+            race = (session, scene); building = false
+            go()
         }
     }
 }

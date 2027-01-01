@@ -226,6 +226,18 @@ Racing a friend's ghost from a shared link, before any live multiplayer. Android
   mate's voice, market and crowd recordings, a highlife tune.
 - Not measured: speed on a phone with all this in it (no phone was connected), and everything listed before.
 
+**2027-01-01, after playing it through on the simulator** (the owner asked what would make it run better)
+- Judged with simulated thumbs: hard left, hard right or nothing, and 0.2 to 0.4 s late. A rough guide; real
+  thumbs decide.
+- **Calmer steering:** sideways speed 13 to 10 m/s, answering as fast as before. Barrier hits a race: first-timer
+  28 to 12, casual 21 to 10, practised 29 to 14.
+- **The leader is chased.** A rival left behind goes for more treats and takes the market lane. Practised drivers
+  win 71% of races (90% with calm steering alone), and are alone for 2 s at most, not 14.
+- **"Faster rivals" is a smaller step:** practised drivers win 57%; casual ones come last in 43% of races, not 95%.
+- **The van stays in the picture.** Upright, the camera now moves across with it.
+- **The start:** a dark first screen, and the city is built behind the menu.
+- Tried and dropped: simply letting rivals drive faster when behind. It hardly changed anything.
+
 ## 10. The plan for this track
 
 **The bar, in the owner's words:** fun and "forever loved like Mario Kart", but for Accra: our culture, life
@@ -288,7 +300,7 @@ Rules for everything above:
 - **Folklore.** Ghana's National Folklore Board says commercial use of folklore needs its permission
   ([GNA](https://gna.org.gh/2023/07/seek-permission-before-using-folklore-expressions-for-commercial-purposes-folklore-board/)),
   and a headline names Adinkra. It is unclear how this reaches an app sold from abroad. So: no
-  Adinkra, Kente designs, kpanlogo or other traditional rhythm in this game. Lelu Oware and Lelu Ludo drop theirs in #137.
+  Adinkra, Kente designs, kpanlogo or other traditional rhythm in this game. Lelu Oware and Lelu Ludo drop theirs on this branch too.
 - **Por por**, the horn music of Accra's drivers
   ([Smithsonian notes](https://folkways-media.si.edu/docs/folkways/artwork/SFW40541.pdf)): mostly played at drivers'
   funerals. Ask the La group before using it. The horns in the game now are ordinary horns.

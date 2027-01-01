@@ -13,11 +13,12 @@ import UIKit
     private var suns: [DirectionalLight] = []
     private(set) var showing = Light.day
 
-    init(track: Track) {
+    /// Give it a city that is already built, or it builds one now.
+    init(track: Track, city: City? = nil) {
         self.track = track
         crossing = track.crossing
-        city = City(track: track)
-        root.addChild(city.root)
+        self.city = city ?? City(track: track)
+        root.addChild(self.city.root)
         light([40, 70, 35], 4200, shadow: true)
         // Bounced off the street, so walls and vans facing away from the sun keep their colour.
         for from: SIMD3<Float> in [[-40, 30, 60], [-50, 30, -40], [50, 25, -60]] { light(from, 1300, shadow: false) }
@@ -65,7 +66,9 @@ import UIKit
         let here = track.place(at: distance), behind = track.place(at: distance - back), front = track.place(at: distance + ahead)
         // Height follows the van's own piece of road, so climbing the ramp does not tip the view.
         let ground = Float(here.height * 0.7 + front.height * 0.3)
-        camera.look(at: front.offset(offset * 0.55).at(ground + 0.6), from: behind.offset(offset * 0.8).at(ground + up), relativeTo: nil)
+        // Upright the picture is narrow, so the camera moves across with the van, or the van leaves the side of it.
+        let (look, follow) = Self.across(upright)
+        camera.look(at: front.offset(offset * look).at(ground + 0.6), from: behind.offset(offset * follow).at(ground + up), relativeTo: nil)
         if shake > 0.01 { camera.position += camera.orientation.act([Float(sin(distance * 9) * shake * 0.22), Float(cos(distance * 13) * shake * 0.16), 0]) }
         // Under the flyover the deck would hide everything, so it turns to glass.
         if let c = crossing {
@@ -73,6 +76,9 @@ import UIKit
             if abs(near - glass) > 0.02 || (near == 0 && glass != 0) { glass = near; city.span.components.set(OpacityComponent(opacity: Float(1 - 0.82 * near))) }
         }
     }
+
+    /// How much of the van's way across the road the camera looks at, and moves.
+    static func across(_ upright: Bool) -> (look: Double, follow: Double) { upright ? (0.8, 0.9) : (0.55, 0.8) }
 
     /// The pavement from the kerb, for judging the figures.
     func lookAtPavement(_ distance: Double) {
