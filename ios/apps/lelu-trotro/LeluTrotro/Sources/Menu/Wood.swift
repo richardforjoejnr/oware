@@ -22,21 +22,23 @@ struct WoodPlank: View {
     var subtitle: String?
     let glyph: String
     var height: CGFloat = 56
+    /// Half the width: two stand side by side.
+    var half = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
-                Image("wood-\(glyph)").resizable().scaledToFit().frame(width: 32, height: 32).accessibilityHidden(true)
+            HStack(spacing: half ? 10 : 14) {
+                Image("wood-\(glyph)").resizable().scaledToFit().frame(width: half ? 26 : 32, height: half ? 26 : 32).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(height >= 64 ? .title2.weight(.semibold) : .headline).foregroundStyle(Look.ivory)
                     if let subtitle { Text(subtitle).font(.footnote).foregroundStyle(Look.ivory.opacity(0.92)) }
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 8)
-                HStack(spacing: 4) { ForEach([Look.red, Look.brass, Look.leaf], id: \.self) { Circle().fill($0).frame(width: 4, height: 4) } }.accessibilityHidden(true)
+                Spacer(minLength: half ? 0 : 8)
+                if !half { HStack(spacing: 4) { ForEach([Look.red, Look.brass, Look.leaf], id: \.self) { Circle().fill($0).frame(width: 4, height: 4) } }.accessibilityHidden(true) }
             }
-            .padding(.horizontal, 18).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: height)
+            .padding(.horizontal, half ? 14 : 18).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: height, maxHeight: half ? .infinity : nil)
             .background(WoodSurface()).contentShape(Rectangle())
         }
         .buttonStyle(PressLift())

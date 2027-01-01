@@ -25,6 +25,36 @@ import XCTest
         }
     }
 
+    /// What is drawn must be what the engine lets a van drive on: nothing solid on the road or in the market
+    /// lane, except the lorry and the cart, which are exactly where the engine has them.
+    func testTheRoadAndTheLaneAreClearToDrive() {
+        let track = Track.circleToMakola, city = City(track: track), street = Street.circleToMakola
+        let places = stride(from: 0, to: track.length, by: 2.5).map { ($0, track.place(at: $0)) }.filter { $0.1.height < 0.15 }
+        var near: [SIMD2<Int>: [Int]] = [:]
+        for (i, p) in places.enumerated() { for x in -2...2 { for z in -2...2 { near[[Int(p.1.centre.x / 10) + x, Int(p.1.centre.z / 10) + z], default: []].append(i) } } }
+        var found: Set<String> = []
+        for child in city.root.children where child.name != "crowd" { for model in (child as? ModelEntity)?.model?.mesh.contents.models.map({ $0 }) ?? [] { for part in model.parts { for v in part.positions where v.y > 0.35 && v.y < 4 {
+            for i in near[[Int(v.x / 10), Int(v.z / 10)]] ?? [] {
+                let (s, q) = places[i], x = Double(v.x) - q.centre.x, z = Double(v.z) - q.centre.z
+                guard abs(x * q.forward.x + z * q.forward.z) < 1.3 else { continue }
+                let across = x * q.right.x + z * q.right.z
+                let inLane = s > street.lane.from + street.lane.mouth && s < street.lane.to - street.lane.exit && across > street.lane.inner + 0.1 && across < street.lane.outer - 0.1
+                guard abs(across) < track.width / 2 - 0.1 || inLane else { continue }
+                if street.standing.contains(where: { abs($0.distance - s) < $0.halfLength + 2 && abs($0.offset - across) < $0.halfWidth + 0.5 }) { continue }
+                found.insert("\(child.name) at \(Int(s)) m, \(Int(across)) across")
+            }
+        } } } }
+        XCTAssertEqual(found.sorted(), [])
+    }
+
+    func testTheMateSaysWhatIsComing() {
+        var race = Race(rivals: 0), signs: [Mate.Sign] = []
+        XCTAssertEqual(Mate.sign(race), .circle)
+        while race.phase != .finished { race.step(steer: Driver.good.steer(car: 0, in: race)); let s = Mate.sign(race); if signs.last != s { signs.append(s) } }
+        XCTAssertTrue(signs.contains(.left) && signs.contains(.right))
+        XCTAssertEqual(signs.last, .dance)
+    }
+
     func testEveryTroTroLoadsWithFourWheelsThatTurn() {
         for livery in Livery.all {
             let racer = Racer(livery)

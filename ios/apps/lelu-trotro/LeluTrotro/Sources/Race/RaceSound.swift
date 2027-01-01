@@ -109,7 +109,8 @@ import RaceEngine
     /// Each kind has its own player, so a knock never cuts off the water.
     func play(_ event: Race.Event, lastLap: Int = 3) {
         switch event {
-        case .water: say(splash, on: effects)
+        case .treat: say(splash, on: effects)
+        case .hole: say(knock, on: knocks, volume: 0.8)
         case .bump(let hard): say(knock, on: knocks, volume: Float(0.35 + hard * 0.65))
         case .scrape: say(knock, on: knocks, volume: 0.6)
         case .go: say(go)

@@ -9,10 +9,12 @@ import UIKit
     private var last: [[SIMD3<Float>?]]
     private let marks: LowLevelMesh?
     private var next = 0
+    private var dust: [Bool]
+    private static let white = UIColor(red: 0.93, green: 0.9, blue: 0.86, alpha: 0.85)
     private static let capacity = 900
 
     init(vans: [Entity]) {
-        last = vans.map { _ in [nil, nil] }
+        last = vans.map { _ in [nil, nil] }; dust = vans.map { _ in false }
         var d = LowLevelMesh.Descriptor()
         d.vertexCapacity = Self.capacity * 4; d.indexCapacity = Self.capacity * 6; d.indexType = .uint32
         d.vertexAttributes = [.init(semantic: .position, format: .float3, offset: 0)]
@@ -45,7 +47,7 @@ import UIKit
         p.mainEmitter.size = 0.85; p.mainEmitter.sizeVariation = 0.2; p.mainEmitter.sizeMultiplierAtEndOfLifespan = 3.2
         p.mainEmitter.acceleration = [0, 1.1, 0]; p.mainEmitter.spreadingAngle = 0.9
         p.mainEmitter.opacityCurve = .linearFadeOut; p.mainEmitter.blendMode = .alpha
-        p.mainEmitter.color = .constant(.single(UIColor(red: 0.93, green: 0.9, blue: 0.86, alpha: 0.85)))
+        p.mainEmitter.color = .constant(.single(white))
         return p
     }
 
@@ -69,9 +71,12 @@ import UIKit
     }
 
     /// Each frame for each van: `slide` from 0 to 1, or nothing under it at all when `slide` is 0.
-    func update(_ i: Int, van: Entity, slide: Double, moving: Bool) {
+    func update(_ i: Int, van: Entity, slide: Double, moving: Bool, dusty: Bool = false) {
         let amount = abs(slide), sliding = moving && amount > 0.3
-        let rate: Float = sliding ? Float(25 + amount * 60) : 0
+        let rate: Float = sliding ? Float(25 + amount * 60) : moving && dusty ? 26 : 0
+        if dusty != dust[i], var p = smoke[i].components[ParticleEmitterComponent.self] {      // red earth flies up behind every van
+            dust[i] = dusty; p.mainEmitter.color = .constant(.single(dusty ? UIColor(red: 0.72, green: 0.45, blue: 0.29, alpha: 0.8) : Self.white)); smoke[i].components.set(p)
+        }
         if var p = smoke[i].components[ParticleEmitterComponent.self], abs(p.mainEmitter.birthRate - rate) > 4 || (rate == 0 && p.mainEmitter.birthRate != 0) {
             p.mainEmitter.birthRate = rate; smoke[i].components.set(p)
         }

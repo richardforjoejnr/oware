@@ -18,15 +18,16 @@ import UIKit
     private var materials: [String: any Material] = [:]
     /// Buildings stand behind the pavement: nothing solid comes nearer the centreline than this.
     private let frontage = 12.4
+    private let street = Street.circleToMakola
 
     init(track: Track) {
         self.track = track
         let crossing = track.crossing
         under = crossing?.under ?? -1000; over = crossing?.over ?? -1000
-        road(); flyover(); buildings(); houses(); traders(); stalls(); streetFurniture(); parkedVehicles(); landmarks(); people(); skyline()
+        road(); flyover(); buildings(); houses(); traders(); stalls(); streetFurniture(); parkedVehicles(); landmarks(); people(); onTheRoad(); drains(); monument(); skyline()
         for (name, mesh) in meshes.sorted(by: { $0.key < $1.key }) { (name.hasPrefix("span-") ? span : root).addChild(mesh.entity(materials[name]!, name: name)) }
         root.addChild(span)
-        sky()
+        sky(); gatherCrowd()
     }
 
     static func stretch(at s: Double) -> Stretch {
@@ -43,7 +44,15 @@ import UIKit
     /// True where something may stand: flat ground, clear of every part of the road.
     private func free(_ s: Double, _ offset: Double, reach: Double = 1) -> Bool {
         let p = track.place(at: s)
+        if offset > 0, offset < 18, s > street.lane.from - 5, s < street.lane.to + 3 { return false }      // the market lane
         return p.height < 0.15 && track.clearance(of: p.offset(offset)) > abs(offset) - reach && abs(s - under) > 12
+    }
+
+    /// How far the lane's tarmac reaches to the right at this point; the road's own edge where there is no lane.
+    private func laneEdge(_ s: Double) -> Double {
+        let lane = street.lane, half = track.width / 2
+        guard s > lane.from, s < lane.to else { return half }
+        return half + (lane.outer - half) * min(1, (s - lane.from) / (lane.mouth / 2), max(0, lane.to - 1 - s) / lane.exit)
     }
 
     // MARK: Placing things
@@ -84,6 +93,7 @@ import UIKit
             for side in [-1.0, 1.0] {
                 func both(_ m: inout MeshBuilder, _ near: Double, _ far: Double, _ y: Float) { strip(&m, min(side * near, side * far), max(side * near, side * far), y) }
                 if raised { continue }
+                if side > 0, s > street.lane.from - step, s < street.lane.to { lane(a, b, s, step); continue }
                 // Sand lies against the kerb, deeper where there are no shops to sweep it.
                 func drift(_ s: Double) -> Double { side * (half - (Self.stretch(at: s) == .earth ? 1.7 : 0.7) - 0.3 * sin(s * 0.21 + side) - 0.15 * sin(s * 0.57)) }
                 flat("dust", 0x94795F) { m in
@@ -119,6 +129,122 @@ import UIKit
         }
     }
 
+    /// The market lane's tarmac, the pavement with stalls between it and the road, and its own kerb.
+    private func lane(_ a: Track.Place, _ b: Track.Place, _ s: Double, _ step: Double) {
+        let half = track.width / 2, l = street.lane, e = laneEdge(s), f = laneEdge(s + step)
+        func strip(_ m: inout MeshBuilder, _ p: Double, _ q: Double, _ p2: Double, _ q2: Double, _ y: Float) { m.quad(a.at(p, y), a.at(q, y), b.at(q2, y), b.at(p2, y)) }
+        flat("patch-light", 0x767069) { strip(&$0, half, e, half, f, 0.025) }
+        flat("kerb", 0xA39A8C) { m in
+            strip(&m, e, e + 0.3, f, f + 0.3, 0.15)
+            let up = SIMD3<Float>(0, 0.15, 0), p = a.at(e, 0), q = b.at(f, 0)
+            m.quad(q, p, p + up, q + up)
+        }
+        flat("pavement", 0xC9A27C) { strip(&$0, e + 0.3, max(frontage + 0.4, e + 3.6), f + 0.3, max(frontage + 0.4, f + 3.6), 0.12) }
+        guard s >= l.from + l.mouth, s + step <= l.to - l.exit else { return }
+        flat("pavement", 0xC9A27C) { strip(&$0, half + 0.15, l.inner - 0.15, half + 0.15, l.inner - 0.15, 0.14) }
+        flat("kerb", 0xA39A8C) { m in
+            let up = SIMD3<Float>(0, 0.14, 0)
+            m.quad(b.at(half + 0.15, 0), a.at(half + 0.15, 0), a.at(half + 0.15, 0) + up, b.at(half + 0.15, 0) + up)
+            m.quad(a.at(l.inner - 0.15, 0), b.at(l.inner - 0.15, 0), b.at(l.inner - 0.15, 0) + up, a.at(l.inner - 0.15, 0) + up)
+        }
+        // Low tables of fruit, so a van in the lane is never hidden.
+        guard Int(s) % 4 == 0 else { return }
+        let at = spot(s + 1, 8), n = Int(s) / 4
+        timber { $0.box(foot: at.p(0, 0.14, 0), size: [2.6, 0.75, 1.1], yaw: at.yaw) }
+        let goods: [(String, Int)] = [("oranges", 0xF08A1D), ("tomatoes", 0xCF3524), ("plantain", 0x9DB02C)], g = goods[n % 3]
+        flat(g.0, g.1) { m in for k in 0..<8 { m.cone(foot: at.p(-1 + Float(k % 4) * 0.66, 0.89, -0.28 + Float(k / 4) * 0.56), radius: 0.25, topRadius: 0.1, height: 0.27, sides: 7) } }
+        if n % 3 == 0 { let hex = [0xB8322C, 0xF0B323][n / 3 % 2]; timber { $0.cone(foot: at.p(0, 0.14, 0), radius: 0.05, topRadius: 0.05, height: 2.5, sides: 5) }; flat("umbrella-\(hex)", hex) { $0.cone(foot: at.p(0, 2.4, 0), radius: 0.84, height: 0.4, sides: 9) } }
+    }
+
+    // MARK: On the road
+
+    /// Holes in the red earth, the broken-down lorry with its leaves, and the market cart. Their places come
+    /// from the engine, so what is seen is what is hit.
+    private func onTheRoad() {
+        for h in street.holes {
+            let p = track.place(at: h.distance), c = p.at(h.offset, 0.035)
+            flat("clay", 0x8C5233) { $0.cone(foot: c, radius: 1.5, topRadius: 1.1, height: 0.05, sides: 11) }
+            dark { $0.cone(foot: c + [0, 0.045, 0], radius: 1.08, topRadius: 0.3, height: 0.012, sides: 11) }
+        }
+        for b in street.standing {
+            let at = spot(b.distance, b.offset)
+            switch b.kind {
+            case .lorry: lorry(at)
+            case .cart: cart(at)
+            case .trotro: break
+            }
+        }
+        let worst = street.standing.first { $0.kind == .lorry }!
+        for i in 0..<9 {   // branches laid in the road: something has stopped ahead
+            let s = street.leaves.lowerBound + Double(i) * (street.leaves.upperBound - street.leaves.lowerBound) / 8
+            let c = track.place(at: s).at(worst.offset + Double(i * 5 % 7) * 0.4 - 1.2, 0.04)
+            for k in 0..<5 {
+                let a = Float(k) * 1.26 + Float(i), tip = c + [sin(a) * 0.95, 0.12, cos(a) * 0.95], wide = SIMD3<Float>(cos(a), 0, -sin(a)) * 0.24, mid = (c + tip) / 2 + [0, 0.05, 0]
+                flat(k % 2 == 0 ? "leaves" : "leaves-light", k % 2 == 0 ? 0x3E6B2C : 0x55853A) { m in m.quad(c, mid + wide, tip, mid - wide); m.quad(c, mid - wide, tip, mid + wide) }
+            }
+        }
+    }
+
+    /// A market cart, loaded and left at the side: two wheels, a flat bed, sacks.
+    private func cart(_ at: Spot) {
+        timber { m in m.box(foot: at.p(0, 0.62, 0), size: [2.6, 0.14, 1.5], yaw: at.yaw); for z: Float in [-0.55, 0.55] { m.box(foot: at.p(1.7, 0.6, z), size: [1, 0.08, 0.08], yaw: at.yaw) } }
+        paint("sacks", Paint.painted(StreetPaint.sacks())) { m in m.box(foot: at.p(-0.2, 0.76, 0), size: [2.1, 0.8, 1.4], yaw: at.yaw, top: 0.9); m.box(foot: at.p(-0.2, 1.56, 0), size: [1.5, 0.5, 1], yaw: at.yaw, top: 0.8) }
+        dark { m in for z: Float in [-0.82, 0.82] { for t in 0..<3 { m.box(foot: at.p(-0.1, 0.02, z), size: [0.72 - Float(t) * 0.14, 0.72 - Float(2 - t) * 0.07, 0.12], yaw: at.yaw) } } }
+    }
+
+    /// Open drains, marked the way drivers do it: an old tyre with a stick and a rag in it.
+    private func drains() {
+        for (s, side) in [(24.0, 1.0), (140, -1), (206, -1), (330, -1), (722, 1), (744, 1), (930, -1)] where free(s, side * 7.9, reach: 1.4) {
+            let at = spot(s, side * 7.75)
+            dark { m in m.cone(foot: at.p(0, 0.14, 0), radius: 0.5, topRadius: 0.5, height: 0.22, sides: 10); m.box(foot: at.p(0, 0.33, 0), size: [0.75, 0.04, 0.75]) }
+            timber { $0.cone(foot: at.p(0, 0.2, 0), radius: 0.05, topRadius: 0.03, height: 1.6, sides: 5) }
+            flat("tomatoes", 0xCF3524) { m in m.quad(at.p(0, 1.45, 0), at.p(0.55, 1.35, 0.05), at.p(0.5, 1.75, 0.05), at.p(0, 1.8, 0)); m.quad(at.p(0.55, 1.35, 0.05), at.p(0, 1.45, 0), at.p(0, 1.8, 0), at.p(0.5, 1.75, 0.05)) }
+        }
+    }
+
+    /// Circle's landmark, in our own simple shape: a round basin with jets, and a tall pale column with the
+    /// black star. The real statue is a sculptor's work, so it is not copied.
+    private func monument() {
+        let c = Ground(44, -62).at(0)
+        guard track.clearance(of: Ground(44, -62)) > 26 else { return }
+        concrete { m in m.cone(foot: c, radius: 9, topRadius: 9, height: 0.8, sides: 24); m.cone(foot: c + [0, 0.8, 0], radius: 2.6, topRadius: 2.2, height: 2.2, sides: 12) }
+        flat("glass", 0x40525B) { $0.cone(foot: c + [0, 0.82, 0], radius: 8.3, topRadius: 0.1, height: 0.04, sides: 24) }
+        flat("lines", 0xF3EAD6) { m in
+            m.box(foot: c + [0, 3, 0], size: [2.2, 15, 2.2], top: 0.55)
+            for k in 0..<12 { let a = Float(k) / 12 * 2 * .pi; m.cone(foot: c + [sin(a) * 5.6, 0.85, cos(a) * 5.6], radius: 0.16, topRadius: 0.04, height: 2.6, sides: 5) }
+        }
+        dark { m in   // the star, on all four sides
+            for side in 0..<4 { let turn = simd_quatf(angle: Float(side) * .pi / 2, axis: [0, 1, 0]), hub = SIMD3<Float>(0, 13, 0.86)
+                func tip(_ i: Int) -> SIMD3<Float> { let a = Float(i) * .pi / 5, r: Float = i % 2 == 0 ? 1.5 : 0.6; return c + turn.act(hub + [-sin(a) * r, cos(a) * r, i % 2 == 0 ? 0 : 0]) }
+                for i in stride(from: 0, to: 10, by: 2) { m.quad(c + turn.act(hub), tip(i + 9), tip(i), tip(i + 1)) }
+            }
+        }
+    }
+
+    /// People who come out for the last lap, two and three deep along the festival straight. Two halves, so
+    /// they can jump in turn. Everyone stands on the pavement.
+    private(set) var crowd: [Entity] = []
+    private func gatherCrowd() {
+        for half in 0..<2 {
+            let group = Entity(); group.name = "crowd"; group.isEnabled = false
+            for (c, (name, height)) in [("cable-seller", Float(2.3)), ("fabric-buyer", 2.15), ("market-shopper", 2.15)].enumerated() {
+                guard let material = materials["people-\(name)"] else { continue }
+                var m = MeshBuilder()
+                for i in 0..<46 where i % 3 == c && (i / 3) % 2 == half {
+                    for side in [-1.0, 1.0] {
+                        let s = 884 + Double(i) * 2.4, row = i * 7 % 3, off = side * (8.75 + Double(row) * 0.75)
+                        guard free(s, off, reach: 1.5) else { continue }
+                        let p = track.place(at: s), back = SIMD3<Float>(Float(-p.forward.x), 0, Float(-p.forward.z)), inward = SIMD3<Float>(Float(p.right.x), 0, Float(p.right.z)) * Float(-side)
+                        let front = normalize(back + inward * 0.5), across = cross([0, 1, 0], front) * height * 0.22, foot = p.at(off, 0.2 + Float(row) * 0.25)
+                        m.quad(foot - across, foot + across, foot + across + [0, height, 0], foot - across + [0, height, 0])
+                    }
+                }
+                if m.triangles > 0 { group.addChild(m.entity(material, name: "crowd-\(name)")) }
+            }
+            crowd.append(group); root.addChild(group)
+        }
+    }
+
     /// The Ring Road over Circle, from photographs of the Kwame Nkrumah Interchange: ramps between solid
     /// concrete walls, a low parapet with a dark steel rail on posts, and lamps with two arms.
     private func flyover() {
@@ -147,7 +273,7 @@ import UIKit
                 }
             }
             if open {   // beams under the deck
-                flat("soffit", 0x6F675D) { m in
+                flat("road", 0x6E6862) { m in
                     m.quad(b.at(-half - 0.35, -1.3), b.at(half + 0.35, -1.3), a.at(half + 0.35, -1.3), a.at(-half - 0.35, -1.3))
                 }
             }
@@ -249,11 +375,11 @@ import UIKit
         Look(wall: 0xD8BF93, name: "MAKOLA MARKET", shops: ["AUNTIE ABENA FABRICS", "GOD'S TIME TEXTILES", "ADOM WAX PRINTS"], fabric: true, floors: 3),
         Look(wall: 0xE3D3B4, name: "UNITY HOUSE", shops: ["STILL BLESSED ELECTRICALS", "ADJOA COLD DRINKS", "NO HURRY CHOP BAR"], fabric: false, floors: 3),
         Look(wall: 0xC98F62, name: "NYAME ADOM STORES", shops: ["PHONE REPAIRS", "SWEET MOTHER BAKERY", "BARBERING SHOP"], fabric: false, floors: 2),
-        Look(wall: 0xA9BDB0, name: "PATIENCE PLAZA", shops: ["LACE & KENTE", "SEAMSTRESS", "BEADS & BAGS"], fabric: true, floors: 2),
+        Look(wall: 0xA9BDB0, name: "PATIENCE PLAZA", shops: ["LACE & CLOTH", "SEAMSTRESS", "BEADS & BAGS"], fabric: true, floors: 2),
     ]
     private let kiosks: [(String, Int, Int)] = [
-        ("MOBILE MONEY", 0xF2C21A, 0x231208), ("NII & SONS FITTERS", 0x1D4E89, 0xFFF0CF), ("STILL BLESSED TYRES", 0xB3322A, 0xFFF0CF),
-        ("COLD STORE", 0x2C8AA8, 0xFFF0CF), ("SPARE PARTS", 0x2E7D4F, 0xFFF0CF), ("GOOD MORNING WAAKYE", 0xE57A2B, 0x231208),
+        ("MOBILE MONEY", 0xF2C21A, 0x231208), ("PHONES & CHARGERS", 0x6A2C7A, 0xFFF0CF), ("NII & SONS FITTERS", 0x1D4E89, 0xFFF0CF), ("STILL BLESSED TYRES", 0xB3322A, 0xFFF0CF),
+        ("COLD STORE", 0x2C8AA8, 0xFFF0CF), ("GOOD MORNING WAAKYE", 0xE57A2B, 0x231208),
     ]
 
     private func buildings() {
@@ -264,12 +390,13 @@ import UIKit
                 let isKiosk = switch where_ { case .fitters: roll != 1; case .makola: roll == 4; default: roll < 3 }
                 let width: Double = isKiosk ? 6.4 : 17
                 // On the inside of a bend a metre of frontage takes more than a metre of track.
-                let bend = track.place(at: s + width / 2).curvature * side * frontage
+                let byLane = side > 0 && s > street.lane.from - 12 && s < street.lane.to, line = byLane ? frontage + 5.2 : frontage
+                let bend = track.place(at: s + width / 2).curvature * side * line
                 let along = width / max(0.35, 1 - bend), middle = s + along / 2
                 s += along + (isKiosk ? 1.0 : 1.6); n += 1
                 let flat = [middle - along / 2, middle, middle + along / 2].allSatisfy { track.place(at: $0).height < 0.15 }
                 if !flat || where_ == .earth && roll != 1 { continue }
-                let depth: Double = isKiosk ? 4 : 11, at = spot(middle, side * frontage)
+                let depth: Double = isKiosk ? 4 : 11, at = spot(middle, side * line)
                 let clear = [(-width / 2, 0.0), (width / 2, 0), (-width / 2, -depth), (width / 2, -depth), (0, -depth)].allSatisfy { x, z in
                     let p = at.p(Float(x), 0, Float(z)); return track.clearance(of: Ground(Double(p.x), Double(p.z))) > frontage - 1.6
                 }
@@ -382,7 +509,7 @@ import UIKit
         func head(_ i: Int, _ wire: Int) -> SIMD3<Float> { spot(Double(i % count) * every + 12, -8.8).p(-0.9 + Float(wire % 3) * 0.9, 7.7 - Float(wire / 3) * 0.7, 0) }
         for i in 0..<count {
             let s = Double(i) * every + 12, pole = spot(s, -8.8)
-            if i % 2 == 0, track.place(at: s + 15).height < 0.15, abs(s + 15 - under) > 14 { lamp(track.place(at: s + 15), side: 1) }
+            if i % 2 == 0, track.place(at: s + 15).height < 0.15, abs(s + 15 - under) > 14, free(s + 15, 8.75) { lamp(track.place(at: s + 15), side: 1) }
             let stands = free(s, -8.8), next = free(s + every, -8.8) && abs(s + every / 2 - under) > 16 && i + 1 < count
             if stands { timber { m in
                 m.cone(foot: pole.p(0, 0, 0), radius: 0.16, topRadius: 0.1, height: 8.2, sides: 6)
@@ -460,7 +587,7 @@ import UIKit
     private func lorry(_ at: Spot) {
         flat("lorry", 0x2B5C8E) { m in m.box(foot: at.p(-3.1, 0.7, 0), size: [1.7, 2.1, 2.1], yaw: at.yaw); m.box(foot: at.p(0.9, 0.9, 0), size: [6, 1.1, 2.2], yaw: at.yaw) }
         paint("sacks", Paint.painted(StreetPaint.sacks())) { m in m.box(foot: at.p(0.9, 2, 0), size: [6.1, 1.6, 2.4], yaw: at.yaw, top: 1.08); m.box(foot: at.p(0.9, 3.6, 0), size: [6.5, 1.3, 2.5], yaw: at.yaw, top: 0.7) }
-        flat("tarpaulin", 0xE06A20) { $0.box(foot: at.p(0.9, 4.8, 0), size: [5, 0.35, 2], yaw: at.yaw, top: 0.8) }
+        flat("oranges", 0xF08A1D) { $0.box(foot: at.p(0.9, 4.8, 0), size: [5, 0.35, 2], yaw: at.yaw, top: 0.8) }
         wheels(at, [-2.9, 0.6, 2.9], 1.05)
     }
 
@@ -564,6 +691,12 @@ import UIKit
         m.color = .init(texture: .init(t)); m.faceCulling = .none
         let dome = ModelEntity(mesh: .generateSphere(radius: 900), materials: [m])
         dome.name = "sky"; dome.position = [0, 0, -80]
-        root.addChild(dome)
+        root.addChild(dome); self.dome = dome
+    }
+
+    private var dome: ModelEntity?
+    func tintSky(_ color: UIColor) {
+        guard var m = dome?.model?.materials.first as? UnlitMaterial else { return }
+        m.color.tint = color; dome?.model?.materials = [m]
     }
 }

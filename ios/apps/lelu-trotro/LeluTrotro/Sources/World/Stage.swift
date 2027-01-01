@@ -10,6 +10,8 @@ import UIKit
     private let camera = PerspectiveCamera()
     private let crossing: (under: Double, over: Double)?
     private var glass = 0.0
+    private var suns: [DirectionalLight] = []
+    private(set) var showing = Light.day
 
     init(track: Track) {
         self.track = track
@@ -30,7 +32,21 @@ import UIKit
         sun.light.color = UIColor(red: 1, green: 0.94, blue: 0.85, alpha: 1)
         if shadow { sun.shadow = .init(maximumDistance: 90, depthBias: 2) }
         sun.look(at: .zero, from: from, relativeTo: nil)
-        root.addChild(sun)
+        root.addChild(sun); suns.append(sun)
+    }
+
+    /// Day, evening or rain. Only the look changes: the road drives the same.
+    func show(_ light: Light) {
+        guard light != showing else { return }
+        showing = light
+        let (sun, fill, tint, sky): (Float, Float, UIColor, UIColor) = switch light {
+        case .day: (4200, 1300, UIColor(red: 1, green: 0.94, blue: 0.85, alpha: 1), .white)
+        case .evening: (3600, 1000, UIColor(red: 1, green: 0.68, blue: 0.42, alpha: 1), UIColor(red: 1, green: 0.70, blue: 0.52, alpha: 1))
+        case .rain: (1700, 1150, UIColor(red: 0.80, green: 0.88, blue: 0.96, alpha: 1), UIColor(red: 0.60, green: 0.66, blue: 0.71, alpha: 1))
+        }
+        for (i, s) in suns.enumerated() { s.light.intensity = i == 0 ? sun : fill; s.light.color = tint }
+        suns[0].look(at: .zero, from: light == .evening ? [75, 32, 30] : [40, 70, 35], relativeTo: nil)
+        city.tintSky(sky)
     }
 
     /// Puts a van on the road. `turn` points its nose to the right of the road, in radians.
@@ -57,35 +73,6 @@ import UIKit
             if abs(near - glass) > 0.02 || (near == 0 && glass != 0) { glass = near; city.span.components.set(OpacityComponent(opacity: Float(1 - 0.82 * near))) }
         }
     }
-
-    /// A sachet of water to drive through, with an arrow painted on the road before it.
-    func sachet(at distance: Double, offset: Double) -> Entity {
-        let e = Entity(), p = track.place(at: distance), here = p.at(offset, 0.35)
-        let across = SIMD3<Float>(Float(p.right.x), 0, Float(p.right.z))
-        e.position = here
-        var bag = MeshBuilder()
-        bag.quad(-across * 1.05, across * 1.05, across * 1.05 + [0, 2.1, 0], -across * 1.05 + [0, 2.1, 0])
-        e.addChild(bag.entity(Stage.water, name: "water"))
-        var arrow = MeshBuilder()
-        for k in 0..<3 {
-            let tip = track.place(at: distance - 4 - Double(k) * 3), tail = track.place(at: distance - 5.6 - Double(k) * 3)
-            for side in [-1.0, 1.0] {
-                let a = tail.at(offset + side * 1.3, 0.06), b = tip.at(offset, 0.06), back = track.place(at: distance - 6.5 - Double(k) * 3)
-                let c = tail.at(offset, 0.06), d = back.at(offset + side * 1.3, 0.06)
-                if side > 0 { arrow.quad(d, a, b, c) } else { arrow.quad(d, c, b, a) }
-            }
-        }
-        city.root.addChild(arrow.entity(Paint.flat(StreetPaint.rgb(0x4FC3E8)), name: "water-arrow"))
-        return e
-    }
-
-    private static let water = Paint.painted(Paint.picture(256, 256) { c in
-        Paint.fill(c, .white, 8, 8, 240, 240, round: 56)
-        Paint.fill(c, StreetPaint.rgb(0x3AA7DC), 20, 20, 216, 216, round: 46)
-        Paint.fill(c, StreetPaint.rgb(0x8FD8F4), 34, 34, 188, 60, round: 28)
-        Paint.write("WATER", size: 54, color: .white, centre: .init(x: 128, y: 138))
-        Paint.fill(c, StreetPaint.rgb(0xF2B21C), 60, 180, 136, 16, round: 8)
-    }, cutOut: true)
 
     /// The pavement from the kerb, for judging the figures.
     func lookAtPavement(_ distance: Double) {

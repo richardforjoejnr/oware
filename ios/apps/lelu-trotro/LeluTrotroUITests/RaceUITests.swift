@@ -17,6 +17,21 @@ final class RaceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["race"].waitForExistence(timeout: 5))
     }
 
+    @MainActor func testPassingThePhone() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--autopilot", "--fast=8"]
+        app.launch()
+        let pass = app.buttons["pass"]
+        XCTAssertTrue(pass.waitForExistence(timeout: 15))
+        pass.tap(); app.buttons["2 players"].firstMatch.tap()
+        let next = app.buttons["next-turn"]
+        XCTAssertTrue(next.waitForExistence(timeout: 60))
+        shoot("pass-the-phone")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["A draw!"].waitForExistence(timeout: 60), "the autopilot drives both turns alike")
+        shoot("pass-the-phone-over")
+    }
+
     @MainActor private func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name; shot.lifetime = .keepAlways

@@ -67,7 +67,7 @@ import XCTest
         let s = RaceSession(laps: 1, autopilot: true, defaults: defaults)
         finish(s)
         XCTAssertFalse(s.showResult)
-        XCTAssertFalse(s.boosting, "the water sign does not stay up behind the card")
+        XCTAssertNil(s.boosting, "the water sign does not stay up behind the card")
         let time = s.time, at = s.shown(0).distance
         for _ in 0..<60 { s.advance(1.0 / 60) }
         XCTAssertFalse(s.showResult)
@@ -102,11 +102,82 @@ import XCTest
 
     func testMedals() {
         XCTAssertEqual(RaceSession.Medal.earned(70), .gold)
-        XCTAssertEqual(RaceSession.Medal.earned(80), .bronze)
+        XCTAssertEqual(RaceSession.Medal.earned(79), .bronze)
         XCTAssertNil(RaceSession.Medal.earned(95))
         XCTAssertEqual(RaceSession.Medal.next(after: nil), .bronze)
-        XCTAssertEqual(RaceSession.Medal.next(after: 80), .silver)
+        XCTAssertEqual(RaceSession.Medal.next(after: 79), .silver)
         XCTAssertNil(RaceSession.Medal.next(after: 70))
+    }
+
+    /// "A reason to race again": the best run comes back to race against, and a win opens faster rivals.
+    func testTheBestRunIsKeptAndRacedAgainst() throws {
+        let first = RaceSession(laps: 1, defaults: defaults)
+        XCTAssertNil(first.ghostNow)
+        for _ in 0..<40_000 where first.phase != .finished { let d = Driver.good.steer(car: 0, in: first.race); first.steering = Steering(left: d < -0.3, right: d > 0.3); first.advance(1.0 / 60) }
+        let again = RaceSession(laps: 1, defaults: defaults)
+        XCTAssertEqual(again.ghost, first.ghost)
+        XCTAssertNil(again.ghostNow, "nothing is shown before go")
+        for _ in 0..<600 { again.advance(1.0 / 60) }
+        let g = try XCTUnwrap(again.ghostNow)
+        XCTAssertGreaterThan(g.distance, again.race.player.distance, "the better run is ahead of a van that does not steer")
+        for _ in 0..<40_000 where again.phase != .finished { again.advance(1.0 / 60) }
+        XCTAssertEqual(RaceSession(defaults: defaults).ghost, first.ghost, "a slower run does not replace it")
+    }
+
+    func testTheSplitIsShownForAMomentEachLap() {
+        let s = RaceSession(laps: 2, autopilot: true, defaults: defaults)
+        finish(s); s.restart()
+        var seen: [Double] = []
+        for _ in 0..<40_000 where s.phase != .finished { s.advance(1.0 / 60); if let x = s.split { seen.append(x) } }
+        XCTAssertEqual(seen.max() ?? 9, 0, accuracy: 0.05)      // the same race: level with itself
+        XCTAssertEqual(Double(seen.count) / 60, 3, accuracy: 0.2)
+    }
+
+    func testFasterRivalsOpenWithTheFirstWin() {
+        XCTAssertFalse(RaceSession(defaults: defaults).race.quick)
+        defaults.set(true, forKey: RaceSession.quickKey)
+        XCTAssertTrue(RaceSession(defaults: defaults).race.quick)
+        let s = RaceSession(laps: 3, autopilot: true, defaults: defaults)
+        defaults.set(false, forKey: RaceSession.quickKey); s.restart(); finish(s)
+        XCTAssertEqual(s.position, 1)
+        XCTAssertTrue(s.opened)
+    }
+
+    func testTheRaceOfTheDayIsTheSameForEveryoneAndNewTomorrow() {
+        let a = RaceSession(defaults: defaults), b = RaceSession(defaults: defaults), day = Date(timeIntervalSince1970: 1_800_000_000)
+        defaults.set(true, forKey: RaceSession.quickKey)
+        a.start(.today(day)); b.start(.today(day.addingTimeInterval(60)))
+        XCTAssertFalse(a.race.quick, "a setting must not change the day's race")
+        for _ in 0..<1200 { a.advance(1.0 / 60); b.advance(1.0 / 60) }
+        XCTAssertEqual(a.race.cars, b.race.cars)
+        XCTAssertEqual(a.light, b.light)
+        XCTAssertNotEqual(RaceMode.today(day), RaceMode.today(day.addingTimeInterval(86_400)))
+        finish(a)
+        XCTAssertEqual(a.dailyBest, a.time)
+        b.start(.today(day)); XCTAssertEqual(b.dailyBest, a.time)
+        b.start(.today(day.addingTimeInterval(86_400))); XCTAssertNil(b.dailyBest)
+    }
+
+    func testPassingThePhoneIsFairAndLeavesYourOwnBestAlone() {
+        let s = RaceSession(defaults: defaults)
+        s.start(.pass(2)); finish(s)
+        XCTAssertEqual(s.totalLaps, 2)
+        let first = s.race.cars
+        XCTAssertEqual(s.turns.count, 1)
+        s.restart(); XCTAssertNotNil(s.ghost, "the next player chases the quickest so far")
+        finish(s)
+        XCTAssertEqual(s.race.cars, first, "the same rivals, and the same driving, give the same race")
+        XCTAssertEqual(s.turns.count, 2)
+        XCTAssertNil(RaceSession.savedBest(defaults))
+        s.restart(); XCTAssertEqual(s.turns, []); XCTAssertNil(s.ghost)
+        s.start(.free); XCTAssertEqual(s.totalLaps, 3)
+    }
+
+    func testTheLightChangesFromRaceToRace() {
+        let s = RaceSession(defaults: defaults)
+        s.start(.free); var seen = [s.light]
+        for _ in 0..<3 { s.restart(); seen.append(s.light) }
+        XCTAssertEqual(seen, [.day, .evening, .day, .rain])
     }
 
     func testClock() {

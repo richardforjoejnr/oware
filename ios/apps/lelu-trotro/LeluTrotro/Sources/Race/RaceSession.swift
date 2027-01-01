@@ -1,6 +1,21 @@
 import Foundation
 import RaceEngine
 
+/// The ways to race. All on the same road, with the same two thumbs.
+enum RaceMode: Equatable {
+    case free
+    /// The same rivals and light for everybody, all day. The number is the day.
+    case daily(Int)
+    /// Two to four people take turns on one phone. The quickest wins.
+    case pass(Int)
+
+    static func today(_ date: Date = .now, calendar: Calendar = .current) -> RaceMode {
+        .daily((calendar.dateComponents([.day], from: Date(timeIntervalSince1970: 0), to: calendar.startOfDay(for: date)).day ?? 0) + 1)
+    }
+}
+
+enum Light: CaseIterable { case day, evening, rain }
+
 /// Which side of the screen is being held. Both together, or neither, is straight on.
 struct Steering: Equatable {
     var left = false, right = false
@@ -17,12 +32,17 @@ struct Steering: Equatable {
     private(set) var position = 4
     /// Kilometres an hour, in steps of two so it can be read.
     private(set) var speed = 0
-    private(set) var boosting = false
+    /// The treat that is pushing the van now.
+    private(set) var boosting: Treat.Kind?
     private(set) var best: Double?
     private(set) var isNewBest = false
     private(set) var isFirstFinish = false
     /// The card waits a moment after the line, so the finish is seen.
     private(set) var showResult = false
+    /// At the start of a lap: seconds ahead of the best run (or behind it, below zero).
+    private(set) var split: Double?
+    /// Won for the first time, so "Faster rivals" has just opened.
+    private(set) var opened = false
     /// "Last lap!" is up.
     private(set) var lastLapCall = false
     /// 3, 2, 1 after a pause, so nobody is thrown back in at full speed. 0: driving.
@@ -36,25 +56,46 @@ struct Steering: Equatable {
 
     @ObservationIgnored private(set) var race: Race
     @ObservationIgnored private var previous: [Car]
-    /// The last water the player drove through, so it can vanish.
+    /// The last treat the player drove through, so it can vanish.
     @ObservationIgnored private(set) var taken: Int?
     @ObservationIgnored var onEvent: ((Race.Event) -> Void)?
     @ObservationIgnored private var owed = 0.0
     @ObservationIgnored private var sinceFinish = 0.0
     @ObservationIgnored private var hold = 0.0
     @ObservationIgnored private var callUntil = 0.0
+    @ObservationIgnored private var splitUntil = 0.0
+    /// The best run so far, to race against, and this one as it happens.
+    @ObservationIgnored private(set) var ghost: Ghost?
+    @ObservationIgnored private var run = Ghost()
     static let rollOut = 2.4, hush = 0.6
-    @ObservationIgnored private let laps: Int
+    @ObservationIgnored private var laps: Int
+    @ObservationIgnored private let usualLaps: Int
+    private(set) var mode = RaceMode.free
+    /// How the street looks this time. It never changes how the vans drive.
+    private(set) var light = Light.day
+    /// Passing the phone: everybody's time so far this round.
+    private(set) var turns: [Double] = []
+    private(set) var dailyBest: Double?
+    @ObservationIgnored private var races = 0
+    @ObservationIgnored private var seed: UInt64 = 1
+    @ObservationIgnored private var roundBest: Ghost?
     @ObservationIgnored private let autopilot: Bool
+    @ObservationIgnored private let keeps: Bool
     @ObservationIgnored let speedUp: Double
     @ObservationIgnored private let defaults: UserDefaults
-    private static let bestKey = "best.circleToMakola.eight.3laps"
+    /// The number goes up when the road changes enough to change the times.
+    private static let bestKey = "best.circleToMakola.2.3laps", ghostKey = "ghost.circleToMakola.2.3laps"
+    static let wonKey = "won", quickKey = "fasterRivals"
 
-    init(laps: Int = 3, autopilot: Bool = false, speedUp: Double = 1, defaults: UserDefaults = .standard) {
-        self.laps = laps; self.autopilot = autopilot; self.speedUp = speedUp; self.defaults = defaults
-        race = Race(laps: laps, seed: autopilot ? 1 : .random(in: 1...(.max)))
+    /// The autopilot for tests and pictures. It knows the market lane.
+    private static let driver = { var d = Driver.good; d.usesLane = true; return d }()
+
+    init(laps: Int = 3, autopilot: Bool = false, keeps: Bool = false, speedUp: Double = 1, defaults: UserDefaults = .standard) {
+        self.laps = laps; usualLaps = laps; self.autopilot = autopilot; self.keeps = keeps || !autopilot; self.speedUp = speedUp; self.defaults = defaults
+        race = Race(laps: laps, quick: defaults.bool(forKey: Self.quickKey), seed: autopilot ? 1 : .random(in: 1...(.max)))
         previous = race.cars
         best = Self.savedBest(defaults)
+        ghost = Self.savedGhost(defaults)
     }
 
     static func savedBest(_ defaults: UserDefaults = .standard) -> Double? {
@@ -62,10 +103,29 @@ struct Steering: Equatable {
         return saved > 0 ? saved : nil
     }
 
+    private static func savedGhost(_ defaults: UserDefaults) -> Ghost? { defaults.data(forKey: ghostKey).flatMap { try? PropertyListDecoder().decode(Ghost.self, from: $0) } }
+
     var totalLaps: Int { laps }
 
+    /// A new race of this kind, from the menu.
+    func start(_ new: RaceMode, today: Date = .now) {
+        mode = new; turns = []; roundBest = nil
+        if case .daily(let day) = new { dailyBest = defaults.integer(forKey: "daily.day") == day ? defaults.double(forKey: "daily.best") : nil }
+        else { dailyBest = nil }
+        restart()
+    }
+
+    /// The same kind of race again: the next turn when the phone is being passed.
     func restart() {
-        race = Race(laps: laps, seed: autopilot ? 1 : .random(in: 1...(.max)))
+        if case .pass(let players) = mode, turns.count >= players { turns = []; roundBest = nil }
+        switch mode {
+        case .free: seed = autopilot ? 1 : .random(in: 1...(.max)); light = Flags.number("light").map { Light.allCases[min(2, max(0, Int($0)))] } ?? Light.allCases[[0, 1, 0, 2][races % 4]]; races += 1
+        case .daily(let day): seed = UInt64(day); light = Light.allCases[day % 3]
+        case .pass: if turns.isEmpty { seed = .random(in: 1...(.max)) }; light = .day      // the same rivals for everybody
+        }
+        if case .pass = mode { laps = 2; ghost = roundBest } else { laps = usualLaps; ghost = Self.savedGhost(defaults) ?? (run.isEmpty || phase != .finished || !autopilot ? nil : run) }
+        race = Race(laps: laps, quick: mode == .free && defaults.bool(forKey: Self.quickKey), seed: seed)
+        run = Ghost(); split = nil; splitUntil = 0; opened = false
         previous = race.cars; owed = 0; callUntil = 0; taken = nil; paused = false; isNewBest = false; isFirstFinish = false; showResult = false; lastLapCall = false; resuming = 0; hold = 0; sinceFinish = 0; steering = Steering()
         publish()
     }
@@ -95,7 +155,8 @@ struct Steering: Equatable {
         while owed >= Race.tick, race.phase != .finished {
             owed -= Race.tick
             previous = race.cars
-            for event in race.step(steer: autopilot ? Driver.good.steer(car: 0, in: race) : steering.value) { handle(event) }
+            for event in race.step(steer: autopilot ? Self.driver.steer(car: 0, in: race) : steering.value) { handle(event) }
+            if race.phase != .countdown { run.record(race.player, step: race.ticks - Race.countdownSeconds * 60) }
         }
         publish()
     }
@@ -114,6 +175,9 @@ struct Steering: Equatable {
         return race.cars.indices.dropFirst().compactMap { i in race.cars[i].finish.flatMap { $0 < mine ? (i, mine - $0) : nil } }.min { $0.1 < $1.1 }
     }
 
+    /// Where the best run was at this moment of it. Nil with no best run, and before and after the race.
+    var ghostNow: (distance: Double, offset: Double)? { race.phase == .racing ? ghost?.place(at: race.time + owed) : nil }
+
     /// A van between two engine steps, so it glides on any screen.
     func shown(_ i: Int) -> (distance: Double, offset: Double, drift: Double, speed: Double, slide: Double) {
         let t = owed / Race.tick, a = previous[i], b = race.cars[i]
@@ -124,17 +188,26 @@ struct Steering: Equatable {
     private func handle(_ event: Race.Event) {
         onEvent?(event)
         switch event {
-        case .water(let n): boosts += 1; taken = n
+        case .treat(let n): boosts += 1; taken = n
+        case .hole: knockStrength = 0.7; knocks += 1
         case .scrape: knockStrength = 0.5; knocks += 1
         case .bump(let hard): knockStrength = 0.35 + hard * 0.65; knocks += 1
         case .finish:
             guard let t = race.player.finish else { return }
+            if case .pass = mode {
+                if t < turns.min() ?? .infinity { roundBest = run }
+                turns.append(t); return
+            }
+            if case .daily(let day) = mode, t < dailyBest ?? .infinity { dailyBest = t; if keeps { defaults.set(day, forKey: "daily.day"); defaults.set(t, forKey: "daily.best") } }
             if best.map({ t < $0 }) ?? true {
                 isNewBest = best != nil; isFirstFinish = best == nil
-                best = t
-                if !autopilot { defaults.set(t, forKey: Self.bestKey) }
+                best = t; ghost = run
+                if keeps { defaults.set(t, forKey: Self.bestKey); defaults.set(try? PropertyListEncoder().encode(run), forKey: Self.ghostKey) }
             }
-        case .lap(let n): if n == laps { callUntil = race.time + 2.2 }
+            if race.position == 1, !defaults.bool(forKey: Self.wonKey) { opened = true; if keeps { defaults.set(true, forKey: Self.wonKey) } }
+        case .lap(let n):
+            if n == laps { callUntil = race.time + 2.2 }
+            if let then = ghost?.time(at: Double(n - 1) * race.track.length) { split = then - race.time; splitUntil = race.time + 3 }
         case .go: break
         }
     }
@@ -145,13 +218,14 @@ struct Steering: Equatable {
         set(\.phase, race.phase); set(\.countdown, race.countdown); set(\.lap, race.lap)
         set(\.time, race.phase == .finished ? race.time : (race.time * 10).rounded(.down) / 10)
         set(\.position, race.position); set(\.lastLapCall, race.phase == .racing && race.time < callUntil && race.lap == laps && laps > 1)
-        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.phase == .racing && race.player.boost > 0)
+        set(\.speed, Int(race.player.speed * 1.8) * 2); set(\.boosting, race.phase == .racing && race.player.boost > 0 ? taken.map { race.treats[$0].kind } : nil)
+        if split != nil, race.phase != .racing || race.time > splitUntil { split = nil }
     }
 
-    /// What a time is worth. Gold is a clean drive that finds nearly all the water.
+    /// What a time is worth. Gold is a clean drive that finds nearly everything.
     enum Medal: String, CaseIterable {
         case gold, silver, bronze
-        var under: Double { switch self { case .gold: 74; case .silver: 79; case .bronze: 86 } }
+        var under: Double { switch self { case .gold: 73; case .silver: 78; case .bronze: 85 } }
         static func earned(_ time: Double) -> Medal? { allCases.first { time < $0.under } }
         /// The one to go for next, given the best so far.
         static func next(after best: Double?) -> Medal? { allCases.last { (best ?? .infinity) >= $0.under } }

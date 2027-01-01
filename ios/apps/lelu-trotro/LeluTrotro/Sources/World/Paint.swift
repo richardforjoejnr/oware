@@ -74,11 +74,6 @@ import UIKit
             fill(c, body, 0, 0, 1024, 512); fill(c, lower, 0, 390, 1024, 122)
             for i in 0..<4 { fill(c, UIColor(white: 0.13, alpha: 1), 40 + CGFloat(i) * 245, 44, 210, 140, round: 20) }
             for y in [212.0, 232] { fill(c, red, 0, y, 1024, 11) }
-            // One woven panel, the only Kente in the scene.
-            let threads = [red, teal, UIColor.black, yellow]
-            for row in 0..<5 { for col in 0..<12 {
-                fill(c, threads[(row + col * 3 + row * col) % 4], 80 + CGFloat(col) * 30, 256 + CGFloat(row) * 25, 30, 25)
-            } }
             write(number, size: 130, color: .black, centre: .init(x: 760, y: 315), outline: .white)
         }
     }

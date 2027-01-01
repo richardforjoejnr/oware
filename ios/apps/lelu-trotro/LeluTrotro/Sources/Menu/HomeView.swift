@@ -14,16 +14,17 @@ struct RootView: View {
                 HomeView(loading: loading, start: start)
             }
         }
-        .onAppear { if Flags.has("race") { start() } }
+        .onAppear { if Flags.has("race") { start(.free) } }
     }
 
-    private func start() {
+    private func start(_ mode: RaceMode) {
         guard !loading, !racing else { return }
-        if let race { race.session.restart(); racing = true; return }
+        if let race { race.session.start(mode); racing = true; return }
         loading = true
         Task {
             try? await Task.sleep(for: .milliseconds(60))      // let the words appear before the city is built
-            let session = RaceSession(laps: max(1, Int(Flags.number("laps") ?? 3)), autopilot: Flags.has("autopilot"), speedUp: Flags.number("fast") ?? 1)
+            let session = RaceSession(laps: max(1, Int(Flags.number("laps") ?? 3)), autopilot: Flags.has("autopilot"), keeps: Flags.has("keep"), speedUp: Flags.number("fast") ?? 1)
+            session.start(mode)
             let scene = RaceScene()
             scene.build(session)
             race = (session, scene); loading = false; racing = true
@@ -33,8 +34,11 @@ struct RootView: View {
 
 struct HomeView: View {
     let loading: Bool
-    let start: () -> Void
+    let start: (RaceMode) -> Void
+    @State private var passing = false
     @AppStorage(RaceSound.key) private var soundOn = true
+    @AppStorage(RaceSession.wonKey) private var won = false
+    @AppStorage(RaceSession.quickKey) private var quick = false
     @State private var showHelp = false
 
     private var best: String? { RaceSession.savedBest().map { best in
@@ -85,12 +89,27 @@ struct HomeView: View {
         .background { Ellipse().fill(Look.night.opacity(0.6)).blur(radius: 26).padding(-22).accessibilityHidden(true) }
     }
 
+    /// Two planks side by side, or one above the other when the letters are large.
+    @Environment(\.dynamicTypeSize) private var type
+    private func pair(@ViewBuilder _ planks: () -> some View) -> some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout { planks() }.fixedSize(horizontal: false, vertical: true)
+    }
+
     private var controls: some View {
         VStack(spacing: 14) {
-            WoodPlank(title: loading ? "Getting Accra ready…" : "Race", subtitle: best ?? "three laps, three rivals", glyph: "play", height: 72, action: start)
+            WoodPlank(title: loading ? "Getting Accra ready…" : "Race", subtitle: best ?? "three laps, three rivals", glyph: "play", height: 72) { start(.free) }
                 .disabled(loading).accessibilityIdentifier("race")
-            WoodPlank(title: "How to play", glyph: "book") { showHelp = true }.accessibilityIdentifier("help")
-            WoodPlank(title: soundOn ? "Sound is on" : "Sound is off", glyph: soundOn ? "round-sound" : "mute") { soundOn.toggle() }.accessibilityIdentifier("sound")
+            if won { WoodPlank(title: quick ? "Faster rivals: on" : "Faster rivals: off", glyph: "play") { quick.toggle() }.accessibilityIdentifier("quick") }
+            pair {
+            WoodPlank(title: "Race of the day", glyph: "play", half: true) { start(.today()) }.disabled(loading).accessibilityIdentifier("daily")
+            WoodPlank(title: "Pass the phone", glyph: "play", half: true) { passing = true }.disabled(loading).accessibilityIdentifier("pass")
+                .confirmationDialog("How many players?", isPresented: $passing, titleVisibility: .visible) { ForEach(2..<5) { n in Button("\(n) players") { start(.pass(n)) } } }
+            }
+            pair {
+            WoodPlank(title: "How to play", glyph: "book", half: true) { showHelp = true }.accessibilityIdentifier("help")
+            WoodPlank(title: soundOn ? "Sound is on" : "Sound is off", glyph: soundOn ? "round-sound" : "mute", half: true) { soundOn.toggle() }.accessibilityIdentifier("sound")
+            }
         }
     }
 }
@@ -102,8 +121,13 @@ private struct HelpView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("How to play").font(.system(.largeTitle, design: .serif)).accessibilityAddTraits(.isHeader)
                 row("hand.tap", "Hold the left or right side of the screen to steer. Your tro-tro drives itself.")
-                row("drop.fill", "Drive through the water to go faster.")
+                row("drop.fill", "Drive through water to go faster. Sobolo is gentler and lasts longer.")
+                row("flame.fill", "Kelewele is hot: very fast, and soon over.")
+                row("leaf.fill", "Leaves on the road mean something has broken down ahead.")
                 row("arrow.turn.up.right", "Keep to the inside of a bend: it is shorter.")
+                row("arrow.triangle.branch", "From the second lap the market lane is open. It is short, and narrow.")
+                row("car.fill", "The faint van is your own best run.")
+                row("sun.max", "Race of the day is the same for everyone until midnight. Passing the phone is two laps each, and the quickest wins.")
                 row("flag.checkered", "Three laps. First over the line wins.")
                 WoodPlank(title: "Done", glyph: "round-close") { dismiss() }.padding(.top, 8)
             }
