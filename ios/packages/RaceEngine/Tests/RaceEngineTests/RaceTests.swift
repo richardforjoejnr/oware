@@ -56,29 +56,50 @@ import Testing
         for _ in 0..<(60 * 60) {
             r.step(steer: steer)
             for (i, c) in r.cars.enumerated() {
-                #expect(abs(c.offset) <= r.track.width / 2 - r.handling.halfWidth && c.speed <= 47 && c.distance > last[i])
+                let right = r.laneOpen && (204...340).contains(r.track.wrap(c.distance)) ? 12.35 : 5.75
+                #expect(c.offset >= -5.75 && c.offset <= right + 0.001 && c.speed <= 54.1 && c.distance > last[i], "car \(i) at \(r.track.wrap(c.distance)), \(c.offset), \(c.speed)")
                 last[i] = c.distance
             }
             if r.phase == .finished { break }
         }
     }
 
-    // MARK: Water
+    // MARK: Treats
 
     /// The owner's report: "boost works sometimes and other times doesn't", "can't get a boost from left".
-    @Test func drivingThroughAnyWaterAlwaysBoostsAtOnceFromEitherSide() {
-        for (n, w) in Race().water.enumerated() { for side in [-1.8, 0, 1.8] {
+    @Test func everyTreatAlwaysPushesAtOnceFromEitherSide() {
+        for (n, t) in Race().treats.enumerated() { for side in [-1.8, 0, 1.8] {
             var r = racing()
-            r.placeForTesting(distance: w.distance - 0.3, offset: min(5.8, max(-5.8, w.offset + side)), speed: 34)
-            #expect(r.step(steer: 0).contains(.water(n)))
-            #expect(r.player.speed > 41, "it should kick at once")
-            for _ in 0..<60 { r.step(steer: 0) }
-            #expect(r.player.speed > 46, "and last more than a second")
+            r.placeForTesting(distance: 1000 + t.distance - 0.3, offset: t.inLane ? min(12.3, max(10.3, t.offset + side)) : min(5.7, max(-5.7, t.offset + side)), speed: 34)
+            #expect(r.step(steer: 0).contains(.treat(n)))
+            #expect(r.player.speed >= 34 + t.kind.push * 0.6, "it should kick at once")
+            var top = 0.0, lasted = 0
+            while r.player.boost > 0 { r.step(steer: 0); top = max(top, r.player.speed); lasted += 1 }
+            #expect(top > 34 + t.kind.push - 1, "\(t.kind)")
+            #expect(Double(lasted) / 60 > t.kind.time - 0.05)
         } }
     }
 
+    /// Three things to go for, each worth it in its own way: fierce, everyday, lasting.
+    @Test func theTreatsAreDifferentButFair() {
+        #expect(Treat.Kind.kelewele.push > Treat.Kind.water.push && Treat.Kind.water.push > Treat.Kind.sobolo.push)
+        #expect(Treat.Kind.kelewele.time < Treat.Kind.water.time && Treat.Kind.water.time < Treat.Kind.sobolo.time)
+        let metres = Treat.Kind.allCases.map { $0.push * $0.time }
+        #expect(metres.max()! < metres.min()! * 1.5, "\(metres)")
+    }
+
+    @Test func oneTreatOnTopOfAnotherIsNeverALoss() {
+        let sobolo = Race().treats.firstIndex { $0.kind == .sobolo }!, t = Race().treats[sobolo]
+        var r = racing(); r.placeForTesting(distance: t.distance - 0.3, offset: t.offset, speed: 34); r.step(steer: 0)
+        let water = r.treats.first { $0.kind == .water }!
+        for _ in 0..<5 { r.step(steer: 0) }
+        let left = r.player.boost
+        var both = r; both.moveForTesting(distance: water.distance - 0.3, offset: water.offset); both.step(steer: 0)
+        #expect(both.player.boost >= left - 0.02 && both.player.push == 13)
+    }
+
     @Test func aVanInFrontNeverSpoilsTheBoost() {
-        let w = Race().water[2]
+        let w = Race().treats.first { $0.kind == .water && $0.distance > 400 }!
         for side in [-1.5, 0, 1.5] {
             var r = racing(rivals: 1)
             r.placeForTesting(0, distance: w.distance - 0.3, offset: w.offset, speed: 34)
@@ -88,18 +109,130 @@ import Testing
         }
     }
 
-    @Test func missingTheWaterGivesNothingAndEveryLapHasItAgain() {
-        let w = Race().water[0]
+    @Test func missingATreatGivesNothingAndEveryLapHasItAgain() {
+        let w = Race().treats[0]
         var r = racing(); r.placeForTesting(distance: w.distance - 0.3, offset: w.offset + 2.3, speed: 34)
-        #expect(!r.step(steer: 0).contains(.water(0)) && r.player.boost == 0)
+        #expect(!r.step(steer: 0).contains(.treat(0)) && r.player.boost == 0)
         r.placeForTesting(distance: 1000 + w.distance - 0.3, offset: w.offset, speed: 34)
-        #expect(r.step(steer: 0).contains(.water(0)))
+        #expect(r.step(steer: 0).contains(.treat(0)))
     }
 
-    @Test func waterIsReachableAndOnBothSides() {
-        let water = Race().water
-        #expect(water.allSatisfy { abs($0.offset) < 5 && $0.distance > 40 && $0.distance < 1000 })
-        #expect(water.contains { $0.offset < -2 } && water.contains { $0.offset > 2 })
+    /// The plan: six waters a lap, and never more than about three seconds with nothing to choose.
+    @Test func thereIsAlwaysSomethingToGoForOrGoRound() {
+        let street = Street.circleToMakola
+        #expect(street.treats.count { $0.kind == .water } == 6)
+        #expect(street.treats.allSatisfy { ($0.inLane ? $0.offset > street.lane.inner + 1.25 : abs($0.offset) < 5) })
+        #expect(street.treats.map(\.distance) == street.treats.map(\.distance).sorted())
+        let all = (street.treats.filter { !$0.inLane }.map(\.distance) + street.standing.map(\.distance) + [street.stop.distance] + street.holes.map(\.distance) + [street.leaves.lowerBound]).sorted()
+        let gaps = zip(all, all.dropFirst() + [all[0] + 1000]).map { $1 - $0 }
+        #expect(gaps.max()! < 115, "\(gaps.max()!) m is more than three seconds")
+    }
+
+    @Test func nothingGoodLiesAgainstSomethingSolid() {
+        let street = Street.circleToMakola
+        for t in street.treats where !t.inLane {
+            for b in street.standing where abs(b.distance - t.distance) < 14 { #expect(abs(b.offset - t.offset) > 4, "\(t) \(b)") }
+            for h in street.holes where h.distance > t.distance - 12 && h.distance < t.distance + 3 { #expect(abs(h.offset - t.offset) > 2.5, "\(t) \(h)") }
+        }
+    }
+
+    // MARK: On the road
+
+    /// Straight into the lorry, the cart and the waiting tro-tro: a knock, then past it. Never stuck.
+    @Test(arguments: [0, 1, 2], [-1.0, 0, 1]) func nothingSolidStopsAVan(which: Int, side: Double) {
+        var r = racing()
+        let b = r.blocks[which]
+        r.placeForTesting(distance: b.distance - 14, offset: min(5.7, max(-5.7, b.offset + side)), speed: 34)
+        var knocks = 0, deepest = 0.0
+        for _ in 0..<110 {
+            knocks += r.step(steer: 0.12).count { if case .bump = $0 { true } else { false } }
+            let along = abs(r.player.distance - b.distance) - r.handling.vanLength / 2 - b.halfLength, across = abs(r.player.offset - b.offset) - r.handling.vanWidth / 2 - b.halfWidth
+            deepest = max(deepest, min(-along, -across))
+        }
+        #expect((1...2).contains(knocks), "\(knocks) knocks")
+        #expect(deepest < 1.6, "drove \(deepest) m into it")
+        #expect(r.player.distance > b.distance + 18, "stuck at \(r.player.distance - b.distance)")
+    }
+
+    @Test func aHoleSlowsButNeverWastesATreat() {
+        let hole = Street.circleToMakola.holes[0]
+        var r = racing(); r.placeForTesting(distance: hole.distance - 0.3, offset: hole.offset, speed: 34)
+        #expect(r.step(steer: 0).contains(.hole))
+        for _ in 0..<12 { r.step(steer: 0) }
+        #expect(r.player.speed < 31 && r.player.speed > 26)
+        let t = r.treats.first { $0.kind == .water }!
+        r.placeForTesting(distance: t.distance - 0.3, offset: t.offset, speed: 34); r.step(steer: 0)
+        r.moveForTesting(distance: hole.distance - 0.3, offset: hole.offset)
+        #expect(r.step(steer: 0).contains(.hole))
+        for _ in 0..<12 { r.step(steer: 0); #expect(r.player.speed > 41) }
+    }
+
+    /// It drives ahead, moves over and stops, smoothly, in the same place each lap; on the first it is there already.
+    @Test func theTrotroPullsInAheadOfThePlayer() {
+        var r = racing()
+        #expect(r.blocks[2].distance == r.street.stop.distance && r.blocks[2].offset == r.street.stop.offset)
+        r.placeForTesting(distance: 960, offset: -5, speed: 34)
+        var last = r.blocks[2], stoppedAt: Double?
+        #expect(last.distance < r.street.stop.distance - 40 && abs(last.offset - 1.4) < 0.1)
+        while r.player.distance < 1150 {
+            r.step(steer: -0.1); let b = r.blocks[2]
+            #expect(b.distance >= last.distance - 1e-9 && b.distance - last.distance < 0.5 && abs(b.offset - last.offset) < 0.15)
+            if r.pulledIn == 1, stoppedAt == nil { stoppedAt = r.street.stop.distance + 1000 - r.player.distance }
+            last = b
+        }
+        #expect(stoppedAt! > 35, "it should be out of the way more than a second before the player: \(stoppedAt!) m")
+    }
+
+    // MARK: The market lane
+
+    private func market(_ offset: Double, lap: Double, steer: (Race) -> Double) -> (ticks: Int, deepest: Double, scrapes: Int) {
+        var r = racing(), ticks = 0, deepest = 0.0, scrapes = 0
+        r.placeForTesting(distance: lap * 1000 + 190, offset: offset, speed: 34)
+        while r.player.distance < lap * 1000 + 360 { scrapes += r.step(steer: steer(r)).count { $0 == .scrape }; ticks += 1; deepest = max(deepest, r.player.offset) }
+        return (ticks, deepest, scrapes)
+    }
+    private func holding(_ at: Double) -> (Race) -> Double { { r in
+        let s = r.track.wrap(r.player.distance), bend = r.track.place(at: s).curvature, want = s > 298 && at > 7 ? 4 : at
+        return min(1, max(-1, (want - r.player.offset) * 0.45 + bend * r.player.speed * r.player.speed * 0.12 / 13))
+    } }
+
+    @Test func theLaneIsShutOnTheFirstLapAndAShortCutAfterThat() {
+        let first = market(5.7, lap: 0, steer: holding(11.3)), lane = market(5.7, lap: 1, steer: holding(11.3)), road = market(5.7, lap: 1, steer: holding(2))
+        #expect(first.deepest <= 5.76)
+        #expect(lane.deepest > 10.25 && lane.scrapes <= 1, "\(lane)")
+        #expect(lane.ticks < road.ticks - 20, "the lane saves \(road.ticks - lane.ticks) ticks")
+    }
+
+    /// Missing the way in, or hugging the stalls, slides along them: no van is ever caught or thrown.
+    @Test(arguments: [-1.0, -0.3, 0, 0.3, 1]) func theStallsNeverCatchAVan(steer: Double) {
+        for start in stride(from: -5.0, through: 5.5, by: 1.5) {
+            var r = racing(); r.placeForTesting(distance: 1205, offset: start, speed: 34)
+            var last = r.player.offset
+            var steps = 0
+            while r.player.distance < 1345, steps < 600 { r.step(steer: steer); steps += 1; #expect(abs(r.player.offset - last) < 0.75); last = r.player.offset }
+            #expect(r.player.distance >= 1345 && r.player.offset <= 5.76, "from \(start): \(r.player.distance) \(r.player.offset)")
+        }
+    }
+
+    // MARK: Racing your best
+
+    @Test func aGhostDrivesExactlyWhereThePlayerDid() {
+        var r = Race(seed: 3), ghost = Ghost(), truth: [(Double, Double, Double)] = []
+        while r.phase != .finished { r.step(steer: Self.good(r)); if r.phase != .countdown { ghost.record(r.player, step: r.ticks - 180); truth.append((r.time, r.player.distance, r.player.offset)) } }
+        for (time, distance, offset) in truth.dropLast(12) {
+            let g = ghost.place(at: time)!
+            #expect(abs(g.distance - distance) < 0.6 && abs(g.offset - offset) < 0.9)
+        }
+        #expect(abs(ghost.time(at: 2000)! - truth.first { $0.1 >= 2000 }!.0) < 0.03)
+        #expect(ghost.time(at: 9000) == nil && Ghost().place(at: 1) == nil)
+        #expect(ghost.distances.count < 900, "small enough to keep: \(ghost.distances.count)")
+        #expect(try! JSONDecoder().decode(Ghost.self, from: JSONEncoder().encode(ghost)) == ghost)
+    }
+
+    @Test func fasterRivalsAreHarderButCanBeBeaten() {
+        func wins(quick: Bool) -> Int { (1...24).count { drive(Race(quick: quick, seed: UInt64($0))).0.position == 1 } }
+        let easy = wins(quick: false), hard = wins(quick: true)
+        #expect(hard < easy - 3 && hard >= 4, "won \(easy) and \(hard) of 24")
     }
 
     // MARK: Racing
@@ -108,7 +241,7 @@ import Testing
         let (r, events) = drive()
         #expect((62...100).contains(r.time), "\(r.time)")
         #expect(events.last == .finish && events.contains(.lap(2)) && events.contains(.lap(3)))
-        #expect(events.count { if case .water = $0 { true } else { false } } >= 13)
+        #expect(events.count { if case .treat = $0 { true } else { false } } >= 18)
     }
 
     /// Easy to win once you steer for the water; hard to win by doing nothing; never the same twice.
